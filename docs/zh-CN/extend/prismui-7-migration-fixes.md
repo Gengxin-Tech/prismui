@@ -312,3 +312,19 @@ MST 固定版本后的同机卸载复测如下，两个版本都使用已经修�
 修复提交按表单数据、请求 Store、renderer/provider、初始化兼容和公开声明组织。回退可依次 revert 本节对应提交，恢复此前的候选制品与消费方锁文件。本轮沿用现有数据结构。
 
 本轮回归、构建与独立消费证据保存在 `output/release-candidate-audit/`。
+
+### 本轮验证结果
+
+两组 `artifacts.json` 绑定干净提交 `888575b61`。`packages/` 与 `react18-packages/` 各含 11 个 `7.0.1` tarball，对应包 SHA-256 完全一致。后续文档提交记录验证结果。
+
+| 检查 | 结果 |
+| --- | --- |
+| 全量 Jest | 298 个套件、2047 项测试、649 个快照通过，跳过 0 项 |
+| 构建与发布合同 | 11 包正式构建通过，最后的 Store 修复完成 core/framework 重建。根级类型检查、7 项包入口测试、1 项 PostCSS 测试、打包检查与版本可用性预检通过 |
+| React 19.3.1 与 React 18.3.1 | 独立安装同一组 tarball，CJS 运行、ESM 入口、传统 Node/Node16 严格声明检查均通过，关闭 skipLibCheck |
+| Chromium 发布模式 | 每版 React 通过 24 项合同检查，每个 bundle 的 1164 个 PrismUI 模块来自对应独立安装目录。真实按钮点击与 Enter 各提交一次，autoSubmit 表单 URL 保持不变 |
+| SDK | 44 项文件合同、18 chunks 的入口加载、4 套主题 CSS 通过。安装后的 SDK 验证 Page、懒加载 Form/Table、toast、chart，以及使用已有 PDF stub 的 loader |
+
+声明消费使用 TypeScript `5.9.3`。构建继续出现既有循环依赖、Sass 弃用、编辑器 i18n 语料、pdfjs 外部依赖及 Rollup 编译诊断。根级源码检查和独立制品声明检查通过。React DOM `19.3.1` 开发态 User Timing 的失效属性读取问题继续按前节记录跟踪，浏览器消费验证使用发布模式。
+
+GitHub Ubuntu CI、Safari 真机以及 Ouroboros Web、VS Code、JCEF104 的业务验收仍需在对应环境执行。消费方可从 `output/release-candidate-audit/packages/` 取得本轮整组制品与校验和，并按前述方式更新依赖和锁文件。
