@@ -618,6 +618,7 @@ export const FormStore = ServiceStore.named('FormStore')
       if (!requests.isCurrent(request)) return;
       self.submited = true;
       self.submiting = true;
+      const data = self.data;
 
       try {
         const valid = yield validate(
@@ -628,6 +629,7 @@ export const FormStore = ServiceStore.named('FormStore')
           validateErrCb
         );
         if (!requests.isCurrent(request)) return;
+        if (!valid || data !== self.data) return false;
 
         if (fn) {
           const diff = difference(self.data, self.pristine);
@@ -669,7 +671,9 @@ export const FormStore = ServiceStore.named('FormStore')
       if (!requests.isCurrent(request)) return false;
       try {
         self.validated = true;
+        const data = self.data;
         const items = self.items.concat();
+        let fieldsValid = true;
         for (let i = 0, len = items.length; i < len; i++) {
           let item = items[i] as IFormItemStore;
           if (!requests.isCurrent(request)) return false;
@@ -706,8 +710,10 @@ export const FormStore = ServiceStore.named('FormStore')
             !!item.validateApi ||
             item.isValueSchemaExp
           ) {
-            yield item.validate(self.data);
+            const valid = yield item.validate(data);
+            fieldsValid = fieldsValid && valid;
             if (!requests.isCurrent(request)) return false;
+            if (data !== self.data) return false;
           }
         }
 
@@ -716,6 +722,7 @@ export const FormStore = ServiceStore.named('FormStore')
             for (let i = 0, len = hooks.length; i < len; i++) {
               const msg = yield hooks[i](self.data);
               if (!requests.isCurrent(request)) return false;
+              if (data !== self.data) return false;
 
               if (typeof msg == 'string' && msg) {
                 throw new Error(msg);
@@ -777,7 +784,14 @@ export const FormStore = ServiceStore.named('FormStore')
           }
         }
 
-        return self.valid;
+        const currentItems = self.items;
+        return (
+          fieldsValid &&
+          self.valid &&
+          data === self.data &&
+          currentItems.length === items.length &&
+          currentItems.every((item, index) => item === items[index])
+        );
       } finally {
         requests.finish(request);
       }

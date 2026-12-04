@@ -42,10 +42,16 @@ export interface FormProps extends ThemeProps, LocaleProps {
 export function Form(props: FormProps) {
   const {classnames: cx, className, autoSubmit, value, onChange} = props;
   const defaultValues = props.value ?? props.defaultValue;
+  const resolver = useValidationResolver(props.translate, props.onValidate);
   const methods = useForm({
     defaultValues: defaultValues,
-    resolver: useValidationResolver(props.translate, props.onValidate)
+    resolver
   });
+  const handleSubmit: UseFormReturn['handleSubmit'] = React.useCallback(
+    (onValid, onInvalid) =>
+      resolver.handleSubmit(methods.handleSubmit, onValid, onInvalid),
+    [resolver, methods.handleSubmit]
+  );
   const latestCallbacks = React.useRef({
     onSubmit: props.onSubmit,
     onChange,
@@ -61,7 +67,7 @@ export function Form(props: FormProps) {
   const submit = React.useMemo(
     () => async (event?: React.BaseSyntheticEvent) => {
       try {
-        await methods.handleSubmit(async values => {
+        await handleSubmit(async values => {
           await latestCallbacks.current.onSubmit?.(values);
         })(event);
       } catch (error) {
@@ -71,7 +77,7 @@ export function Form(props: FormProps) {
         });
       }
     },
-    [methods.handleSubmit, methods.setError, props.translate]
+    [handleSubmit, methods.setError, props.translate]
   );
   const debouncedSubmit = React.useMemo(
     () => debounce(submit, 250, {leading: false, trailing: true}),
@@ -120,7 +126,7 @@ export function Form(props: FormProps) {
         submit: async () => {
           debouncedSubmit.cancel();
           let result: any = false;
-          await methods.handleSubmit(
+          await handleSubmit(
             async values => {
               await latestCallbacks.current.onSubmit?.(values);
               result = values;
@@ -132,9 +138,11 @@ export function Form(props: FormProps) {
           return result;
         },
         validate: async () => {
-          let result = '';
-          await methods.handleSubmit(
-            () => {},
+          let result = props.translate('Form.validateFailed');
+          await handleSubmit(
+            () => {
+              result = '';
+            },
             errors => {
               result =
                 (errors.customValidate?.message as string) ||
@@ -145,16 +153,17 @@ export function Form(props: FormProps) {
         }
       };
     },
-    [methods.handleSubmit, props.translate, debouncedSubmit]
+    [handleSubmit, props.translate, debouncedSubmit]
   );
 
   return (
-    <FormProvider {...methods}>
+    <FormProvider {...methods} handleSubmit={handleSubmit}>
       <form className={cx('Form', className)} onSubmit={onSubmit} noValidate>
         {/* 实现回车自动提交 */}
         <input type="submit" style={{display: 'none'}} />
         {props.children?.({
           ...methods,
+          handleSubmit,
           onSubmit
         })}
       </form>

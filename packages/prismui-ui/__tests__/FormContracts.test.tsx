@@ -78,6 +78,208 @@ function deferred() {
   return {promise, resolve};
 }
 
+it('does not invoke a submit callback after unmount during validation', async () => {
+  const ref = React.createRef<FormHandle>();
+  const gate = deferred();
+  const submitted = jest.fn();
+  const view = render(
+    <Form ref={ref} defaultValue={{name: 'valid'}} onSubmit={submitted}>
+      {methods => (
+        <input
+          {...methods.register('name', {
+            validate: async () => {
+              await gate.promise;
+              return true;
+            }
+          })}
+        />
+      )}
+    </Form>
+  );
+  let pending!: Promise<any>;
+  await act(async () => {
+    pending = ref.current!.submit();
+  });
+  view.unmount();
+  gate.resolve();
+  await expect(pending).resolves.toBe(false);
+  expect(submitted).not.toHaveBeenCalled();
+});
+
+it.each(['flat', 'combo', 'input-table'])(
+  '%s ignores an obsolete submit validation before RHF installs its errors',
+  async kind => {
+    const gates = [deferred(), deferred()];
+    let calls = 0,
+      methods!: UseFormReturn,
+      row!: UseFormReturn;
+    const ref = React.createRef<FormHandle>();
+    const submitted = jest.fn();
+    render(
+      <Form
+        ref={ref}
+        defaultValue={
+          kind === 'flat' ? {name: 'old'} : {items: [{name: 'old'}]}
+        }
+        onSubmit={submitted}
+      >
+        {parent => {
+          methods = parent;
+          void parent.formState.errors;
+          const field = (child: UseFormReturn) => {
+            row = child;
+            return (
+              <input
+                {...child.register('name', {
+                  validate: async value => {
+                    const index = calls++;
+                    await gates[index].promise;
+                    return value === 'current' || 'Old invalid';
+                  }
+                })}
+              />
+            );
+          };
+          return kind === 'flat' ? (
+            field(parent)
+          ) : kind === 'combo' ? (
+            <Combo name="items" control={parent.control} itemRender={field} />
+          ) : (
+            <InputTable
+              name="items"
+              control={parent.control}
+              columns={[{tdRender: field}]}
+            />
+          );
+        }}
+      </Form>
+    );
+    let old!: Promise<any>, current!: Promise<any>;
+    await act(async () => {
+      old = ref.current!.submit();
+    });
+    await act(async () => {
+      row.setValue('name', 'current');
+      current = ref.current!.submit();
+    });
+    await act(async () => {
+      gates[1].resolve();
+      await current;
+    });
+    await act(async () => {
+      gates[0].resolve();
+      await expect(old).resolves.toBe(false);
+    });
+    expect(methods.formState.errors).toEqual({});
+    expect(submitted).toHaveBeenCalledTimes(1);
+  }
+);
+
+it.each(['combo', 'input-table'])(
+  '%s keeps nested input identity during an external sibling update',
+  async kind => {
+    let parent!: UseFormReturn;
+    const view = render(
+      <Form
+        defaultValue={{items: [{other: 'old', children: [{name: 'editing'}]}]}}
+      >
+        {methods => {
+          parent = methods;
+          const field = (row: UseFormReturn) => (
+            <>
+              <input {...row.register('other')} />
+              <Combo
+                name="children"
+                control={row.control}
+                itemRender={child => (
+                  <input
+                    aria-label="Nested editing"
+                    {...child.register('name')}
+                  />
+                )}
+              />
+            </>
+          );
+          return kind === 'combo' ? (
+            <Combo name="items" control={methods.control} itemRender={field} />
+          ) : (
+            <InputTable
+              name="items"
+              control={methods.control}
+              columns={[{tdRender: field}]}
+            />
+          );
+        }}
+      </Form>
+    );
+    const input = view.getByLabelText('Nested editing') as HTMLInputElement;
+    input.focus();
+    input.setSelectionRange(2, 4);
+    act(() => parent.setValue('items.0.other', 'external'));
+    expect(view.getByLabelText('Nested editing')).toBe(input);
+    expect(document.activeElement).toBe(input);
+    expect([input.selectionStart, input.selectionEnd]).toEqual([2, 4]);
+  }
+);
+
+it.each(['combo', 'input-table'])(
+  '%s removes explicitly unregistered values and retains hidden metadata',
+  async kind => {
+    let child!: UseFormReturn, hide!: () => void;
+    const submitted = jest.fn();
+    const ref = React.createRef<FormHandle>();
+    function Fields({methods}: {methods: UseFormReturn}) {
+      const [visible, setVisible] = React.useState(true);
+      hide = () => setVisible(false);
+      return (
+        <>
+          {visible ? <input {...methods.register('profile.name')} /> : null}
+          <input {...methods.register('other')} />
+        </>
+      );
+    }
+    render(
+      <Form
+        ref={ref}
+        defaultValue={{
+          items: [
+            {
+              id: 'business',
+              profile: {name: 'remove', token: 'hidden'},
+              other: 'keep'
+            }
+          ]
+        }}
+        onSubmit={submitted}
+      >
+        {parent => {
+          const field = (row: UseFormReturn) => {
+            child = row;
+            return <Fields methods={row} />;
+          };
+          return kind === 'combo' ? (
+            <Combo name="items" control={parent.control} itemRender={field} />
+          ) : (
+            <InputTable
+              name="items"
+              control={parent.control}
+              columns={[{tdRender: field}]}
+            />
+          );
+        }}
+      </Form>
+    );
+    act(hide);
+    act(() => child.unregister('profile.name'));
+    await act(async () => {
+      await ref.current!.submit();
+    });
+    expect(submitted).toHaveBeenCalledWith({
+      items: [{id: 'business', profile: {token: 'hidden'}, other: 'keep'}]
+    });
+  }
+);
+
 it('prevents native autoSubmit immediately and cancels queued automatic work', async () => {
   jest.useFakeTimers();
   const submitted = jest.fn();

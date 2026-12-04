@@ -3,6 +3,8 @@ import {get, set, useForm, UseFormReturn} from 'react-hook-form';
 import React from 'react';
 import isEqual from 'lodash/isEqual';
 import mergeWith from 'lodash/mergeWith';
+import has from 'lodash/has';
+import unset from 'lodash/unset';
 import useValidationResolver, {
   snapshotFormValues,
   validateFormValue,
@@ -64,6 +66,7 @@ const useSubForm = (
   const synchronizing = React.useRef(false);
   const mounted = React.useRef(true);
   const validationId = React.useRef(0);
+  const registeredNames = React.useRef(new Set<string>());
   subFormValidations.set(methods, values => {
     const id = ++validationId.current;
     const names = Array.from(methods.control._names.mount);
@@ -92,8 +95,10 @@ const useSubForm = (
   });
   React.useLayoutEffect(() => {
     latest.current = {onUpdate, getCurrentValue};
+    const names = Array.from(methods.control._names.mount);
+    registeredNames.current = new Set(names);
     if (
-      Array.from(methods.control._names.mount).every(name =>
+      names.every(name =>
         isEqual(get(methods.getValues(), name), get(defaultValue, name))
       )
     ) {
@@ -102,10 +107,17 @@ const useSubForm = (
     }
     currentRow.current = defaultValue;
     synchronizing.current = true;
-    methods.reset(defaultValue, {
-      keepDirty: true,
-      keepTouched: true,
-      keepErrors: true
+    names.forEach(name => {
+      const value = get(defaultValue, name);
+      if (isEqual(methods.getValues(name), value)) return;
+      if (value === undefined) methods.setValue(name, value);
+      else
+        methods.resetField(name, {
+          defaultValue: snapshotFormValues(value),
+          keepDirty: true,
+          keepTouched: true,
+          keepError: true
+        });
     });
     synchronizing.current = false;
     ++validationId.current;
@@ -127,7 +139,11 @@ const useSubForm = (
         mergeWith(next, data, (_: any, value: any) =>
           Array.isArray(value) ? snapshotFormValues(value) : undefined
         );
+        registeredNames.current.forEach(name => {
+          if (!has(data, name)) unset(next, name);
+        });
       }
+      registeredNames.current = new Set(methods.control._names.mount);
       currentRow.current = next;
       latest.current.onUpdate(next);
     });

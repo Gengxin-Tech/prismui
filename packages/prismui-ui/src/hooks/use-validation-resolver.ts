@@ -15,6 +15,13 @@ import {get, set} from 'react-hook-form';
 
 type ValidationErrors = Record<string, Array<{rule: string; msg: string}>>;
 
+class CanceledFormValidation extends Error {
+  constructor() {
+    super('Form validation was superseded');
+    Object.setPrototypeOf(this, CanceledFormValidation.prototype);
+  }
+}
+
 // Capture composite validators before any field starts awaiting user code.
 export const validationCaptures = new WeakMap<
   Function,
@@ -198,6 +205,14 @@ export function useValidationResolver(
     config: any
   ) => Promise<void>
 ) {
+  const submissions = React.useRef({mounted: true, latest: 0, active: 0});
+  React.useEffect(() => {
+    submissions.current.mounted = true;
+    return () => {
+      submissions.current.mounted = false;
+      ++submissions.current.latest;
+    };
+  }, []);
   return React.useMemo<any>(() => {
     function capture(currentValues: any, context: any, config: any) {
       const values = snapshotFormValues(currentValues);
@@ -259,9 +274,46 @@ export function useValidationResolver(
       };
     }
     return Object.assign(
-      (values: any, context: any, config: any) =>
-        capture(values, context, config)(),
-      {capture}
+      async (values: any, context: any, config: any) => {
+        const submission = submissions.current.active;
+        const result = await capture(values, context, config)();
+        if (
+          submission &&
+          (!submissions.current.mounted ||
+            submission !== submissions.current.latest)
+        ) {
+          throw new CanceledFormValidation();
+        }
+        return result;
+      },
+      {
+        capture,
+        handleSubmit(submit: any, onValid: any, onInvalid?: any) {
+          return async (event?: React.BaseSyntheticEvent) => {
+            const id = ++submissions.current.latest;
+            const current = () =>
+              submissions.current.mounted && submissions.current.latest === id;
+            if (!current()) return;
+            const previous = submissions.current.active;
+            let pending;
+            try {
+              submissions.current.active = id;
+              pending = submit(
+                (...args: any[]) => (current() ? onValid(...args) : undefined),
+                (...args: any[]) =>
+                  current() ? onInvalid?.(...args) : undefined
+              )(event);
+            } finally {
+              submissions.current.active = previous;
+            }
+            try {
+              await pending;
+            } catch (error) {
+              if (!(error instanceof CanceledFormValidation)) throw error;
+            }
+          };
+        }
+      }
     );
   }, [__, validate]);
 }
