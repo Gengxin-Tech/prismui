@@ -106,6 +106,45 @@ it('does not invoke a submit callback after unmount during validation', async ()
   expect(submitted).not.toHaveBeenCalled();
 });
 
+it('keeps effect cleanup cancellation after a StrictMode remount', async () => {
+  const gate = deferred();
+  const submitted = jest.fn();
+  let pending!: Promise<any>;
+  function Consumer() {
+    const ref = React.useRef<FormHandle>(null);
+    const started = React.useRef(false);
+    React.useEffect(() => {
+      if (started.current) return;
+      started.current = true;
+      pending = ref.current!.submit();
+    }, []);
+    return (
+      <Form ref={ref} defaultValue={{name: 'valid'}} onSubmit={submitted}>
+        {methods => (
+          <input
+            {...methods.register('name', {
+              validate: async () => {
+                await gate.promise;
+                return true;
+              }
+            })}
+          />
+        )}
+      </Form>
+    );
+  }
+  render(
+    <React.StrictMode>
+      <Consumer />
+    </React.StrictMode>
+  );
+  await act(async () => {
+    gate.resolve();
+    await expect(pending).resolves.toBe(false);
+  });
+  expect(submitted).not.toHaveBeenCalled();
+});
+
 it.each(['flat', 'combo', 'input-table'])(
   '%s ignores an obsolete submit validation before RHF installs its errors',
   async kind => {
@@ -392,6 +431,96 @@ it('preserves public handleSubmit callback results and pending submission state'
   expect(methods.formState.isValidating).toBe(false);
   expect(submitted).toHaveBeenCalledTimes(1);
 });
+
+it('retains independent named trigger results when they complete out of order', async () => {
+  const gates = [deferred(), deferred()];
+  let methods!: UseFormReturn;
+  render(
+    <Form defaultValue={{a: 'invalid', b: 'invalid'}}>
+      {form => {
+        methods = form;
+        void form.formState.errors;
+        void form.formState.isValidating;
+        return (
+          <>
+            {['a', 'b'].map((name, index) => (
+              <input
+                key={name}
+                {...form.register(name, {
+                  validate: async () => {
+                    await gates[index].promise;
+                    return `${name} invalid`;
+                  }
+                })}
+              />
+            ))}
+          </>
+        );
+      }}
+    </Form>
+  );
+  let first!: Promise<boolean>, second!: Promise<boolean>;
+  await act(async () => {
+    first = methods.trigger('a');
+    second = methods.trigger('b');
+  });
+  await act(async () => {
+    gates[1].resolve();
+    await expect(second).resolves.toBe(false);
+  });
+  await act(async () => {
+    gates[0].resolve();
+    await expect(first).resolves.toBe(false);
+  });
+  expect(methods.formState.errors.a?.message).toBe('a invalid');
+  expect(methods.formState.errors.b?.message).toBe('b invalid');
+  expect(methods.formState.isValidating).toBe(false);
+});
+
+it.each([undefined, 'items.0.name'])(
+  'replaces overlapping trigger results for %s across path aliases',
+  async original => {
+    const gates = [deferred(), deferred()];
+    let methods!: UseFormReturn,
+      calls = 0;
+    render(
+      <Form defaultValue={{items: [{name: 'old'}]}}>
+        {form => {
+          methods = form;
+          void form.formState.errors;
+          return (
+            <input
+              {...form.register('items.0.name', {
+                validate: async value => {
+                  const index = calls++;
+                  await gates[index].promise;
+                  return value === 'current' || 'Old invalid';
+                }
+              })}
+            />
+          );
+        }}
+      </Form>
+    );
+    let first!: Promise<boolean>, second!: Promise<boolean>;
+    await act(async () => {
+      first = methods.trigger(original);
+    });
+    await act(async () => {
+      methods.setValue('items.0.name', 'current');
+      second = methods.trigger('items[0].name');
+    });
+    await act(async () => {
+      gates[1].resolve();
+      await expect(second).resolves.toBe(true);
+    });
+    await act(async () => {
+      gates[0].resolve();
+      await expect(first).resolves.toBe(false);
+    });
+    expect(methods.formState.errors).toEqual({});
+  }
+);
 
 it.each(['combo', 'input-table'])(
   '%s clears omitted external defaults without replacing nested input identity',

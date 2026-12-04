@@ -4,6 +4,7 @@
 import pick from 'lodash/pick';
 import cloneDeep from 'lodash/cloneDeep';
 import isPlainObject from 'lodash/isPlainObject';
+import toPath from 'lodash/toPath';
 import React from 'react';
 import {
   filter,
@@ -209,6 +210,7 @@ export function useValidationResolver(
     mounted: true,
     latest: 0,
     active: 0,
+    operations: new Map<number, {names?: string[]; current: boolean}>(),
     submitting: new Set<number>(),
     validating: new Set<object>()
   });
@@ -216,6 +218,9 @@ export function useValidationResolver(
     submissions.current.mounted = true;
     return () => {
       submissions.current.mounted = false;
+      submissions.current.operations.forEach(operation => {
+        operation.current = false;
+      });
       ++submissions.current.latest;
     };
   }, []);
@@ -289,7 +294,7 @@ export function useValidationResolver(
           if (
             submission &&
             (!submissions.current.mounted ||
-              submission !== submissions.current.latest)
+              !submissions.current.operations.get(submission)?.current)
           ) {
             throw new CanceledFormValidation();
           }
@@ -304,12 +309,36 @@ export function useValidationResolver(
           async function run<T>(
             submit: boolean,
             callback: (current: () => boolean) => Promise<T>,
-            canceled: T
+            canceled: T,
+            names?: string[]
           ): Promise<Awaited<T>> {
             const id = ++submissions.current.latest;
+            const operation = {
+              names: names?.map(name => toPath(name).join('.')),
+              current: true
+            };
+            submissions.current.operations.forEach(previous => {
+              if (
+                !operation.names ||
+                !previous.names ||
+                operation.names.some(name =>
+                  previous.names!.some(
+                    other =>
+                      name === other ||
+                      name.startsWith(`${other}.`) ||
+                      other.startsWith(`${name}.`)
+                  )
+                )
+              )
+                previous.current = false;
+            });
+            submissions.current.operations.set(id, operation);
             const current = () =>
-              submissions.current.mounted && submissions.current.latest === id;
-            if (!current()) return await canceled;
+              submissions.current.mounted && operation.current;
+            if (!current()) {
+              submissions.current.operations.delete(id);
+              return await canceled;
+            }
             if (submit) submissions.current.submitting.add(id);
             const previous = submissions.current.active;
             let pending: Promise<T>;
@@ -325,6 +354,7 @@ export function useValidationResolver(
               if (!(error instanceof CanceledFormValidation)) throw error;
               return await canceled;
             } finally {
+              submissions.current.operations.delete(id);
               submissions.current.submitting.delete(id);
               if (submissions.current.mounted) {
                 // RHF does not finalize state when its resolver is canceled.
@@ -348,8 +378,15 @@ export function useValidationResolver(
                 undefined
               );
             };
-          const trigger: UseFormReturn['trigger'] = (...args) =>
-            run(false, () => methods.trigger(...args), false);
+          const trigger: UseFormReturn['trigger'] = (...args) => {
+            const names =
+              args[0] === undefined
+                ? undefined
+                : typeof args[0] === 'string'
+                ? [args[0]]
+                : [...args[0]];
+            return run(false, () => methods.trigger(...args), false, names);
+          };
           return {handleSubmit, trigger};
         }
       }
