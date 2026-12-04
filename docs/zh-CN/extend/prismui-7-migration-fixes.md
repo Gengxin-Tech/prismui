@@ -52,6 +52,26 @@ const errors = Object.freeze({
 
 目录入口覆盖 core 的 `store`、`utils`、`actions`，framework 的 `Table`、`Table2`，UI 的 `components`、`hooks`、`utils` 及其组件目录，editor-core 的 `dnd`、`layout`、`locale`、`icons`。这些入口使用既有 `包名/lib/目录` 形式，分别解析到 CJS、ESM 和声明文件。UI 的主题 CSS 与 helper CSS、UI 和 editor-core 的 SCSS，以及 Office 的 `dist` 资源使用各自已发布的实际文件。
 
+## 提交后五项修复
+
+在 `a3961d3b0` 之后继续检查批量卸载、异步提交、动态样式和目录入口，完成以下修复。
+
+| 问题                                   | 提交与位置                                                   | 修复后的行为                                                                                                                                                                    |
+| -------------------------------------- | ------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| UniqueGroup 每次移除都重新协调全部成员 | `43a461154`，core `store/combo.ts`                           | 保序局部删除全部匹配 ID。缺失 ID 不产生变更，最后一项移除时删除分组，重复解绑安全返回。覆盖剩余成员、新增判断及既有唯一性校验                                                   |
+| 重复或未注册 Store 的清理记录残留      | `d6b8b2322`，core `store/manager.ts`                         | 待清理 ID 使用 Set 去重，清除缺失或已销毁的注册项。通过 MST 的 `getIdentifier` 读取已销毁节点的 ID，重复处置安全返回。父节点等待子节点释放，Dialog、Drawer 按原生命周期即时处置 |
+| Form 提前完成提交或在异常后永久等待    | `c69d2df03`，UI Form、validation resolver、Combo、InputTable | 命令式方法等待完整的 `handleSubmit`。提交回调异常拒绝调用方 Promise，字段校验器的同步异常或异步拒绝转换为字段错误。子表单验证也等待 `handleSubmit` 返回的 Promise               |
+| 表头兼容宽度无法撤销，并覆盖其他样式   | `ed4448b63`，framework `Table/ColGroup.tsx`                  | 每次同步当前的 width、min-width，缺省宽度对应清除。逐属性写入保留固定列偏移、颜色和对齐，覆盖百分比、测量宽度及 auto/fixed 切换                                                 |
+| editor-core 短目录别名映射到缺失文件   | `1b9a8d45c`，editor-core manifest 与独立消费 fixture         | `dnd`、`layout`、`locale`、`icons` 及各自的 `lib/` 写法解析到同一目录入口，覆盖 CJS、ESM 条件和类型。`typesVersions` 支持传统 Node 声明解析                                     |
+
+`submit()` 在异步 `onSubmit` 实际完成后返回表单值，普通字段校验失败返回 `false`，表单自定义校验失败返回原有消息。`validate()` 成功返回空字符串，失败返回自定义消息或翻译后的通用校验提示，调用过程不执行 `onSubmit`。提交回调抛错时，调用方通过 `try/catch` 接收原异常，React Hook Form 的提交状态也会结束。
+
+`prismui-ui` 根入口及 `lib/components/Form` 均公开 `FormHandle` 和 `FormRef` 类型。消费方可使用 `React.createRef<FormHandle>()` 获得 `submit(): Promise<any>` 与 `validate(): Promise<string>`，组件同时接受 ConfirmBox 现有只声明 `submit` 的 ref。
+
+UniqueGroup 的 256 次卸载在修复前产生 32,896 次删除和 32,640 次添加，修复后为 256 次删除、0 次添加。这个计数验证了存活引用不再反复提交，数组查找与有序移位仍有各自开销。
+
+表头测试通过 Jest 模拟 Safari 兼容分支，验证真实 DOM 样式。InputTable 的固定操作列表头快照补回此前被覆盖的 `right: 0px`。Safari 真机布局和拖拽验收仍待执行。
+
 ## 表格不变量与性能证据
 
 `TableStore.buildStyles(style)` 默认仍输出全部列宽，兼容已有调用者。Table renderer 在 `affixHeader && !autoFillHeight` 时需要独立表头的全部宽度，其余模式只输出固定列和 `__checkme`、`__dragme`、`__expandme` 的宽度。这些变量仍被 `getStickyStyles` 的偏移计算使用。已有普通列的 `<col>` 宽度设置保持原路径。
@@ -95,25 +115,28 @@ node output/store-node-disposal/benchmark.cjs 7200 forward
 
 ## 复验
 
-本轮环境为 Node 24.22.3、npm 12.2.2、React / React DOM 19.3.1、MobX 6.16.1、mobx-react 9.2.2、MST 7.4.0、TypeScript 5.9.3。仓库根目录完整 Jest 以 `--ci --maxWorkers=2` 执行，291 个测试套件、1936 项测试、649 个快照全部通过，无跳过用例，未启用快照更新。发布入口检查的 5 项测试、独立 PostCSS 测试、类型检查、格式检查和修改文件的 stylelint 通过。正式构建仍有循环依赖、Sass 弃用、编辑器 i18n 语料缺失等警告。
+本轮环境为 Node 24.22.3、npm 12.2.2、React / React DOM 19.3.1、MobX 6.16.1、mobx-react 9.2.2、MST 7.4.0、TypeScript 5.9.3。仓库根目录完整 Jest 以 `--ci --maxWorkers=2` 执行，293 个测试套件、1954 项测试、649 个快照全部通过，无跳过用例，最终复验未启用快照更新。11 个包的正式构建、发布入口检查的 5 项测试、独立 PostCSS 测试、类型检查、格式检查，以及 SDK 结构、入口加载、主题 CSS 检查通过。正式构建仍有循环依赖、Sass 弃用、编辑器 i18n 语料缺失及 pdfjs SDK 外部依赖等警告。
 
-在仓库根目录安装依赖后执行：
+在仓库根目录安装依赖后执行以下命令。
 
 ```bash
 npm run release:prismui:build
+npm run release:prismui:pack -- --skip-registry
 npm run typecheck
 node node_modules/jest/bin/jest.js --ci --maxWorkers=2
 node --test scripts/__tests__/package-entries.test.mjs
 npm test --workspace prismui-postcss
-npm run release:prismui:pack -- --skip-registry
-node scripts/verify-migration-packages.mjs
+npm run check-sdk-contract
+npm run check-sdk-rollup-entry
+npm run check-sdk-theme-css
+node scripts/verify-migration-packages.mjs output/five-review-fixes/packages
 ```
 
-最后一个命令真正打包 10 个运行与编辑器包，逐一核对入口，然后在仓库外的系统临时目录安装这些 tarball，隔离仓库的源码别名与依赖解析回退。运行检查加载安装后的包，通过 JSDOM 提供 UI 导入所需的 DOM 环境，验证目录、带扩展名的 JS、样式入口、基类继承和 observable 更新。CommonJS 用例同步导入 Root 所需的 renderer，再执行 schema 渲染。声明检查分别使用传统 Node 解析和尊重 `exports` 的 Node16 解析，并启用 TypeScript strict。两种声明检查沿用本仓库的 `skipLibCheck`，检查范围涵盖消费方及其直接使用的公开声明。默认安装使用 npm 离线缓存，缺少依赖缓存时需要先补齐对应依赖。
+最后一个命令真正打包 10 个运行与编辑器包，逐一核对入口，然后在仓库外的系统临时目录安装这些 tarball，隔离仓库的源码别名与依赖解析回退。运行检查加载安装后的包，通过 JSDOM 提供 UI 导入所需的 DOM 环境，验证目录、带扩展名的 JS、样式入口、局部卸载、重复清理、基类继承和 observable 更新。CommonJS 用例同步导入 Root 所需的 renderer，再执行 schema 渲染。目录别名通过实际 CJS 加载和 `import.meta.resolve` 后的 ESM 目标存在性检查。声明检查启用 TypeScript strict，覆盖传统 Node 解析、Node16 的 CJS 消费方以及使用 `.mts` 的 ESM 消费方，沿用本仓库的 `skipLibCheck`，检查消费方及其直接使用的公开声明。默认安装使用 npm 离线缓存，缺少依赖缓存时需要先补齐对应依赖。
 
-产物在 `output/migration-packages/`，`artifacts.json` 记录基点、工作区是否有未提交修改、工具链版本、独立消费目录和每个 tarball 的 SHA-256。`prismui-postcss` 与 `prismui-i18n-runtime` 的两次打包 integrity 必须一致。发布脚本的 pack 和 publish 检查同时支持 npm 11 的数组输出与 npm 12 按包名组织的对象输出，具体入口缺失或通配目标未匹配到任何文件时停止。
+本轮产物在 `output/five-review-fixes/packages/`，`artifacts.json` 记录源码提交 `1b9a8d45c`、`sourceDirty: false`、工具链版本、独立消费目录和每个 tarball 的 SHA-256。`prismui-postcss` 与 `prismui-i18n-runtime` 的两次打包 integrity 一致。发布脚本的 pack 和 publish 检查同时支持 npm 11 的数组输出与 npm 12 按包名组织的对象输出，具体入口缺失或通配目标未匹配到任何文件时停止。构建、测试及检查日志和可审阅源码补丁在 `output/five-review-fixes/`。
 
-安装后的 `browser.tsx` 使用 Chromium 158 的发布模式完成 11 项检查，覆盖原生 renderer 类继承、动态 Table 配置、Form 嵌套字段、结构化错误和冻结输入、清错有效性、排队自动提交、命令式提交、受控值与最新回调、JSON Schema 类型切换以及编辑器活跃节点引用。浏览器 bundle 的 1163 个 PrismUI 模块全部来自独立安装目录。`browser-results.json` 记录结果，`browser-bundle-inputs.json` 记录模块来源。该用例检查组件行为，CSS/SCSS 资源另由打包入口检查验证。
+安装后的 `browser.tsx` 使用 Chromium 158 的发布模式完成 16 项检查，覆盖原生 renderer 类继承、动态 Table 配置、Form 嵌套字段、结构化错误和冻结输入、清错有效性、排队自动提交、命令式提交、异步完成与拒绝、字段校验拒绝、受控值与最新回调、JSON Schema 类型切换、编辑器活跃节点引用以及目录别名。浏览器 bundle 的 1163 个 PrismUI 模块全部来自独立安装目录。`browser-results.json` 记录结果，`browser-bundle-inputs.json` 记录模块来源，页面异常与控制台消息记录均为空。该用例检查组件行为，CSS/SCSS 资源另由打包入口检查验证。
 
 ### 开发态仍可复现的 React DOM 诊断异常
 
@@ -152,6 +175,8 @@ node output/react-props-diagnostics/run.cjs
 node node_modules/jest/bin/jest.js --runInBand \
   packages/prismui-core/__tests__/store/table.test.ts \
   packages/prismui-core/__tests__/store/node.test.ts \
+  packages/prismui-core/__tests__/store/combo.test.ts \
+  packages/prismui-core/__tests__/store/manager.test.ts \
   packages/prismui-framework/__tests__/renderers/RendererInheritance.test.tsx \
   packages/prismui-framework/__tests__/renderers/PageThemeScope.test.tsx \
   packages/prismui-framework/__tests__/renderers/Table/scrollGeometry.test.tsx \
