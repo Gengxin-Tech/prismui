@@ -47,10 +47,12 @@ export function Form(props: FormProps) {
     defaultValues: defaultValues,
     resolver
   });
-  const handleSubmit: UseFormReturn['handleSubmit'] = React.useCallback(
-    (onValid, onInvalid) =>
-      resolver.handleSubmit(methods.handleSubmit, onValid, onInvalid),
-    [resolver, methods.handleSubmit]
+  const {
+    handleSubmit,
+    trigger
+  }: Pick<UseFormReturn, 'handleSubmit' | 'trigger'> = React.useMemo(
+    () => resolver.bindMethods(methods),
+    [resolver, methods]
   );
   const latestCallbacks = React.useRef({
     onSubmit: props.onSubmit,
@@ -157,13 +159,14 @@ export function Form(props: FormProps) {
   );
 
   return (
-    <FormProvider {...methods} handleSubmit={handleSubmit}>
+    <FormProvider {...methods} handleSubmit={handleSubmit} trigger={trigger}>
       <form className={cx('Form', className)} onSubmit={onSubmit} noValidate>
         {/* 实现回车自动提交 */}
         <input type="submit" style={{display: 'none'}} />
         {props.children?.({
           ...methods,
           handleSubmit,
+          trigger,
           onSubmit
         })}
       </form>

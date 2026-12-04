@@ -60,6 +60,11 @@ const useSubForm = (
     shouldUnregister: true,
     resolver
   });
+  const validationMethods = React.useMemo(
+    () => resolver.bindMethods(methods),
+    [resolver, methods]
+  );
+  const form = {...methods, ...validationMethods};
 
   const latest = React.useRef({onUpdate, getCurrentValue});
   const currentRow = React.useRef(defaultValue);
@@ -67,7 +72,7 @@ const useSubForm = (
   const mounted = React.useRef(true);
   const validationId = React.useRef(0);
   const registeredNames = React.useRef(new Set<string>());
-  subFormValidations.set(methods, values => {
+  subFormValidations.set(form, values => {
     const id = ++validationId.current;
     const names = Array.from(methods.control._names.mount);
     const fields = {};
@@ -110,14 +115,14 @@ const useSubForm = (
     names.forEach(name => {
       const value = get(defaultValue, name);
       if (isEqual(methods.getValues(name), value)) return;
-      if (value === undefined) methods.setValue(name, value);
-      else
-        methods.resetField(name, {
-          defaultValue: snapshotFormValues(value),
-          keepDirty: true,
-          keepTouched: true,
-          keepError: true
-        });
+      // RHF treats an undefined resetField default as "reuse the old default".
+      if (value === undefined) unset(methods.control._defaultValues, name);
+      methods.resetField(name, {
+        defaultValue: snapshotFormValues(value),
+        keepDirty: true,
+        keepTouched: true,
+        keepError: true
+      });
     });
     synchronizing.current = false;
     ++validationId.current;
@@ -153,7 +158,7 @@ const useSubForm = (
     };
   }, [methods.watch]);
 
-  return methods;
+  return form;
 };
 
 export default useSubForm;

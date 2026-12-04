@@ -11,7 +11,7 @@ import {
   validateMessages,
   validations
 } from 'prismui-core';
-import {get, set} from 'react-hook-form';
+import {get, set, UseFormReturn} from 'react-hook-form';
 
 type ValidationErrors = Record<string, Array<{rule: string; msg: string}>>;
 
@@ -205,7 +205,13 @@ export function useValidationResolver(
     config: any
   ) => Promise<void>
 ) {
-  const submissions = React.useRef({mounted: true, latest: 0, active: 0});
+  const submissions = React.useRef({
+    mounted: true,
+    latest: 0,
+    active: 0,
+    submitting: new Set<number>(),
+    validating: new Set<object>()
+  });
   React.useEffect(() => {
     submissions.current.mounted = true;
     return () => {
@@ -276,42 +282,75 @@ export function useValidationResolver(
     return Object.assign(
       async (values: any, context: any, config: any) => {
         const submission = submissions.current.active;
-        const result = await capture(values, context, config)();
-        if (
-          submission &&
-          (!submissions.current.mounted ||
-            submission !== submissions.current.latest)
-        ) {
-          throw new CanceledFormValidation();
+        const validation = {};
+        submissions.current.validating.add(validation);
+        try {
+          const result = await capture(values, context, config)();
+          if (
+            submission &&
+            (!submissions.current.mounted ||
+              submission !== submissions.current.latest)
+          ) {
+            throw new CanceledFormValidation();
+          }
+          return result;
+        } finally {
+          submissions.current.validating.delete(validation);
         }
-        return result;
       },
       {
         capture,
-        handleSubmit(submit: any, onValid: any, onInvalid?: any) {
-          return async (event?: React.BaseSyntheticEvent) => {
+        bindMethods(methods: UseFormReturn) {
+          async function run<T>(
+            submit: boolean,
+            callback: (current: () => boolean) => Promise<T>,
+            canceled: T
+          ): Promise<Awaited<T>> {
             const id = ++submissions.current.latest;
             const current = () =>
               submissions.current.mounted && submissions.current.latest === id;
-            if (!current()) return;
+            if (!current()) return await canceled;
+            if (submit) submissions.current.submitting.add(id);
             const previous = submissions.current.active;
-            let pending;
+            let pending: Promise<T>;
             try {
               submissions.current.active = id;
-              pending = submit(
-                (...args: any[]) => (current() ? onValid(...args) : undefined),
-                (...args: any[]) =>
-                  current() ? onInvalid?.(...args) : undefined
-              )(event);
+              pending = callback(current);
             } finally {
               submissions.current.active = previous;
             }
             try {
-              await pending;
+              return await pending;
             } catch (error) {
               if (!(error instanceof CanceledFormValidation)) throw error;
+              return await canceled;
+            } finally {
+              submissions.current.submitting.delete(id);
+              if (submissions.current.mounted) {
+                // RHF does not finalize state when its resolver is canceled.
+                if (!submissions.current.validating.size)
+                  methods.control._updateIsValidating();
+                methods.control._subjects.state.next({
+                  isSubmitting: submissions.current.submitting.size > 0
+                });
+              }
             }
-          };
+          }
+          const handleSubmit: UseFormReturn['handleSubmit'] =
+            (onValid, onInvalid) => event => {
+              return run(
+                true,
+                current =>
+                  methods.handleSubmit(
+                    (...args) => (current() ? onValid(...args) : undefined),
+                    (...args) => (current() ? onInvalid?.(...args) : undefined)
+                  )(event),
+                undefined
+              );
+            };
+          const trigger: UseFormReturn['trigger'] = (...args) =>
+            run(false, () => methods.trigger(...args), false);
+          return {handleSubmit, trigger};
         }
       }
     );

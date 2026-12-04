@@ -222,6 +222,235 @@ it.each(['combo', 'input-table'])(
   }
 );
 
+it.each(['flat', 'combo', 'input-table'])(
+  '%s shares validation ownership between trigger and handleSubmit',
+  async kind => {
+    const gates = [deferred(), deferred()];
+    let calls = 0,
+      methods!: UseFormReturn;
+    const submitted = jest.fn();
+    render(
+      <Form
+        defaultValue={
+          kind === 'flat' ? {name: 'old'} : {items: [{name: 'old'}]}
+        }
+      >
+        {parent => {
+          const field = (row: UseFormReturn) => {
+            methods = row;
+            void row.formState.errors;
+            void row.formState.isSubmitting;
+            void row.formState.isValidating;
+            return (
+              <input
+                {...row.register('name', {
+                  validate: async value => {
+                    const index = calls++;
+                    await gates[index].promise;
+                    return value === 'current' || 'Old invalid';
+                  }
+                })}
+              />
+            );
+          };
+          return kind === 'flat' ? (
+            field(parent)
+          ) : kind === 'combo' ? (
+            <Combo name="items" control={parent.control} itemRender={field} />
+          ) : (
+            <InputTable
+              name="items"
+              control={parent.control}
+              columns={[{tdRender: field}]}
+            />
+          );
+        }}
+      </Form>
+    );
+    let old!: Promise<any>, current!: Promise<any>;
+    await act(async () => {
+      old = methods.handleSubmit(submitted)();
+    });
+    await act(async () => {
+      methods.setValue('name', 'current');
+      current = methods.trigger();
+    });
+    await act(async () => {
+      gates[1].resolve();
+      await expect(current).resolves.toBe(true);
+    });
+    await act(async () => {
+      gates[0].resolve();
+      await old;
+    });
+    expect(methods.formState.errors).toEqual({});
+    expect(methods.formState.isSubmitting).toBe(false);
+    expect(methods.formState.isValidating).toBe(false);
+    expect(submitted).not.toHaveBeenCalled();
+  }
+);
+
+it.each(['combo', 'input-table'])(
+  '%s keeps current row errors when public handleSubmit completes out of order',
+  async kind => {
+    const gates = [deferred(), deferred()];
+    let calls = 0,
+      methods!: UseFormReturn;
+    const submitted = jest.fn();
+    render(
+      <Form defaultValue={{items: [{name: 'old'}]}}>
+        {parent => {
+          const field = (row: UseFormReturn) => {
+            methods = row;
+            void row.formState.errors;
+            return (
+              <input
+                {...row.register('name', {
+                  validate: async value => {
+                    const index = calls++;
+                    await gates[index].promise;
+                    return value === 'current' || 'Old invalid';
+                  }
+                })}
+              />
+            );
+          };
+          return kind === 'combo' ? (
+            <Combo name="items" control={parent.control} itemRender={field} />
+          ) : (
+            <InputTable
+              name="items"
+              control={parent.control}
+              columns={[{tdRender: field}]}
+            />
+          );
+        }}
+      </Form>
+    );
+    let old!: Promise<any>, current!: Promise<any>;
+    await act(async () => {
+      old = methods.handleSubmit(submitted)();
+    });
+    await act(async () => {
+      methods.setValue('name', 'current');
+      current = methods.handleSubmit(submitted)();
+    });
+    await act(async () => {
+      gates[1].resolve();
+      await current;
+    });
+    await act(async () => {
+      gates[0].resolve();
+      await old;
+    });
+    expect(methods.formState.errors).toEqual({});
+    expect(submitted).toHaveBeenCalledTimes(1);
+    expect(submitted.mock.calls[0][0]).toEqual({name: 'current'});
+  }
+);
+
+it('preserves public handleSubmit callback results and pending submission state', async () => {
+  const gates = [deferred(), deferred()];
+  let calls = 0,
+    methods!: UseFormReturn;
+  render(
+    <Form defaultValue={{name: 'valid'}}>
+      {form => {
+        methods = form;
+        void form.formState.isSubmitting;
+        void form.formState.isValidating;
+        return (
+          <input
+            {...form.register('name', {
+              validate: async () => {
+                const index = calls++;
+                await gates[index].promise;
+                return true;
+              }
+            })}
+          />
+        );
+      }}
+    </Form>
+  );
+  let old!: Promise<any>, current!: Promise<any>;
+  const submitted = jest.fn(() => ({accepted: true}));
+  await act(async () => {
+    old = methods.handleSubmit(submitted)();
+    current = methods.handleSubmit(submitted)();
+  });
+  await act(async () => {
+    gates[0].resolve();
+    await expect(old).resolves.toBeUndefined();
+  });
+  expect(methods.formState.isSubmitting).toBe(true);
+  await act(async () => {
+    gates[1].resolve();
+    await expect(current).resolves.toEqual({accepted: true});
+  });
+  expect(methods.formState.isSubmitting).toBe(false);
+  expect(methods.formState.isValidating).toBe(false);
+  expect(submitted).toHaveBeenCalledTimes(1);
+});
+
+it.each(['combo', 'input-table'])(
+  '%s clears omitted external defaults without replacing nested input identity',
+  kind => {
+    let parent!: UseFormReturn, child!: UseFormReturn;
+    const view = render(
+      <Form
+        defaultValue={{items: [{name: 'old', children: [{name: 'editing'}]}]}}
+      >
+        {form => {
+          parent = form;
+          const field = (row: UseFormReturn) => {
+            child = row;
+            return (
+              <>
+                <input {...row.register('name')} />
+                <Combo
+                  name="children"
+                  control={row.control}
+                  itemRender={nested => (
+                    <input
+                      aria-label="Nested editing"
+                      {...nested.register('name')}
+                    />
+                  )}
+                />
+              </>
+            );
+          };
+          return kind === 'combo' ? (
+            <Combo name="items" control={form.control} itemRender={field} />
+          ) : (
+            <InputTable
+              name="items"
+              control={form.control}
+              columns={[{tdRender: field}]}
+            />
+          );
+        }}
+      </Form>
+    );
+    const input = view.getByLabelText('Nested editing');
+    input.focus();
+    act(() => parent.setValue('items.0', {children: [{name: 'editing'}]}));
+    act(() => child.resetField('name'));
+    expect(parent.getValues('items.0.name')).toBeUndefined();
+    expect(view.getByLabelText('Nested editing')).toBe(input);
+    expect(document.activeElement).toBe(input);
+    act(() =>
+      parent.setValue('items.0.children', [{name: 'first'}, {name: 'second'}])
+    );
+    expect(view.getAllByLabelText('Nested editing')).toHaveLength(2);
+    expect(parent.getValues('items.0.children')).toEqual([
+      {name: 'first'},
+      {name: 'second'}
+    ]);
+  }
+);
+
 it.each(['combo', 'input-table'])(
   '%s removes explicitly unregistered values and retains hidden metadata',
   async kind => {
