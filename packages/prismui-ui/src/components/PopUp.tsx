@@ -156,7 +156,7 @@ export class PopUp extends React.PureComponent<PopUpPorps> {
     };
     delete outerStyle.top;
     return (
-      <Portal container={this.getScopedContainer}>
+      <Portal container={this.getScopedContainer()}>
         <Transition
           nodeRef={this.popupRef}
           onEntered={onEntered}

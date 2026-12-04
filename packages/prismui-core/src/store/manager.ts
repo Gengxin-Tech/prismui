@@ -1,4 +1,4 @@
-import {getIdentifier, isAlive} from 'mobx-state-tree';
+import {addDisposer, getIdentifier, isAlive} from 'mobx-state-tree';
 import {IIRendererStore} from './iRenderer';
 import {IStoreNode} from './node';
 
@@ -12,12 +12,23 @@ export function addStore(store: IStoreNode) {
   }
 
   stores[store.id] = store;
+  const id = store.id;
+  const parentId = store.parentId;
 
   // drawer dialog 不加进去，否则有些容器就不会自我销毁 store 了。
   if (store.parentId && !/(?:dialog|drawer)$/.test(store.path)) {
     const parent = stores[store.parentId] as IIRendererStore;
     parent.addChildId(store.id);
   }
+
+  addDisposer(store, () => {
+    const parent = stores[parentId] as IIRendererStore | undefined;
+    if (parent && isAlive(parent) && parent.childrenIds.includes(id)) {
+      parent.onChildStoreDispose(store);
+    }
+    if (stores[id] === store) delete stores[id];
+    toDelete.delete(id);
+  });
 
   cleanUp();
   return store;

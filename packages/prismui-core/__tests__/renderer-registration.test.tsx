@@ -73,6 +73,41 @@ it('registers one raw class under multiple types', () => {
   ).toBeInTheDocument();
 });
 
+it('preserves PureComponent equality and observable updates during registration', () => {
+  const model = observable({label: 'first'});
+  const rendered = jest.fn();
+  let instance!: React.PureComponent<any, {value: number}>;
+  class PureRenderer extends React.PureComponent<any, {value: number}> {
+    static marker = 'inherited static';
+    constructor(props: any) {
+      super(props);
+      this.state = {value: 1};
+      instance = this;
+    }
+    render() {
+      rendered();
+      return <span>{model.label}</span>;
+    }
+  }
+  const errors = jest.spyOn(console, 'error');
+  register('pure-renderer', PureRenderer);
+  const view = render(renderSchema({type: 'pure-renderer'}));
+  const initial = rendered.mock.calls.length;
+  act(() => instance.setState({value: 1}));
+  expect(rendered).toHaveBeenCalledTimes(initial);
+  act(() =>
+    runInAction(() => {
+      model.label = 'updated';
+    })
+  );
+  expect(view.getByText('updated')).toBeInTheDocument();
+  expect(errors.mock.calls.flat().join(' ')).not.toContain(
+    'shouldComponentUpdate should not be used'
+  );
+  expect(PureRenderer.marker).toBe('inherited static');
+  errors.mockRestore();
+});
+
 it('registers one store-backed form control under multiple types', () => {
   class Raw extends React.Component<any> {
     render() {

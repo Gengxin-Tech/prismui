@@ -81,3 +81,18 @@ it('cleans a registered node destroyed outside the manager', () => {
   removeStore(instance);
   expect(getStoreById('external-destruction')).toBeUndefined();
 });
+
+it.each(['parent-first', 'child-first'])(
+  'finishes parent disposal after external child destruction with %s',
+  order => {
+    const parent = node('external-child-parent');
+    const child = node('external-child', parent.id);
+    if (order === 'parent-first') removeStore(parent);
+    destroy(child);
+    removeStore(child);
+    if (order === 'child-first') removeStore(parent);
+    expect(isAlive(parent)).toBe(false);
+    expect(getStoreById('external-child-parent')).toBeUndefined();
+    expect(getStoreById('external-child')).toBeUndefined();
+  }
+);

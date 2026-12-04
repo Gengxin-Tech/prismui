@@ -60,4 +60,37 @@ describe.each([
     unmount();
     host.remove();
   });
+
+  it('moves to the current container returned by a stable function', () => {
+    const first = document.createElement('section');
+    const last = document.createElement('section');
+    first.dataset.prismuiTheme = 'dark';
+    last.dataset.prismuiTheme = 'cxd';
+    document.body.append(first, last);
+    let current = first;
+    const container = () => current;
+    const view = render(
+      <Overlay {...props} container={container}>
+        body
+      </Overlay>
+    );
+    expect(first.querySelector(selector as string)).toHaveAttribute(
+      'data-prismui-theme',
+      'dark'
+    );
+    current = last;
+    view.rerender(
+      <Overlay {...props} container={container}>
+        updated body
+      </Overlay>
+    );
+    expect(last.querySelector(selector as string)).toHaveAttribute(
+      'data-prismui-theme',
+      'cxd'
+    );
+    expect(first.querySelector(selector as string)).toBeNull();
+    view.unmount();
+    first.remove();
+    last.remove();
+  });
 });

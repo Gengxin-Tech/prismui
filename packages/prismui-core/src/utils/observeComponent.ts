@@ -15,7 +15,13 @@ export function observeComponent<T extends React.ComponentType<any>>(
     // MobX mutates the observed prototype. Keep the consumer's class intact.
     Object.setPrototypeOf(ObservedComponent, component);
     Object.setPrototypeOf(ObservedComponent.prototype, component.prototype);
-    return observer(ObservedComponent as unknown as T);
+    // MobX recognizes PureComponent by its immediate constructor parent.
+    if (component.prototype.isPureReactComponent) {
+      Object.setPrototypeOf(ObservedComponent, React.PureComponent);
+    }
+    const observed = observer(ObservedComponent as unknown as T);
+    Object.setPrototypeOf(ObservedComponent, component);
+    return observed;
   }
   return observer(component);
 }
