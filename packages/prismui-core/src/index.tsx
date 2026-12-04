@@ -39,6 +39,7 @@ export * from './schema';
 export * from './types';
 export * from './store';
 export {trackRequest, createRequestTracker} from './store/request';
+export type {TrackedRequest, StoreRequest} from './store/request';
 export * from './globalVar';
 import * as utils from './utils/helper';
 import './globalVarClientHandler';

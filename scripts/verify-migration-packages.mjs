@@ -133,6 +133,8 @@ writeFileSync(
 );
 for (const file of [
   'types.tsx',
+  'request-declarations.ts',
+  'request-modules.cjs',
   'vite-plugin-types.cts',
   'vite-plugin-types.mts',
   'editor-imports.mts',
@@ -165,6 +167,7 @@ for (const artifact of artifacts) {
 }
 run(process.execPath, ['runtime.cjs'], consumer);
 run(process.execPath, ['imports.mjs'], consumer);
+run(process.execPath, ['request-modules.cjs'], consumer);
 for (const [module, resolution] of [
   ['commonjs', 'node'],
   ['Node16', 'Node16']
@@ -196,6 +199,26 @@ for (const [module, resolution] of [
     consumer
   );
 }
+run(
+  process.execPath,
+  [
+    path.join(repo, 'node_modules/typescript/bin/tsc'),
+    '--declaration',
+    '--emitDeclarationOnly',
+    '--strict',
+    '--esModuleInterop',
+    '--target',
+    'ES2020',
+    '--module',
+    'Node16',
+    '--moduleResolution',
+    'Node16',
+    '--outDir',
+    'declarations',
+    'request-declarations.ts'
+  ],
+  consumer
+);
 writeFileSync(
   path.join(output, 'artifacts.json'),
   JSON.stringify(

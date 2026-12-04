@@ -1,10 +1,15 @@
 import {addDisposer, isAlive, IAnyStateTreeNode} from 'mobx-state-tree';
 import type {fetchOptions} from '../types';
 
-const requestScope = Symbol('requestScope');
+const requestScope = Symbol.for('prismui.requestScope');
+
+export interface TrackedRequest {
+  options: fetchOptions;
+  isCurrent: () => boolean;
+}
 
 /** Follow completion ownership without changing the public fetch return value. */
-export function trackRequest(options: fetchOptions = {}) {
+export function trackRequest(options: fetchOptions = {}): TrackedRequest {
   let current = () => false;
   return {
     options: {
@@ -17,7 +22,7 @@ export function trackRequest(options: fetchOptions = {}) {
   };
 }
 
-interface StoreRequest {
+export interface StoreRequest {
   channel: string;
   cancel?: Function;
 }
