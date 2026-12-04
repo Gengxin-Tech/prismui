@@ -292,7 +292,7 @@ export class TooltipWrapper extends React.Component<
     onClick && onClick(e);
   }
 
-  render() {
+  render(): React.ReactNode {
     const props = this.props;
 
     const child = React.Children.only(props.children);

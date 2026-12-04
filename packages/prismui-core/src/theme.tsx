@@ -349,16 +349,36 @@ export interface ThemeOuterProps extends Partial<ThemeProps> {}
 export let defaultTheme: string = 'cxd';
 export const ThemeContext = React.createContext('');
 
-export function themeable<
-  T extends React.ComponentType<React.ComponentProps<T> & ThemeProps> & {
-    themeKey?: string;
-  }
->(ComposedComponent: T, methods?: Array<string>) {
-  type OuterProps = React.JSX.LibraryManagedAttributes<
+export type ThemeableProps<T extends React.JSXElementConstructor<any>> =
+  React.JSX.LibraryManagedAttributes<
     T,
     Omit<React.ComponentProps<T>, keyof ThemeProps>
   > &
     ThemeOuterProps;
+
+export interface ThemeableComponentInstance<Props>
+  extends React.Component<Props> {
+  ref: any;
+  childRef: (ref: any) => void;
+  getWrappedInstance: () => any;
+}
+
+export type ThemeableComponent<T extends React.JSXElementConstructor<any>> =
+  hoistNonReactStatic.NonReactStatics<T> & {
+    new (props: ThemeableProps<T>, context?: any): ThemeableComponentInstance<
+      ThemeableProps<T>
+    >;
+    displayName: string;
+    contextType: typeof ThemeContext;
+    ComposedComponent: T;
+  };
+
+export function themeable<
+  T extends React.ComponentType<React.ComponentProps<T> & ThemeProps> & {
+    themeKey?: string;
+  }
+>(ComposedComponent: T, methods?: Array<string>): ThemeableComponent<T> {
+  type OuterProps = ThemeableProps<T>;
 
   const result = hoistNonReactStatic(
     class extends React.Component<OuterProps> {
@@ -440,7 +460,5 @@ export function themeable<
     });
   }
 
-  return result as typeof result & {
-    ComposedComponent: T;
-  };
+  return result as unknown as ThemeableComponent<T>;
 }

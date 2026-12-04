@@ -3,10 +3,13 @@ import {parse} from 'prismui-postcss';
 import {currentLocale, translate} from 'prismui-i18n-runtime';
 import type {
   RendererEnv,
+  ThemeProps,
+  LocaleProps,
   FormErrors,
   Payload,
   fetcherResult
 } from 'prismui-core';
+import {themeable, localeable} from 'prismui-core';
 import {FormRendererBase} from 'prismui-core/lib/renderers/Form';
 import {FormStore} from 'prismui-core/lib/store';
 import {createObject} from 'prismui-core/lib/utils';
@@ -23,7 +26,7 @@ import {
 } from 'prismui-framework/lib/renderers/CRUD';
 import {TableRendererBase} from 'prismui-framework/lib/renderers/Table';
 import {TableBodyBase} from 'prismui-framework/lib/renderers/Table/TableBody';
-import {Form, FormHandle, FormRef} from 'prismui-ui';
+import {Button, Form, FormHandle, FormRef} from 'prismui-ui';
 import {SelectWithRemoteOptions} from 'prismui-ui/lib/components/Select';
 import type * as ShortDnd from 'prismui-editor-core/dnd';
 import type * as LongDnd from 'prismui-editor-core/lib/dnd';
@@ -64,6 +67,29 @@ const remoteSelect = (
 selectRef.current?.getWrappedInstance();
 selectRef.current?.store?.setData({});
 selectRef.current?.refFn(null);
+const buttonRef = React.createRef<InstanceType<typeof Button>>();
+const button = (
+  <Button ref={buttonRef} onClick={() => {}}>
+    Submit
+  </Button>
+);
+buttonRef.current?.getWrappedInstance();
+buttonRef.current?.childRef(null);
+
+class WrappedContract extends React.Component<
+  ThemeProps & LocaleProps & {requiredValue: string; count: number}
+> {
+  static defaultProps = {count: 1};
+  static contract = 'wrapped';
+  render() {
+    return <span>{this.props.requiredValue}</span>;
+  }
+}
+const Wrapped = themeable(localeable(WrappedContract));
+const wrapped = <Wrapped requiredValue="valid" />;
+const hoistedStatic: string = Wrapped.contract;
+// @ts-expect-error Required consumer props survive both wrappers.
+const missingRequired = <Wrapped />;
 
 class CustomDialog extends DialogRendererBase {}
 class CustomDrawer extends DrawerRendererBase {}
@@ -124,5 +150,9 @@ export {
   legacyUiForm,
   submission,
   validation,
-  remoteSelect
+  remoteSelect,
+  button,
+  wrapped,
+  hoistedStatic,
+  missingRequired
 };

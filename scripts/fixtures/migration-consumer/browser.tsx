@@ -43,7 +43,10 @@ async function show(element: React.ReactNode) {
   });
 }
 async function update(callback: () => Promise<void>) {
-  if (typeof React.act === 'function') {
+  if (
+    process.env.NODE_ENV !== 'production' &&
+    typeof React.act === 'function'
+  ) {
     await React.act(callback);
   } else {
     let pending: Promise<void> | undefined;

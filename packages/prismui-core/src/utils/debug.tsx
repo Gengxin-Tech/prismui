@@ -565,7 +565,7 @@ export class DebugWrapper extends Component<DebugWrapperProps> {
     }
   }
 
-  render() {
+  render(): React.ReactNode {
     const child = React.Children.only(this.props.children);
 
     if (!React.isValidElement(child)) {

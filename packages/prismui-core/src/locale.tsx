@@ -112,16 +112,36 @@ export interface LocaleProps {
 
 export const LocaleContext = React.createContext('');
 
-export function localeable<
-  T extends React.ComponentType<React.ComponentProps<T> & LocaleProps>
->(ComposedComponent: T, methods?: Array<string>) {
-  type OuterProps = React.JSX.LibraryManagedAttributes<
+export type LocaleableProps<T extends React.JSXElementConstructor<any>> =
+  React.JSX.LibraryManagedAttributes<
     T,
     Omit<React.ComponentProps<T>, keyof LocaleProps>
   > & {
     locale?: string;
     translate?: (str: string, ...args: any[]) => string;
   };
+
+export interface LocaleableComponentInstance<Props>
+  extends React.Component<Props> {
+  ref: any;
+  childRef: (ref: any) => void;
+  getWrappedInstance: () => any;
+}
+
+export type LocaleableComponent<T extends React.JSXElementConstructor<any>> =
+  hoistNonReactStatic.NonReactStatics<T> & {
+    new (props: LocaleableProps<T>, context?: any): LocaleableComponentInstance<
+      LocaleableProps<T>
+    >;
+    displayName: string;
+    contextType: typeof LocaleContext;
+    ComposedComponent: T;
+  };
+
+export function localeable<
+  T extends React.ComponentType<React.ComponentProps<T> & LocaleProps>
+>(ComposedComponent: T, methods?: Array<string>): LocaleableComponent<T> {
+  type OuterProps = LocaleableProps<T>;
 
   const result = hoistNonReactStatic(
     class extends React.Component<OuterProps> {
@@ -202,7 +222,5 @@ export function localeable<
     });
   }
 
-  return result as typeof result & {
-    ComposedComponent: T;
-  };
+  return result as unknown as LocaleableComponent<T>;
 }
