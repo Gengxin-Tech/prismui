@@ -11,7 +11,7 @@ let thirdLevel2: IRow;
 let thirdLevel3: IRow;
 
 beforeEach(() => {
-  table = TableStore.create({id: 'mock-id', storeType: 'table'});
+  table = TableStore.create({id: 'mock-id', storeType: 'table'}, {});
   table.initRows([
     {
       name: '手机维修',
@@ -58,6 +58,70 @@ describe('Row', () => {
 });
 
 describe('TableStore', () => {
+  it('omits unused column width variables while retaining sticky dependencies', () => {
+    table.update({
+      columns: [
+        {name: 'left', label: 'Left', fixed: 'left'},
+        {name: 'plain', label: 'Plain'},
+        {name: 'right', label: 'Right', fixed: 'right'}
+      ]
+    });
+    const styles = table.buildStyles({color: 'red'}, false);
+    const widthKey = (name: string) =>
+      `--Table-column-${
+        table.columns.find(column => column.name === name)!.index
+      }-width`;
+    expect(styles.color).toBe('red');
+    expect(styles[widthKey('left')]).toBeDefined();
+    expect(styles[widthKey('plain')]).toBeUndefined();
+    expect(styles[widthKey('right')]).toBeDefined();
+    expect(table.buildStyles({})[widthKey('plain')]).toBeDefined();
+  });
+
+  it.each([10, 100, 1000])(
+    'keeps unused width style output constant for %i ordinary columns',
+    count => {
+      table.update({
+        columns: Array.from({length: count}, (_, index) => ({
+          name: `field${index}`,
+          label: `Field ${index}`
+        }))
+      });
+      const all = table.buildStyles({});
+      const needed = table.buildStyles({}, false);
+      const widthCount = (styles: object) =>
+        Object.keys(styles).filter(key => key.startsWith('--Table-column-'))
+          .length;
+      expect(widthCount(all)).toBe(count);
+      expect(widthCount(needed)).toBe(0);
+      expect(needed['--Table-thead-height']).toBeDefined();
+    }
+  );
+
+  it('retains built-in sticky widths during selection, expansion and dragging', () => {
+    table.update({
+      selectable: true,
+      footable: true,
+      columns: [{name: 'visible'}, {name: 'collapsed', breakpoint: '*'}]
+    });
+    for (const type of ['__checkme', '__expandme']) {
+      const column = table.filteredColumns.find(
+        column => column.type === type
+      )!;
+      expect(column).toBeDefined();
+      expect(
+        table.buildStyles({}, false)[`--Table-column-${column.index}-width`]
+      ).toBeDefined();
+    }
+    table.toggleDragging();
+    const drag = table.filteredColumns.find(
+      column => column.type === '__dragme'
+    )!;
+    expect(drag).toBeDefined();
+    expect(
+      table.buildStyles({}, false)[`--Table-column-${drag.index}-width`]
+    ).toBeDefined();
+  });
   it('选中父节点,所有子节点自动选中', () => {
     firstLevel.toggle(true);
 

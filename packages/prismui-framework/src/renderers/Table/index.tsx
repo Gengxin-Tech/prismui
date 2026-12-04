@@ -1497,13 +1497,19 @@ export default class Table<
       return;
     }
 
+    const hasFixedColumns = this.props.store.filteredColumns.some(
+      column => column.fixed
+    );
+    if (!this.affixedTable && !hasFixedColumns) {
+      return;
+    }
     const outter = table?.parentNode as HTMLElement;
     const scrollLeft = outter.scrollLeft;
     if (this.affixedTable) {
       this.affixedTable.parentElement!.scrollLeft = scrollLeft;
     }
 
-    if (this.props.store.filteredColumns.some(column => column.fixed)) {
+    if (hasFixedColumns) {
       let leading = scrollLeft === 0;
       let trailing =
         Math.ceil(scrollLeft) + outter.offsetWidth >= table.scrollWidth;
@@ -2291,7 +2297,7 @@ export default class Table<
     item: IRow,
     props: any,
     ignoreDrag = false
-  ) {
+  ): React.ReactElement | null {
     const {
       render,
       store,
@@ -3016,7 +3022,10 @@ export default class Table<
           'Table--unsaved': !!store.modified || !!store.moved,
           'Table--autoFillHeight': autoFillHeight
         })}
-        style={store.buildStyles(style)}
+        style={store.buildStyles(
+          style,
+          Boolean(affixHeader && !autoFillHeight)
+        )}
         data-id={id}
         {...testIdBuilder?.getTestId()}
       >

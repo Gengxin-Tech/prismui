@@ -1100,12 +1100,20 @@ export const TableStore = iRendererStore
         return self.rows.concat();
       },
 
-      buildStyles(style: any) {
+      buildStyles(style: any, includeAllColumnWidths = true) {
         style = {...style, '--Table-thead-height': self.theadHeight + 'px'};
 
+        // Independent affixed headers consume every width; sticky cells only
+        // reference fixed and built-in column widths in getStickyStyles.
         getFilteredColumns().forEach(column => {
-          style[`--Table-column-${column.index}-width`] =
-            column.realWidth + 'px';
+          if (
+            includeAllColumnWidths ||
+            column.fixed ||
+            ['__checkme', '__dragme', '__expandme'].includes(column.type)
+          ) {
+            style[`--Table-column-${column.index}-width`] =
+              column.realWidth + 'px';
+          }
         });
 
         return style;
