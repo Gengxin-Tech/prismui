@@ -7,6 +7,43 @@ afterEach(() => {
   clearStoresCache();
 });
 
+it('keeps all summary errors when combination rules also target fields', async () => {
+  let scope: any;
+  const view = render(
+    renderSchema(
+      {
+        type: 'form',
+        name: 'combinationRules',
+        body: [{type: 'input-text', name: 'name'}],
+        rules: [
+          {rule: 'false', message: 'Global rule failed'},
+          {rule: 'false', name: 'name', message: 'Name rule failed'},
+          {rule: 'false', name: 'missing', message: 'Unmatched rule failed'}
+        ]
+      },
+      {
+        scopeRef: (ref: any) => {
+          scope = ref;
+        }
+      },
+      makeEnv()
+    )
+  );
+  const form = scope.getComponentByName('combinationRules');
+  await waitFor(() =>
+    expect(form.props.store.getItemsByName('name')).toHaveLength(1)
+  );
+  await act(async () => {
+    await form.validate(false, false, false);
+  });
+  expect(Array.from(form.props.store.restError)).toEqual([
+    'Global rule failed',
+    'Unmatched rule failed'
+  ]);
+  expect(view.getByText('Name rule failed')).toBeInTheDocument();
+  expect(view.getByText('Global rule failed')).toBeInTheDocument();
+});
+
 async function createForm(multiple = false) {
   let scope: any;
   const view = render(

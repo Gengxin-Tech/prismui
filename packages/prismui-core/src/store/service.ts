@@ -8,6 +8,7 @@ import {replaceText} from '../utils/replaceText';
 import {concatData} from '../utils/concatData';
 import {envOverwrite} from '../envOverwrite';
 import {filter} from '../utils';
+import {createRequestTracker} from './request';
 
 export const ServiceStore = iRendererStore
   .named('ServiceStore')
@@ -28,8 +29,7 @@ export const ServiceStore = iRendererStore
     }
   }))
   .actions(self => {
-    let fetchCancel: Function | null;
-    let fetchSchemaCancel: Function | null;
+    const requests = createRequestTracker(self);
 
     function markFetching(fetching = true) {
       self.fetching = fetching;
@@ -73,23 +73,16 @@ export const ServiceStore = iRendererStore
       data: object,
       options?: fetchOptions
     ) {
+      if (!isAlive(self) || self.disposed) return;
+      const request = requests.start('data');
       try {
-        if (fetchCancel) {
-          fetchCancel();
-          fetchCancel = null;
-          self.fetching = false;
-        }
-
-        if (self.fetching) {
-          return;
-        }
-
-        (options && options.silent) || markFetching(true);
-        const json: Payload = yield getEnv(self).fetcher(api, data, {
-          ...options,
-          cancelExecutor: (executor: Function) => (fetchCancel = executor)
-        });
-        fetchCancel = null;
+        markFetching(!options?.silent);
+        const json: Payload = yield getEnv(self).fetcher(
+          api,
+          data,
+          requests.options(request, options)
+        );
+        if (!requests.isCurrent(request)) return;
 
         if (!json.ok) {
           updateMessage(
@@ -123,8 +116,11 @@ export const ServiceStore = iRendererStore
 
             if (ret && ret.then) {
               yield ret;
+              if (!requests.isCurrent(request)) return;
             }
           }
+
+          if (!requests.isCurrent(request)) return;
 
           updateMessage(
             (api as ApiObject)?.messages?.success ??
@@ -139,20 +135,15 @@ export const ServiceStore = iRendererStore
             getEnv(self).notify('success', self.msg);
         }
 
-        markFetching(false);
         return json;
       } catch (e) {
+        if (!requests.isCurrent(request)) return;
         const env = getEnv(self);
-
-        if (!isAlive(self) || self.disposed) {
-          return;
-        }
 
         if (env.isCancel(e)) {
           return;
         }
 
-        markFetching(false);
         console.error(e);
         let message = e.message || e;
         if (e && e.message === 'Network Error') {
@@ -160,6 +151,8 @@ export const ServiceStore = iRendererStore
         }
         !(api as ApiObject).silent && env.notify('error', message);
         return;
+      } finally {
+        if (requests.finish(request)) markFetching(false);
       }
     });
 
@@ -176,23 +169,16 @@ export const ServiceStore = iRendererStore
       data: object,
       options?: fetchOptions
     ) {
+      if (!isAlive(self) || self.disposed) return;
+      const request = requests.start('data');
       try {
-        if (fetchCancel) {
-          fetchCancel();
-          fetchCancel = null;
-          self.fetching = false;
-        }
-
-        if (self.fetching) {
-          return;
-        }
-
-        (options && options.silent) || markFetching(true);
-        const json: Payload = yield getEnv(self).fetcher(api, data, {
-          ...options,
-          cancelExecutor: (executor: Function) => (fetchCancel = executor)
-        });
-        fetchCancel = null;
+        markFetching(!options?.silent);
+        const json: Payload = yield getEnv(self).fetcher(
+          api,
+          data,
+          requests.options(request, options)
+        );
+        if (!requests.isCurrent(request)) return;
 
         if (!isEmpty(json.data) || json.ok) {
           self.updatedAt = Date.now();
@@ -235,8 +221,11 @@ export const ServiceStore = iRendererStore
 
             if (ret && ret.then) {
               yield ret;
+              if (!requests.isCurrent(request)) return;
             }
           }
+
+          if (!requests.isCurrent(request)) return;
 
           updateMessage(
             (api as ApiObject)?.messages?.success ??
@@ -250,20 +239,15 @@ export const ServiceStore = iRendererStore
             getEnv(self).notify('success', self.msg);
         }
 
-        markFetching(false);
         return json;
       } catch (e) {
+        if (!requests.isCurrent(request)) return;
         const env = getEnv(self);
-
-        if (!isAlive(self) || self.disposed) {
-          return;
-        }
 
         if (env.isCancel(e)) {
           return;
         }
 
-        markFetching(false);
         console.error(e);
         let message = e.message || e;
         if (e && e.message === 'Network Error') {
@@ -271,6 +255,8 @@ export const ServiceStore = iRendererStore
         }
         !(api as ApiObject).silent && env.notify('error', message);
         return;
+      } finally {
+        if (requests.finish(request)) markFetching(false);
       }
     });
 
@@ -283,18 +269,22 @@ export const ServiceStore = iRendererStore
       data: object,
       options: fetchOptions = {}
     ) {
+      if (!isAlive(self) || self.disposed || self.saving) return;
+      const request = requests.start('save');
       try {
         options = {
           method: 'post', // 默认走 post
           ...options
         };
 
-        if (self.saving) {
-          return;
-        }
         markSaving(true);
 
-        const json: Payload = yield getEnv(self).fetcher(api, data, options);
+        const json: Payload = yield getEnv(self).fetcher(
+          api,
+          data,
+          requests.options(request, options)
+        );
+        if (!requests.isCurrent(request)) return;
 
         if (!isEmpty(json.data) || json.ok) {
           self.updatedAt = Date.now();
@@ -317,8 +307,11 @@ export const ServiceStore = iRendererStore
 
             if (ret && ret.then) {
               yield ret;
+              if (!requests.isCurrent(request)) return;
             }
           }
+
+          if (!requests.isCurrent(request)) return;
 
           updateMessage(
             (api as ApiObject)?.messages?.failed ??
@@ -334,8 +327,11 @@ export const ServiceStore = iRendererStore
 
             if (ret && ret.then) {
               yield ret;
+              if (!requests.isCurrent(request)) return;
             }
           }
+
+          if (!requests.isCurrent(request)) return;
 
           updateMessage(
             (api as ApiObject)?.messages?.success ??
@@ -355,14 +351,9 @@ export const ServiceStore = iRendererStore
             );
         }
 
-        markSaving(false);
         return json.data;
       } catch (e) {
-        self.saving = false;
-
-        if (!isAlive(self) || self.disposed) {
-          return;
-        }
+        if (!requests.isCurrent(request)) return;
 
         console.error(e);
 
@@ -385,6 +376,8 @@ export const ServiceStore = iRendererStore
         }
 
         throw e;
+      } finally {
+        if (requests.finish(request)) markSaving(false);
       }
     });
 
@@ -397,22 +390,13 @@ export const ServiceStore = iRendererStore
       data: object,
       options: fetchOptions = {}
     ) {
+      if (!isAlive(self) || self.disposed) return;
+      const request = requests.start('schema');
       try {
         options = {
           method: 'post', // 默认走 post
-          ...options,
-          cancelExecutor: (executor: Function) => (fetchSchemaCancel = executor)
+          ...options
         };
-
-        if (fetchSchemaCancel) {
-          fetchSchemaCancel();
-          fetchSchemaCancel = null;
-          self.initializing = false;
-        }
-
-        if (self.initializing) {
-          return;
-        }
 
         self.initializing = true;
 
@@ -428,8 +412,12 @@ export const ServiceStore = iRendererStore
           };
         }
 
-        const json: Payload = yield getEnv(self).fetcher(api, data, options);
-        fetchSchemaCancel = null;
+        const json: Payload = yield getEnv(self).fetcher(
+          api,
+          data,
+          requests.options(request, options)
+        );
+        if (!requests.isCurrent(request)) return;
 
         if (!json.ok) {
           updateMessage(
@@ -496,15 +484,10 @@ export const ServiceStore = iRendererStore
             getEnv(self).notify('success', self.msg);
         }
 
-        self.initializing = false;
         return json.data;
       } catch (e) {
+        if (!requests.isCurrent(request)) return;
         const env = getEnv(self);
-
-        self.initializing = false;
-        if (!isAlive(self) || self.disposed) {
-          return;
-        }
 
         if (env.isCancel(e)) {
           return;
@@ -516,6 +499,8 @@ export const ServiceStore = iRendererStore
           message = self.__('networkError');
         }
         !(api as ApiObject)?.silent && env.notify('error', message);
+      } finally {
+        if (requests.finish(request)) self.initializing = false;
       }
     });
 
@@ -528,13 +513,18 @@ export const ServiceStore = iRendererStore
       data: object,
       options?: fetchOptions
     ) {
-      if (self.checking) {
+      if (!isAlive(self) || self.disposed || self.checking) {
         return;
       }
-
+      const request = requests.start('check');
       try {
         self.checking = true;
-        const json: Payload = yield getEnv(self).fetcher(api, data, options);
+        const json: Payload = yield getEnv(self).fetcher(
+          api,
+          data,
+          requests.options(request, options)
+        );
+        if (!requests.isCurrent(request)) return;
         json.ok &&
           self.updateData(
             json.data,
@@ -549,7 +539,7 @@ export const ServiceStore = iRendererStore
 
         return json.data;
       } finally {
-        self.checking = false;
+        if (requests.finish(request)) self.checking = false;
       }
     });
 

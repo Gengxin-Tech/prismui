@@ -35,6 +35,7 @@ import find from 'lodash/find';
 import {filter} from '../utils/tpl';
 import {isPureVariable} from '../utils/tpl-builtin';
 import {normalizeApiResponseData} from '../utils/api';
+import {createRequestTracker} from './request';
 
 export const FormStore = ServiceStore.named('FormStore')
   .props({
@@ -175,6 +176,7 @@ export const FormStore = ServiceStore.named('FormStore')
     };
   })
   .actions(self => {
+    const requests = createRequestTracker(self);
     function setValues(
       values: object,
       tag?: object,
@@ -353,7 +355,9 @@ export const FormStore = ServiceStore.named('FormStore')
       if (Array.isArray(names)) {
         const errors: any = {};
         names.forEach(name => (errors[name] = msg));
+        const previous = self.restError.slice();
         setFormItemErrors(errors, 'rules');
+        setRestError(previous.concat(self.restError));
       } else {
         self.restError.push(msg);
       }
@@ -372,6 +376,8 @@ export const FormStore = ServiceStore.named('FormStore')
       data: object,
       options: fetchOptions = {}
     ) {
+      if (!isAlive(self) || self.disposed) return;
+      const request = requests.start('save');
       clearRestError();
 
       try {
@@ -385,6 +391,7 @@ export const FormStore = ServiceStore.named('FormStore')
 
           if (ret && ret.then) {
             ret = yield ret;
+            if (!requests.isCurrent(request)) return;
           }
 
           if (ret === false) {
@@ -393,7 +400,12 @@ export const FormStore = ServiceStore.named('FormStore')
         }
 
         self.markSaving(true);
-        const json: Payload = yield getEnv(self).fetcher(api, data, options);
+        const json: Payload = yield getEnv(self).fetcher(
+          api,
+          data,
+          requests.options(request, options)
+        );
+        if (!requests.isCurrent(request)) return;
 
         // 失败也同样修改数据，如果有数据的话。
         if (!isEmpty(json.data) || json.ok) {
@@ -440,10 +452,13 @@ export const FormStore = ServiceStore.named('FormStore')
           let ret = options?.onSuccess?.(json, json.data);
           if (ret?.then) {
             ret = yield ret;
+            if (!requests.isCurrent(request)) return;
           }
           if (ret?.cbResult?.then) {
             yield ret.cbResult;
+            if (!requests.isCurrent(request)) return;
           }
+          if (!requests.isCurrent(request)) return;
           self.markSaving(false);
           self.updateMessage(
             (api as ApiObject)?.messages?.success ??
@@ -469,11 +484,13 @@ export const FormStore = ServiceStore.named('FormStore')
           return json.data;
         }
       } catch (e) {
+        if (!requests.isCurrent(request)) return;
         self.markSaving(false);
         let ret =
           options && options.onFailed && options.onFailed(e.response || {});
         if (ret?.then) {
           ret = yield ret;
+          if (!requests.isCurrent(request)) return;
         }
         if (!isAlive(self) || self.disposed) {
           return;
@@ -499,6 +516,8 @@ export const FormStore = ServiceStore.named('FormStore')
           }
         }
         throw e;
+      } finally {
+        if (requests.finish(request)) self.markSaving(false);
       }
     });
 

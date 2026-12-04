@@ -2,6 +2,7 @@ import {saveAs} from 'file-saver';
 import {types, flow, getEnv, isAlive, Instance} from 'mobx-state-tree';
 import {IRendererStore} from './index';
 import {ServiceStore} from './service';
+import {createRequestTracker} from './request';
 import {
   extendObject,
   createObject,
@@ -158,7 +159,7 @@ export const CRUDStore = ServiceStore.named('CRUDStore')
     }
   }))
   .actions(self => {
-    let fetchCancel: Function | null = null;
+    const requests = createRequestTracker(self);
 
     function setPristineQuery() {
       self.pristineQuery = self.query;
@@ -253,6 +254,8 @@ export const CRUDStore = ServiceStore.named('CRUDStore')
         totalField?: string;
       } = {}
     ) {
+      if (!isAlive(self) || self.disposed) return;
+      const request = requests.start('data');
       try {
         const startTime = Date.now();
         let rawItems = options.source
@@ -298,13 +301,7 @@ export const CRUDStore = ServiceStore.named('CRUDStore')
           return;
         }
 
-        if (fetchCancel) {
-          fetchCancel();
-          fetchCancel = null;
-          self.fetching = false;
-        }
-
-        options.silent || self.markFetching(true);
+        self.markFetching(!options.silent);
         const ctx: any = createObject(self.data, {
           ...self.query,
           ...data,
@@ -317,11 +314,12 @@ export const CRUDStore = ServiceStore.named('CRUDStore')
           delete ctx[options.perPageField || 'perPage'];
         }
 
-        const json: Payload = yield getEnv(self).fetcher(api, ctx, {
-          ...options,
-          cancelExecutor: (executor: Function) => (fetchCancel = executor)
-        });
-        fetchCancel = null;
+        const json: Payload = yield getEnv(self).fetcher(
+          api,
+          ctx,
+          requests.options(request, options)
+        );
+        if (!requests.isCurrent(request)) return;
 
         if (!json.ok) {
           self.updateMessage(
@@ -352,6 +350,7 @@ export const CRUDStore = ServiceStore.named('CRUDStore')
             const remainingTime = options.minLoadingTime - elapsedTime;
             if (remainingTime > 0) {
               yield new Promise(resolve => setTimeout(resolve, remainingTime));
+              if (!requests.isCurrent(request)) return;
             }
           }
 
@@ -491,9 +490,9 @@ export const CRUDStore = ServiceStore.named('CRUDStore')
             getEnv(self).notify('success', self.msg);
         }
 
-        self.markFetching(false);
         return json;
       } catch (e) {
+        if (!requests.isCurrent(request)) return;
         const env = getEnv(self) as IRendererStore;
 
         if (!isAlive(self) || self.disposed) {
@@ -509,6 +508,8 @@ export const CRUDStore = ServiceStore.named('CRUDStore')
         console.error(e);
         !(api as ApiObject)?.silent && env.notify('error', e.message);
         return;
+      } finally {
+        if (requests.finish(request)) self.markFetching(false);
       }
     });
 
@@ -539,6 +540,8 @@ export const CRUDStore = ServiceStore.named('CRUDStore')
       data: object,
       options: fetchOptions = {}
     ) {
+      if (!isAlive(self) || self.disposed) return;
+      const request = requests.start('save');
       try {
         options = {
           method: 'post', // 默认走 post
@@ -546,7 +549,12 @@ export const CRUDStore = ServiceStore.named('CRUDStore')
         };
 
         self.markSaving(true);
-        const json: Payload = yield getEnv(self).fetcher(api, data, options);
+        const json: Payload = yield getEnv(self).fetcher(
+          api,
+          data,
+          requests.options(request, options)
+        );
+        if (!requests.isCurrent(request)) return;
         self.markSaving(false);
 
         if (!isEmpty(json.data) || json.ok) {
@@ -604,6 +612,7 @@ export const CRUDStore = ServiceStore.named('CRUDStore')
         // 请求被取消时会返回 undefined
         return json.data || {};
       } catch (e) {
+        if (!requests.isCurrent(request)) return;
         if (!isAlive(self) || self.disposed) {
           return;
         }
@@ -618,6 +627,8 @@ export const CRUDStore = ServiceStore.named('CRUDStore')
           e.type !== 'ServerError' &&
           getEnv(self).notify('error', e.message);
         throw e;
+      } finally {
+        if (requests.finish(request)) self.markSaving(false);
       }
     });
 
