@@ -16,7 +16,11 @@ export const UniqueGroup = types
   }))
   .actions(self => ({
     removeItem(item: IFormItemStore) {
-      self.itemsRef.replace(self.itemsRef.filter(id => id !== item.id));
+      let index = self.itemsRef.indexOf(item.id);
+      while (index !== -1) {
+        self.itemsRef.splice(index, 1);
+        index = self.itemsRef.indexOf(item.id, index);
+      }
     },
 
     addItem(item: IFormItemStore) {
@@ -149,9 +153,12 @@ export const ComboStore = iRendererStore
     }
 
     function unBindUniuqueItem(item: IFormItemStore) {
-      let group: IUniqueGroup = self.uniques.get(item.name) as IUniqueGroup;
+      const group = self.uniques.get(item.name);
+      if (!group) {
+        return;
+      }
       group.removeItem(item);
-      if (!group.items.length) {
+      if (!group.itemsRef.length) {
         self.uniques.delete(item.name);
       }
     }
