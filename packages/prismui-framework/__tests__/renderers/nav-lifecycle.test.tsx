@@ -86,3 +86,26 @@ it('suppresses Nav navigation after its loaded action is superseded', async () =
   expect(jumpTo).not.toHaveBeenCalled();
   destroy(store);
 });
+
+it('uses the current Nav selection after an awaited loaded action', async () => {
+  const {props, remote, store, requests, jumpTo} = setup();
+  const action = deferred();
+  props.dispatchEvent.mockImplementation((name: string) =>
+    name === 'loaded' ? action.promise : undefined
+  );
+  const pending = remote.loadConfig();
+  requests[0].resolve({
+    ok: true,
+    data: {links: [{label: 'Chosen', to: '/chosen'}], value: '/default'}
+  });
+  await Promise.resolve();
+  await Promise.resolve();
+  const rendered = remote.render();
+  const navigation: any = new rendered.type(rendered.props);
+  await navigation.handleSelect(store.config[0], 1);
+  expect(store.config[0].active).toBe(true);
+  action.resolve();
+  await pending;
+  expect(jumpTo).not.toHaveBeenCalled();
+  destroy(store);
+});

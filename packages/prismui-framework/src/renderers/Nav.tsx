@@ -1098,7 +1098,10 @@ const ConditionBuilderWithRemoteOptions = withRemoteConfig({
       return;
     }
 
-    if (response.value && !someTree(config, item => item.active)) {
+    if (
+      response.value &&
+      !someTree(operation?.getConfig?.() ?? config, item => item.active)
+    ) {
       const {env} = props;
 
       env.jumpTo(

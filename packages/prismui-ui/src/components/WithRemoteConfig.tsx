@@ -76,10 +76,15 @@ export const Store = types
             self.config,
             component.props,
             {
-              isCurrent: () => requests.isLatest(request)
+              isCurrent: () => requests.isLatest(request),
+              getConfig: () => self.config
             }
           );
-          if (completion?.then) yield completion;
+          if (
+            completion &&
+            typeof (completion as PromiseLike<unknown>).then === 'function'
+          )
+            yield completion;
           if (!requests.isCurrent(request)) return;
           return ret;
         } else {
@@ -217,7 +222,7 @@ export interface WithRemoteConfigSettings {
     config: any,
     props: any,
     operation?: RemoteConfigOperation
-  ) => void | Promise<void>;
+  ) => unknown;
 
   /**
    * 懒加载选项相关，开始懒加载的回调
@@ -253,6 +258,7 @@ export interface WithRemoteConfigSettings {
 
 export interface RemoteConfigOperation {
   isCurrent: () => boolean;
+  getConfig?: () => any;
 }
 
 export function withRemoteConfig<P = any>(
