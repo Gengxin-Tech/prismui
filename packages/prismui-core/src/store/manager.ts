@@ -1,4 +1,4 @@
-import {isAlive} from 'mobx-state-tree';
+import {getIdentifier, isAlive} from 'mobx-state-tree';
 import {IIRendererStore} from './iRenderer';
 import {IStoreNode} from './node';
 
@@ -23,25 +23,25 @@ export function addStore(store: IStoreNode) {
   return store;
 }
 
-const toDelete: Array<string> = [];
+const toDelete = new Set<string>();
 
 export function removeStore(store: IStoreNode) {
-  const id = store.id;
-  toDelete.push(id);
-  store.dispose(cleanUp);
+  const id = getIdentifier(store)!;
+  toDelete.add(id);
+  if (isAlive(store)) {
+    store.dispose(cleanUp);
+  } else {
+    cleanUp();
+  }
 }
 
 function cleanUp() {
-  let index = toDelete.length - 1;
-  while (index >= 0) {
-    const id = toDelete[index];
+  for (const id of toDelete) {
     const store = stores[id];
 
-    if (store && !isAlive(store)) {
+    if (!store || !isAlive(store)) {
       delete stores[id];
-      toDelete.splice(index, 1);
-    } else {
-      index--;
+      toDelete.delete(id);
     }
   }
 }
