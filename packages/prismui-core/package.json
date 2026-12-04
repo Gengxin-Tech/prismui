@@ -9,10 +9,32 @@
   "license": "Apache-2.0",
   "exports": {
     ".": {
+      "types": "./lib/index.d.ts",
       "require": "./lib/index.js",
       "import": "./esm/index.js"
     },
+    "./lib/store": {
+      "types": "./lib/store/index.d.ts",
+      "require": "./lib/store/index.js",
+      "import": "./esm/store/index.js"
+    },
+    "./lib/utils": {
+      "types": "./lib/utils/index.d.ts",
+      "require": "./lib/utils/index.js",
+      "import": "./esm/utils/index.js"
+    },
+    "./lib/actions": {
+      "types": "./lib/actions/index.d.ts",
+      "require": "./lib/actions/index.js",
+      "import": "./esm/actions/index.js"
+    },
+    "./lib/*.js": {
+      "types": "./lib/*.d.ts",
+      "require": "./lib/*.js",
+      "import": "./esm/*.js"
+    },
     "./lib/*": {
+      "types": "./lib/*.d.ts",
       "require": "./lib/*.js",
       "import": "./esm/*.js"
     }

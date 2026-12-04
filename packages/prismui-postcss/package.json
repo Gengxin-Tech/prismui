@@ -12,8 +12,18 @@
     }
   },
   "scripts": {
-    "build": "node -e \"\"",
-    "test": "echo \"Warnings: no test specified\""
+    "build": "node build.mjs",
+    "prepack": "npm run build",
+    "test": "npm run build && node --test tests/parser.test.cjs"
+  },
+  "dependencies": {
+    "postcss": "8.4.19"
+  },
+  "devDependencies": {
+    "@rollup/plugin-commonjs": "22.0.2",
+    "@rollup/plugin-node-resolve": "14.1.0",
+    "@rollup/plugin-replace": "5.0.1",
+    "rollup": "2.79.1"
   },
   "files": [
     "lib"

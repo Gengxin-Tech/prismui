@@ -47,7 +47,12 @@ const pkgs = [];
 });
 const external = id =>
   pkgs.some(pkg => id.startsWith(pkg) || ~id.indexOf(`node_modules/${pkg}`));
-const input = './src/index.tsx';
+const input = [
+  './src/index.tsx',
+  './src/store/index.ts',
+  './src/utils/index.ts',
+  './src/actions/index.ts'
+];
 
 const compiledPackageDirs = {
   'prismui-formula': 'prismui-formula'

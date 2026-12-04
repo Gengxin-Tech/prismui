@@ -25,16 +25,69 @@
   ],
   "exports": {
     ".": {
+      "types": "./lib/index.d.ts",
       "require": "./lib/index.js",
       "import": "./esm/index.js"
     },
-    "./scss/": "./scss/",
-    "./lib/themes/": {
-      "style": "./lib/themes/",
-      "require": "./lib/themes/",
-      "import": "./esm/themes/"
+    "./scss/*": "./scss/*",
+    "./lib/themes/*": {
+      "style": "./lib/themes/*",
+      "require": "./lib/themes/*",
+      "import": "./lib/themes/*"
+    },
+    "./lib/helper.css": "./lib/helper.css",
+    "./lib/components": {
+      "types": "./lib/components/index.d.ts",
+      "require": "./lib/components/index.js",
+      "import": "./esm/components/index.js"
+    },
+    "./lib/components/json-schema": {
+      "types": "./lib/components/json-schema/index.d.ts",
+      "require": "./lib/components/json-schema/index.js",
+      "import": "./esm/components/json-schema/index.js"
+    },
+    "./lib/components/condition-builder": {
+      "types": "./lib/components/condition-builder/index.d.ts",
+      "require": "./lib/components/condition-builder/index.js",
+      "import": "./esm/components/condition-builder/index.js"
+    },
+    "./lib/components/schema-editor": {
+      "types": "./lib/components/schema-editor/index.d.ts",
+      "require": "./lib/components/schema-editor/index.js",
+      "import": "./esm/components/schema-editor/index.js"
+    },
+    "./lib/components/virtual-list": {
+      "types": "./lib/components/virtual-list/index.d.ts",
+      "require": "./lib/components/virtual-list/index.js",
+      "import": "./esm/components/virtual-list/index.js"
+    },
+    "./lib/components/menu": {
+      "types": "./lib/components/menu/index.d.ts",
+      "require": "./lib/components/menu/index.js",
+      "import": "./esm/components/menu/index.js"
+    },
+    "./lib/components/table": {
+      "types": "./lib/components/table/index.d.ts",
+      "require": "./lib/components/table/index.js",
+      "import": "./esm/components/table/index.js"
+    },
+    "./lib/hooks": {
+      "types": "./lib/hooks/index.d.ts",
+      "require": "./lib/hooks/index.js",
+      "import": "./esm/hooks/index.js"
+    },
+    "./lib/utils": {
+      "types": "./lib/utils/index.d.ts",
+      "require": "./lib/utils/index.js",
+      "import": "./esm/utils/index.js"
+    },
+    "./lib/*.js": {
+      "types": "./lib/*.d.ts",
+      "require": "./lib/*.js",
+      "import": "./esm/*.js"
     },
     "./lib/*": {
+      "types": "./lib/*.d.ts",
       "require": "./lib/*.js",
       "import": "./esm/*.js"
     }

@@ -10,8 +10,9 @@
     "es"
   ],
   "scripts": {
-    "build": "node -e \"\"",
-    "build-esm": "node -e \"\"",
+    "build": "node build.mjs",
+    "build-esm": "node build.mjs",
+    "prepack": "npm run build",
     "test": "node -e \"\""
   },
   "repository": {
@@ -27,5 +28,8 @@
   "license": "ISC",
   "dependencies": {
     "prismui-core": "7.0.0"
+  },
+  "devDependencies": {
+    "rollup": "2.79.1"
   }
 }

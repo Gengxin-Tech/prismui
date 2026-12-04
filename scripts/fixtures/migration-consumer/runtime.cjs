@@ -1,0 +1,278 @@
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const vm = require('node:vm');
+const {createRequire} = require('node:module');
+const harnessRequire = createRequire(
+  process.env.PRISMUI_VERIFY_REPO + '/package.json'
+);
+const {JSDOM} = harnessRequire('jsdom');
+const dom = new JSDOM('<!doctype html><body></body>', {
+  url: 'http://localhost/',
+  pretendToBeVisual: true
+});
+for (const key of [
+  'window',
+  'document',
+  'navigator',
+  'location',
+  'localStorage',
+  'HTMLElement',
+  'HTMLAnchorElement',
+  'Element',
+  'getComputedStyle',
+  'requestAnimationFrame',
+  'cancelAnimationFrame',
+  'MutationObserver'
+]) {
+  Object.defineProperty(globalThis, key, {
+    value: dom.window[key],
+    configurable: true,
+    writable: true
+  });
+}
+for (const key of Object.getOwnPropertyNames(dom.window).filter(key =>
+  /^(HTML.*Element|.*Event)$/.test(key)
+)) {
+  globalThis[key] = dom.window[key];
+}
+// JSDOM lacks DragEvent. These import checks only evaluate its class metadata.
+globalThis.DragEvent = dom.window.DragEvent || dom.window.MouseEvent;
+// Visibility is covered in Chromium. JSDOM needs the observer API for RootLoader.
+globalThis.IntersectionObserver = class {
+  observe() {}
+  unobserve() {}
+  disconnect() {}
+};
+globalThis.IS_REACT_ACT_ENVIRONMENT = true;
+
+async function verify() {
+  const parser = require('prismui-postcss');
+  assert.equal(parser.parse('.card { color: red }').nodes[0].selector, '.card');
+  const browser = {exports: {}};
+  vm.runInNewContext(
+    fs.readFileSync(require.resolve('prismui-postcss'), 'utf8'),
+    {exports: browser.exports, module: browser}
+  );
+  assert.equal(browser.exports.parse('').nodes.length, 0);
+  assert.throws(() => browser.exports.parse('.card {'), /Unclosed block/);
+  const i18n = require('prismui-i18n-runtime');
+  assert.equal(typeof i18n.currentLocale(), 'string');
+  assert.equal(
+    i18n.translate('Hello {{name}}', {data: {name: 'PrismUI'}}),
+    'Hello PrismUI'
+  );
+
+  for (const specifier of [
+    'prismui-framework/lib/renderers/Table2',
+    'prismui-core/lib/store',
+    'prismui-core/lib/utils',
+    'prismui-core/lib/actions',
+    'prismui-core/lib/utils/helper.js',
+    'prismui-framework/lib/renderers/Dialog.js',
+    'prismui-editor-core/lib/store/editor',
+    'prismui-editor-core/lib/util',
+    'prismui-editor-core/lib/util.js',
+    'prismui-ui/lib/components/Form.js',
+    'prismui-editor-core/lib/dnd',
+    'prismui-editor-core/lib/layout',
+    'prismui-editor-core/lib/locale',
+    'prismui-editor-core/lib/icons',
+    'prismui-ui/lib/components',
+    'prismui-ui/lib/components/json-schema',
+    'prismui-ui/lib/components/condition-builder',
+    'prismui-ui/lib/components/schema-editor',
+    'prismui-ui/lib/components/virtual-list',
+    'prismui-ui/lib/components/menu',
+    'prismui-ui/lib/components/table',
+    'prismui-ui/lib/hooks',
+    'prismui-ui/lib/utils',
+    'prismui-ui/lib/helper.css',
+    'prismui-ui/lib/themes/cxd.css',
+    'prismui-ui/scss/_functions.scss',
+    'prismui-editor-core/scss/editor.scss',
+    'prismui-office-viewer/dist/office.css'
+  ]) {
+    assert.ok(fs.existsSync(require.resolve(specifier)), specifier);
+  }
+  assert.equal(
+    typeof require('prismui-core/lib/store').FormStore.create,
+    'function'
+  );
+  assert.equal(
+    typeof require('prismui-core/lib/utils').createObject,
+    'function'
+  );
+  assert.equal(
+    typeof require('prismui-core/lib/actions').registerAction,
+    'function'
+  );
+  assert.equal(
+    typeof require('prismui-editor-core/lib/store/editor').MainStore.create,
+    'function'
+  );
+  assert.equal(
+    typeof require('prismui-framework/lib/renderers/Table2').TableRenderer,
+    'function'
+  );
+
+  const React = require('react');
+  const {createRoot} = require('react-dom/client');
+  const {observer} = require('mobx-react');
+  const {observable, observe, runInAction} = require('mobx');
+  const {destroy} = require('mobx-state-tree');
+  const {
+    StoreNode,
+    TableStore,
+    ServiceStore,
+    registerRenderer,
+    render: renderSchema
+  } = require('prismui-core');
+  const childIds = Array.from(
+    {length: 256},
+    (_, index) => `installed-child-${index}`
+  );
+  const parent = StoreNode.create({
+    id: 'installed-parent',
+    storeType: 'test',
+    childrenIds: childIds
+  });
+  let removedChildren = 0;
+  let addedChildren = 0;
+  const stopObservingChildren = observe(parent.childrenIds, change => {
+    if (change.type === 'splice') {
+      removedChildren += change.removedCount;
+      addedChildren += change.addedCount;
+    }
+  });
+  childIds.forEach(id => parent.removeChildId(id));
+  assert.equal(parent.childrenIds.length, 0);
+  assert.equal(removedChildren, childIds.length);
+  assert.equal(addedChildren, 0);
+  stopObservingChildren();
+  destroy(parent);
+  const {
+    TableBodyBase
+  } = require('prismui-framework/lib/renderers/Table/TableBody');
+  const model = observable({label: 'first'});
+  class CustomBody extends TableBodyBase {
+    render() {
+      return React.createElement(
+        React.Fragment,
+        null,
+        super.render(),
+        React.createElement('caption', null, model.label)
+      );
+    }
+  }
+  const Custom = observer(CustomBody);
+  const store = TableStore.create({id: 'packed', storeType: 'table'}, {});
+  const root = createRoot(
+    document.body.appendChild(document.createElement('div'))
+  );
+  React.act(() =>
+    root.render(
+      React.createElement(
+        'table',
+        null,
+        React.createElement(Custom, {
+          store,
+          rows: [],
+          columns: [],
+          classnames: value => value
+        })
+      )
+    )
+  );
+  assert.match(document.body.textContent, /first/);
+  React.act(() =>
+    runInAction(() => {
+      model.label = 'updated';
+    })
+  );
+  assert.match(document.body.textContent, /updated/);
+  React.act(() => root.unmount());
+
+  // CommonJS consumption loads the renderers used by the root synchronously.
+  for (const file of [
+    'Tpl',
+    'Spinner',
+    'Form/Group',
+    'Container',
+    'DropDownButton',
+    'Plain',
+    'Alert'
+  ]) {
+    require('prismui-framework/lib/renderers/' + file);
+  }
+  for (const [file, name] of [
+    ['Dialog', 'DialogRendererBase'],
+    ['Drawer', 'DrawerRendererBase'],
+    ['CRUD', 'CRUDRendererBase'],
+    ['Service', 'ServiceRendererBase'],
+    ['Form/InputTable', 'TableControlRendererBase'],
+    ['Table', 'TableRendererBase']
+  ]) {
+    assert.equal(
+      typeof require('prismui-framework/lib/renderers/' + file)[name],
+      'function'
+    );
+  }
+
+  class NativeParent extends React.Component {
+    get label() {
+      return model.label;
+    }
+    render() {
+      return React.createElement('span', null, this.label);
+    }
+  }
+  registerRenderer({
+    type: 'installed-native-parent',
+    component: NativeParent,
+    storeType: ServiceStore.name
+  });
+  class NativeChild extends NativeParent {
+    render() {
+      return React.createElement('section', null, super.render());
+    }
+  }
+  for (const type of [
+    'installed-native-child',
+    'installed-native-child-again'
+  ]) {
+    registerRenderer({
+      type,
+      component: NativeChild,
+      storeType: ServiceStore.name
+    });
+  }
+  const nativeHost = document.body.appendChild(document.createElement('div'));
+  const nativeRoot = createRoot(nativeHost);
+  await React.act(async () =>
+    nativeRoot.render(renderSchema({type: 'installed-native-child-again'}))
+  );
+  await React.act(async () => {
+    await new Promise(resolve => requestAnimationFrame(resolve));
+  });
+  assert.equal(nativeHost.textContent, 'updated');
+  React.act(() =>
+    runInAction(() => {
+      model.label = 'native updated';
+    })
+  );
+  assert.equal(nativeHost.textContent, 'native updated');
+  assert.equal(
+    Object.getPrototypeOf(NativeChild.prototype),
+    NativeParent.prototype
+  );
+  React.act(() => nativeRoot.unmount());
+  dom.window.close();
+  console.log(
+    'Installed tarballs: parser, i18n, child disposal, renderer exports, super.render and observable updates passed.'
+  );
+}
+verify().catch(error => {
+  console.error(error);
+  dom.window.close();
+  process.exitCode = 1;
+});

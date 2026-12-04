@@ -54,7 +54,7 @@ const pkgs = [];
 });
 const external = id =>
   pkgs.some(pkg => id.startsWith(pkg) || ~id.indexOf(`node_modules/${pkg}`));
-const input = './src/index.ts';
+const input = ['./src/index.ts', './src/locale/index.ts'];
 
 const compiledPackageDirs = {
   'prismui-formula': 'prismui-formula',
@@ -87,7 +87,7 @@ const getPrismUIBuildPaths = format =>
 
 export default [
   {
-    input: ['./src/index.ts', './scss/editor.scss'],
+    input: input.concat('./scss/editor.scss'),
     output: [
       {
         ...settings,
@@ -95,7 +95,7 @@ export default [
         format: 'cjs',
         exports: 'named',
         preserveModulesRoot: './src',
-        preserveModules: false // Keep directory structure and files
+        preserveModules: true
       }
     ],
     external,
@@ -124,7 +124,7 @@ export default [
         format: 'esm',
         exports: 'named',
         preserveModulesRoot: './src',
-        preserveModules: false // Keep directory structure and files
+        preserveModules: true
       }
     ],
     external,

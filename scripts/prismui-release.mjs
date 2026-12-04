@@ -12,6 +12,7 @@ import {tmpdir} from 'node:os';
 import path from 'node:path';
 import {spawnSync} from 'node:child_process';
 import {fileURLToPath} from 'node:url';
+import {assertPackageEntries, getPackedPackage} from './package-entries.mjs';
 
 const repoRoot = path.resolve(
   path.dirname(fileURLToPath(import.meta.url)),
@@ -146,6 +147,7 @@ function main() {
     if (command === 'publish') {
       const plan = verifyPublishPlan(options, npmEnv);
       scrubDeclarationFiles(plan);
+      packDryRun(plan, options, npmEnv);
       publish(plan, options, npmEnv);
       return;
     }
@@ -491,7 +493,7 @@ function packDryRun(plan, options, npmEnv) {
       continue;
     }
 
-    runNpm(
+    const packed = runNpm(
       [
         'pack',
         pkg.packageDir,
@@ -500,8 +502,11 @@ function packDryRun(plan, options, npmEnv) {
         `--registry=${options.registry}`
       ],
       npmEnv,
-      `pack dry-run ${pkg.manifest.name}`
+      `pack dry-run ${pkg.manifest.name}`,
+      true
     );
+    const tarball = getPackedPackage(packed, pkg.manifest.name);
+    assertPackageEntries(pkg.manifest, tarball.files);
   }
 }
 
@@ -704,17 +709,19 @@ Options:
 `);
 }
 
-function runNpm(args, npmEnv, label) {
+function runNpm(args, npmEnv, label, captureOutput = false) {
   console.log(`\n> npm ${args.map(redactNpmArg).join(' ')}`);
   const result = spawnSync('npm', args, {
     cwd: repoRoot,
     env: npmEnv.env,
-    stdio: 'inherit'
+    stdio: captureOutput ? ['ignore', 'pipe', 'inherit'] : 'inherit',
+    encoding: 'utf8'
   });
 
   if (result.status !== 0) {
     fail(`${label} failed with exit code ${result.status}`);
   }
+  return result.stdout;
 }
 
 function redactNpmArg(arg) {

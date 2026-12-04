@@ -159,6 +159,7 @@
   ],
   "exports": {
     ".": {
+      "types": "./lib/index.d.ts",
       "require": "./lib/index.js",
       "import": "./esm/index.js"
     },
@@ -172,7 +173,23 @@
       "require": "./lib/themes/*",
       "import": "./lib/themes/*"
     },
+    "./lib/renderers/Table": {
+      "types": "./lib/renderers/Table/index.d.ts",
+      "require": "./lib/renderers/Table/index.js",
+      "import": "./esm/renderers/Table/index.js"
+    },
+    "./lib/renderers/Table2": {
+      "types": "./lib/renderers/Table2/index.d.ts",
+      "require": "./lib/renderers/Table2/index.js",
+      "import": "./esm/renderers/Table2/index.js"
+    },
+    "./lib/*.js": {
+      "types": "./lib/*.d.ts",
+      "require": "./lib/*.js",
+      "import": "./esm/*.js"
+    },
     "./lib/*": {
+      "types": "./lib/*.d.ts",
       "require": "./lib/*.js",
       "import": "./esm/*.js"
     },

@@ -52,6 +52,9 @@ const external = id =>
   pkgs.some(pkg => id.startsWith(pkg) || ~id.indexOf(`node_modules/${pkg}`));
 const input = [
   './src/index.tsx',
+  './src/components/index.tsx',
+  './src/hooks/index.ts',
+  './src/utils/index.ts',
   './src/components/ColorPicker.tsx', // 默认不加载的需要手动维护列表，否则不会编译
   './src/components/BarCode.tsx',
   './src/components/Markdown.tsx',
@@ -196,10 +199,7 @@ function transpileReactCreateElement() {
 }
 
 function getPlugins(format = 'esm') {
-  const overridePaths = [
-    'prismui-formula',
-    'prismui-core'
-  ].reduce(
+  const overridePaths = ['prismui-formula', 'prismui-core'].reduce(
     (prev, current) => ({
       ...prev,
       [current]: [getCompiledEntryPath(current, format)]

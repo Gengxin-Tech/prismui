@@ -7,12 +7,40 @@
   "types": "lib/index.d.ts",
   "exports": {
     ".": {
+      "types": "./lib/index.d.ts",
       "require": "./lib/index.js",
       "import": "./esm/index.js"
     },
+    "./lib/dnd": {
+      "types": "./lib/dnd/index.d.ts",
+      "require": "./lib/dnd/index.js",
+      "import": "./esm/dnd/index.js"
+    },
+    "./lib/layout": {
+      "types": "./lib/layout/index.d.ts",
+      "require": "./lib/layout/index.js",
+      "import": "./esm/layout/index.js"
+    },
+    "./lib/locale": {
+      "types": "./lib/locale/index.d.ts",
+      "require": "./lib/locale/index.js",
+      "import": "./esm/locale/index.js"
+    },
+    "./lib/icons": {
+      "types": "./lib/icons/index.d.ts",
+      "require": "./lib/icons/index.js",
+      "import": "./esm/icons/index.js"
+    },
+    "./lib/*.js": {
+      "types": "./lib/*.d.ts",
+      "require": "./lib/*.js",
+      "import": "./esm/*.js"
+    },
+    "./lib/*.d.ts": "./lib/*.d.ts",
     "./lib/*": {
-      "require": "./lib/*",
-      "import": "./esm/*"
+      "types": "./lib/*.d.ts",
+      "require": "./lib/*.js",
+      "import": "./esm/*.js"
     },
     "./scss/*": {
       "style": "./scss/*",
@@ -21,6 +49,7 @@
     },
     "./lib/style.css": "./lib/style.css",
     "./*": {
+      "types": "./lib/*.d.ts",
       "require": "./lib/*.js",
       "import": "./esm/*.js"
     }
@@ -45,6 +74,7 @@
   "files": [
     "lib",
     "esm",
+    "scss",
     "static"
   ],
   "dependencies": {
