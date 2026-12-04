@@ -328,3 +328,66 @@ MST 固定版本后的同机卸载复测如下，两个版本都使用已经修�
 声明消费使用 TypeScript `5.9.3`。构建继续出现既有循环依赖、Sass 弃用、编辑器 i18n 语料、pdfjs 外部依赖及 Rollup 编译诊断。根级源码检查和独立制品声明检查通过。React DOM `19.3.1` 开发态 User Timing 的失效属性读取问题继续按前节记录跟踪，浏览器消费验证使用发布模式。
 
 GitHub Ubuntu CI、Safari 真机以及 Ouroboros Web、VS Code、JCEF104 的业务验收仍需在对应环境执行。消费方可从 `output/release-candidate-audit/packages/` 取得本轮整组制品与校验和，并按前述方式更新依赖和锁文件。
+
+## 合并收敛审查与决策
+
+本轮从 `8c94a494f` 开始，先重新运行 12 项原始反例，再逐项核对公开入口、异步时序与既有合同。修后继续检查相邻入口与生命周期。下面的严重程度对应已确认的触发条件，处理范围沿用现有 Store、renderer、RHF 适配和发布入口。
+
+| 编号 | 成立的前提与合同 | 性质、严重程度及功能影响 | 处理与架构影响 |
+| --- | --- | --- | --- |
+| R1 | schema Form 支持异步字段校验、独立 validate、setValues 与动态规则 | P1，校验与提交决策遗漏。等待期间改值或校验被替代后，core Form 仍可能保存未通过本次校验的数据 | FormStore 接纳字段返回结果，并在异步恢复与提交入口核对数据版本、字段身份及有效性。数据或字段校验失效时返回 false，业务保存由原入口执行 |
+| R2 | Nav 的兄弟节点可并发懒加载，loaded 动作可以异步完成 | P1，状态覆盖。两个节点完成后用各自捕获的旧树写回，可能丢失另一节点的 children 并残留 loading | WithRemoteConfig 支持在当前配置上执行更新函数，Nav 按稳定节点 ID 合并结果，保留既有整树回调入口 |
+| R3 | 展开已加载的兄弟节点是正常 Nav 交互 | P1，失效范围过大。局部 toggle 被视为根替换，会撤销另一节点请求并留下加载状态 | updateConfig 通过显式 preserveRequests 选项保留有效请求，Nav 的局部交互使用该选项。通用 HOC 根据调用选项处理请求归属 |
+| R4 | Nav 的 loaded 动作等待期间，远程来源或配置可以替换 | P1，迟到副作用。旧完成链可能把用户导航到过期地址 | 等待 afterLoad 返回的 thenable，传入可选操作上下文，Nav 在 await 后复核归属。完成副作用由 renderer 接纳，Store 继续拥有请求归属 |
+| R5 | 同一 WebSocket 持续收消息，provider 可以异步完成并回写父表单 | P1，消息归属遗漏。旧消息的 provider 完成后可能回滚父数据，使父子数据分裂 | Service 分别跟踪连接与消息版本，将当前消息判断延续到 provider、完成事件和父级回写 |
+| R6 | UI Form 的命令式、原生或自动提交可以等待异步校验，期间组件可卸载 | P1，生命周期遗漏。卸载后仍可能新启动保存或导航 | resolver 与公开方法适配在进入业务回调前核对挂载状态和操作归属。清理使待校验操作失效，已进入回调的 Promise 保留等待合同 |
+| R7 | FormHandle、FormProvider 与 UseFormReturn 允许公开方法交错调用 | P2，错误状态归属遗漏。较早的提交校验可能覆盖较新的有效结果 | 在 RHF 安装错误之前结束过期操作，并统一绑定 handleSubmit 与 trigger。兼容层清理取消后的 RHF 状态，同时保留新操作的 loading、回调结果和业务异常 |
+| R8 | Combo、InputTable 支持父级路径更新、reset 与整行替换 | P2，同步粒度过粗。外部修改一个字段会重建未变的嵌套输入，丢失焦点、选区和内部状态 | useSubForm 按实际变更字段同步当前值与默认值，保留未变化数组的编辑身份和登记 |
+| R9 | 行方法公开 unregister，子表单使用 shouldUnregister | P2，删除语义遗漏。显式注销后，父级提交仍可能携带已删除值 | 按实际注册过的字段清除父路径，保留从未注册的业务元数据，继续遵守 keepValue 等 RHF 选项 |
+| R10 | Service 的 api、schemaApi、sendOn 和 ws 可以动态撤销 | P2，配置与资源生命周期遗漏。已撤销配置的迟到结果仍可能回写、发事件或继续轮询 | Store 提供分通道 cancelFetch，renderer 撤销对应 provider、计时器和连接，并在外部清理回调之前使旧操作失效 |
+| S1 | 已发布包同时提供 CJS 与 ESM，两种入口可以出现在同一消费图中 | P2，跨入口协议身份不同。两份局部 Symbol 使合法请求完成链失去归属 | 使用带命名空间的 Symbol.for 共享内部协议，进入环境 fetcher 前移除内部标识。真实 bundle 同时加载安装后的 lib 与 esm 验证 |
+| S2 | 下游组件库可以导出推断变量并生成声明文件 | P2，公共类型无法命名。推断结果泄漏私有 Symbol 或未导出的句柄，触发 TS4023 | 为 trackRequest 结果提供 TrackedRequest，并公开 StoreRequest 类型。消费 fixture 实际执行严格 declaration emission |
+
+### 修后补查
+
+| 范围 | 前提、性质与影响 | 最终处理 |
+| --- | --- | --- |
+| 已完成字段的规则变化 | P1。一个字段已经校验成功，后续字段或 onValidate hook 等待时，该字段的 rules、validateApi、required 或 unique 仍可变化。已有布尔结果不能继续证明当前规则有效 | FormItem.config 在规则规范化后比较最终配置，实际变化才使校验失效。FormStore 在最终接纳时要求现有字段仍已校验，覆盖字段完成之后的配置变化 |
+| 其他公开校验入口 | P2。根表单 trigger 与提交交错，或行 itemRender/tdRender 直接使用 handleSubmit，都会绕过仅覆盖根提交的保护 | Form 和 useSubForm 复用同一方法适配。正式回归覆盖根表单、Combo 与 InputTable 的逆序完成、回调返回值和加载状态 |
+| 被省略字段的默认值 | P2。外部整行替换省略旧字段后，resetField 仍可能恢复旧值。这是外部同步合同尚未完整处理，基点同例存在更新循环 | 清除对应默认值路径，再按字段执行 resetField。保留嵌套输入身份，并继续验证后续嵌套数组长度变化 |
+| 当前 Nav 选中状态 | P2。loaded 动作等待期间，用户选择或外部 location 更新已经使当前树 active，旧捕获树仍可能触发默认跳转 | 操作上下文提供可选 getConfig，Nav 完成时读取当前树。节点请求继续按既有归属完成 |
+| afterLoad 回调类型 | P2，公共源码兼容回归。原 void 回调允许返回 push 长度或 Promise 对象，收窄为 void 或 Promise<void> 会拒绝这些既有调用 | 返回类型接纳 unknown，运行时识别并等待 thenable。React 18/19 的严格消费声明检查均覆盖两种回调写法 |
+| 独立命名字段校验 | P2，本轮适配引入的回归。统一序号会使 trigger('a') 取消独立的 trigger('b')，导致错误遗漏 | 整表校验与后续校验互相替代，命名校验仅在目标路径相同或祖先、子孙路径重叠时互相替代。使用既有 lodash 路径解析统一 dot/bracket 表示，保留 readonly 字段列表和独立并发 |
+| StrictMode 清理 | 归属模型调整后，清理必须持续使旧操作失效，恢复 mounted 不能重新接纳旧校验 | 清理时使全部活动操作失效。真实 StrictMode 挂载、清理与重新挂载用例确认旧提交返回 false，业务回调未执行 |
+
+core 的 Store Form 在数据版本或校验合同变化后停止旧提交。UI Form 保留本次提交的数据与规则快照，显式校验入口按上述范围决定完成归属。两者均继续等待已经进入的业务回调，原异常按公开 Promise 合同传播。
+
+### 前提排除与测试就绪条件
+
+直接在 provider 清理中手动调用 componentWillUnmount 的探针曾显示替换连接泄漏。真实 React 挂载、更新和卸载对照中，两个连接均关闭一次，该人工生命周期顺序没有形成确认缺陷。另一个 Service 反例要求 props.data 与 Store.data 不一致，正式 schema 的 WithStore 入口保持两者一致，条件 api/schemaApi 撤销均取消一次且没有迟到完成事件，因此未据此增加 renderer 状态。
+
+等值 setValues 本来就会重置字段校验周期。正式 Wizard 初始化还会通过父 Store 和 WithStore 建立新的子表单数据域，即使字段表面值相同，父作用域也已变化。旧校验在此期间停止符合数据版本合同。
+
+全量检查发现 Wizard 的验证用例只等待页脚按钮出现便点击，子 Form 的初始化与初始值传播仍可能在进行。动作追踪确认数据域替换落在两个字段校验之间，5 次对照中复现 2 次。用例改为等待公开 inited 事件，保留原有必填、格式和快照断言。修正后 5 次完整 Wizard 套件均通过，另有初始化后编辑并立即点击下一步的对照通过。生产版本保护继续按原合同执行。
+
+### 最终本地验收
+
+两组 tarball 均对应干净提交 `4338ddec4256e2eb0466f3bc1011c5d501c9695c`。`output/release-convergence-review/packages/artifacts.json` 与 `react18-packages/artifacts.json` 各记录 11 个 `7.0.1` 包，两组对应包的 SHA-256 完全一致。后续提交只补充本节记录。
+
+| 检查 | 结果 |
+| --- | --- |
+| 全量 Jest | 300 个套件、2083 项测试、649 个快照通过，跳过 0 项 |
+| 构建与源码类型 | 11 包正式构建完成，最后的 UI 修复后重建 UI、framework 与 SDK。构建后根级类型检查通过 |
+| 发布包合同 | 7 项发布入口测试、1 项 PostCSS 测试、pack 检查与 registry 版本可用性预检通过 |
+| React 19.3.1 与 React 18.3.1 | 独立目录真实安装整组制品，CJS、ESM、传统 Node/Node16 严格声明检查及下游声明生成通过，关闭 skipLibCheck |
+| 请求协议与类型 | 同一 bundle 中安装后的 CJS 与 ESM 请求归属互通，环境 fetcher 没有收到内部 Symbol，公开推断变量能够产出声明 |
+| 原始反例重放 | 新制品上 12 项全部通过，结果在 `output/release-convergence-replay/findings.json` |
+| 补充制品行为 | 每版 React 各 5 项通过，覆盖独立命名 trigger、公开回调返回值、两种子表单的默认值清理、已完成字段规则失效 |
+| Chromium 发布模式 | 两版 React 各 24 项合同检查通过，所有 PrismUI 模块均来自各自独立安装目录。真实按钮点击与 Enter 各提交一次，表单 URL 保持一致 |
+| SDK | 44 项文件合同、18 chunks 入口和 4 套主题 CSS 通过。安装后的 SDK 实际加载 Page、懒加载 Form/Table、toast、chart，以及使用既有 PDF stub 的 loader |
+
+源码补丁、逐项前提评估、修前失败、修后复核、调用栈、构建和消费日志保存在 `output/release-convergence-review/`，原始反例的制品重放保存在 `output/release-convergence-replay/`。复核沿规范与需求两轴执行，最终源码范围没有待处理的确认合并阻塞。
+
+回退按请求公共合同、表单提交、远程生命周期、公开方法适配和测试就绪条件的主题提交进行，同时恢复对应候选制品与消费方锁文件。现有数据格式无需迁移。
+
+GitHub Ubuntu CI、Safari 真机和 Ouroboros Web、VS Code、JCEF104 业务宿主仍需在各自环境验收。既有构建警告及 React DOM `19.3.1` 开发态 User Timing 问题继续按前节记录，浏览器消费检查使用发布模式。
