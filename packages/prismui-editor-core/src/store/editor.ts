@@ -244,23 +244,16 @@ export const MainStore = types
 
     jsonSchemaUri: '',
 
-    scaffoldForm: types.maybe(types.frozen<ScaffoldFormContext>()),
     scaffoldFormStep: 0,
     /** 脚手架是否进行过下一步 */
     scaffoldStepManipulated: false,
     scaffoldFormBuzy: false,
     scaffoldError: '',
 
-    popOverForm: types.maybe(types.frozen<PopOverFormContext>()),
-
-    // 弹出层表单
-    modalForm: types.maybe(types.frozen<ModalFormContext>()),
     modalMode: '',
     modalFormBuzy: false,
     modalFormError: '',
 
-    // 弹出子编辑器相关的信息
-    subEditorContext: types.maybe(types.frozen<SubEditorContext>()),
     // 子编辑器中可能需要拿到父编辑器的数据
     superEditorData: types.maybe(types.frozen()),
 
@@ -291,6 +284,13 @@ export const MainStore = types
     //   []
     // )
   })
+  .volatile(() => ({
+    // Active stores and callbacks belong to the live editor, not its snapshot.
+    scaffoldForm: undefined as ScaffoldFormContext | undefined,
+    popOverForm: undefined as PopOverFormContext | undefined,
+    modalForm: undefined as ModalFormContext | undefined,
+    subEditorContext: undefined as SubEditorContext | undefined
+  }))
   .views(self => {
     return {
       // 给编辑状态时的
@@ -2444,6 +2444,10 @@ export const MainStore = types
       },
 
       beforeDestroy() {
+        self.scaffoldForm = undefined;
+        self.popOverForm = undefined;
+        self.modalForm = undefined;
+        self.subEditorContext = undefined;
         observer.disconnect();
         lazyUpdateTargetName.cancel();
       }

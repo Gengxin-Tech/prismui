@@ -2304,10 +2304,6 @@ div[class*='Form-group']:empty {
           color: var(--ae-editor-muted-text);
           fill: var(--ae-editor-muted-text);
         }
-
-        > svg path {
-          fill: currentColor;
-        }
       }
 
       &.is-active,
@@ -2839,5 +2835,4 @@ div[class*='Form-group']:empty {
   .ae-event-control-action-placeholder {
     color: var(--ae-editor-muted-text);
   }
-
 }

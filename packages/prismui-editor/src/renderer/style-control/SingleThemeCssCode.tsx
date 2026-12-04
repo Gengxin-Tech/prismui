@@ -51,7 +51,7 @@ const conf: any = {
       {include: '@numbers'},
       {include: '@name'},
       {include: '@strings'},
-      ['([<>=\\+-\\*\\/\\^\\|\\~,])', 'delimiter'],
+      ['([-<>=\\+\\*\\/\\^\\|\\~,])', 'delimiter'],
       [',', 'delimiter']
     ],
     warndebug: [
