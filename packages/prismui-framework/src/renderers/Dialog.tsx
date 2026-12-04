@@ -812,19 +812,7 @@ export default class Dialog extends React.Component<DialogProps> {
   }
 }
 
-@Renderer({
-  type: 'dialog',
-  storeType: ModalStore.name,
-  storeExtendsData: false,
-  isolateScope: true,
-  shouldSyncSuperStore: (store: IServiceStore, props: any, prevProps: any) =>
-    !!(
-      (store.dialogOpen || props.show) &&
-      (props.show !== prevProps.show ||
-        isObjectShallowModified(prevProps.data, props.data))
-    )
-})
-export class DialogRenderer extends Dialog {
+export class DialogRendererBase extends Dialog {
   static contextType = ScopedContext;
   clearErrorTimer: ReturnType<typeof setTimeout>;
 
@@ -1229,3 +1217,17 @@ export class DialogRenderer extends Dialog {
     return store.data;
   }
 }
+
+@Renderer({
+  type: 'dialog',
+  storeType: ModalStore.name,
+  storeExtendsData: false,
+  isolateScope: true,
+  shouldSyncSuperStore: (store: IServiceStore, props: any, prevProps: any) =>
+    !!(
+      (store.dialogOpen || props.show) &&
+      (props.show !== prevProps.show ||
+        isObjectShallowModified(prevProps.data, props.data))
+    )
+})
+export class DialogRenderer extends DialogRendererBase {}

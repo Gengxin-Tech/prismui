@@ -867,13 +867,7 @@ export default class Service extends React.Component<ServiceProps> {
   }
 }
 
-@Renderer({
-  type: 'service',
-  storeType: ServiceStore.name,
-  isolateScope: true,
-  storeExtendsData: (props: any) => (props.formStore ? false : true)
-})
-export class ServiceRenderer extends Service {
+export class ServiceRendererBase extends Service {
   static contextType = ScopedContext;
 
   constructor(props: ServiceProps, context: IScopedContext) {
@@ -930,3 +924,11 @@ export class ServiceRenderer extends Service {
     return store.data;
   }
 }
+
+@Renderer({
+  type: 'service',
+  storeType: ServiceStore.name,
+  isolateScope: true,
+  storeExtendsData: (props: any) => (props.formStore ? false : true)
+})
+export class ServiceRenderer extends ServiceRendererBase {}

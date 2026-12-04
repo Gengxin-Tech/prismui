@@ -19,7 +19,7 @@ import {
   EventTrack,
   PlainObject
 } from './types';
-import {observer} from 'mobx-react';
+import {observeComponent} from './utils/observeComponent';
 import Scoped from './Scoped';
 import {ThemeProps} from './theme';
 import find from 'lodash/find';
@@ -184,29 +184,6 @@ export function Renderer(config: RendererBasicConfig) {
   };
 }
 
-// mobx-react 的 observer 会修改原型链的 render 方法
-// 如果想继承覆盖组件的 render 方法，需要把原型链 render 还原回来
-// 否则无法调用 super.render 方法
-function fixMobxInjectRender<T extends Function>(klass: T): T {
-  const target = klass.prototype;
-
-  // mobx-react 篡改之前先记录原始 render
-  if (target?.render) {
-    target.__originRender = target.render;
-  }
-
-  // 将父级类上面被 mobx 篡改的 render 方法还原回来
-  // 而且当前类的 render 也是会被篡改的，所以父级上的其实不需要篡改
-  if (target?.__proto__?.hasOwnProperty('__originRender')) {
-    const originProto = target.__proto__;
-    target.__proto__ = Object.create(originProto.__proto__ || Object);
-    Object.assign(target.__proto__, originProto);
-    target.__proto__.render = originProto.__originRender;
-  }
-
-  return klass;
-}
-
 // 将 renderer 转成组件
 function rendererToComponent(
   component: RendererComponent,
@@ -217,7 +194,7 @@ function rendererToComponent(
       storeType: config.storeType,
       extendsData: config.storeExtendsData,
       shouldSyncSuperStore: config.shouldSyncSuperStore
-    })(observer(fixMobxInjectRender(component)));
+    })(observeComponent(component));
   }
 
   if (config.isolateScope) {
@@ -264,7 +241,7 @@ export function registerRenderer(config: RendererConfig): RendererConfig {
     );
   } else if (exists) {
     // 如果已经存在，合并配置，并用合并后的配置
-    renderer = Object.assign(exists, config);
+    renderer = {...exists, ...config};
     // 如果已存在的配置有占位组件，并且新的配置是异步渲染器，在把占位组件删除
     // 避免遇到设置了 visibleOn/hiddenOn 条件的 Schema 无法渲染的问题
     if (
@@ -286,14 +263,21 @@ export function registerRenderer(config: RendererConfig): RendererConfig {
     renderer.component = rendererToComponent(config.component, renderer);
   }
 
-  if (!exists) {
+  if (exists) {
+    // Commit only after wrapping succeeds so a rejected override stays usable.
+    Object.keys(exists).forEach(key => {
+      if (!(key in renderer)) delete (exists as any)[key];
+    });
+    Object.assign(exists, renderer);
+    renderer = exists;
+  } else {
     const idx = findIndex(
       renderers,
       item => (config.weight as number) < item.weight
     );
     ~idx ? renderers.splice(idx, 0, renderer) : renderers.push(renderer);
   }
-  renderersMap[renderer.name] = !!(
+  renderersMap[renderer.name!] = !!(
     renderer.component && renderer.component !== Placeholder
   );
   renderer.type && (renderersTypeMap[renderer.type] = renderer);

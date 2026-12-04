@@ -706,19 +706,7 @@ export default class Drawer extends React.Component<DrawerProps> {
   }
 }
 
-@Renderer({
-  type: 'drawer',
-  storeType: ModalStore.name,
-  storeExtendsData: false,
-  isolateScope: true,
-  shouldSyncSuperStore: (store: IServiceStore, props: any, prevProps: any) =>
-    !!(
-      (store.drawerOpen || props.show) &&
-      (props.show !== prevProps.show ||
-        isObjectShallowModified(prevProps.data, props.data))
-    )
-})
-export class DrawerRenderer extends Drawer {
+export class DrawerRendererBase extends Drawer {
   static contextType = ScopedContext;
 
   constructor(props: DrawerProps, context: IScopedContext) {
@@ -1062,3 +1050,17 @@ export class DrawerRenderer extends Drawer {
     return store.data;
   }
 }
+
+@Renderer({
+  type: 'drawer',
+  storeType: ModalStore.name,
+  storeExtendsData: false,
+  isolateScope: true,
+  shouldSyncSuperStore: (store: IServiceStore, props: any, prevProps: any) =>
+    !!(
+      (store.drawerOpen || props.show) &&
+      (props.show !== prevProps.show ||
+        isObjectShallowModified(prevProps.data, props.data))
+    )
+})
+export class DrawerRenderer extends DrawerRendererBase {}

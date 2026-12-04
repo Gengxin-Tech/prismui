@@ -170,6 +170,44 @@ class CustomRenderer extends React.Component {
 }
 ```
 
+### 继承内置 renderer（React 19）
+
+继承内置实现时，使用未装饰的 `*Base` 导出。`Renderer`、`FormItem` 注册入口负责为新 renderer 接入 Store 和 MobX 观察；直接继承已被 `observer` 包装的注册类，再覆盖 `render`，会破坏 MobX 对实例方法的处理。内置的注册类名称和 schema `type` 保持原有行为。
+
+| 扩展对象   | 基类                       | 导入路径                                          |
+| ---------- | -------------------------- | ------------------------------------------------- |
+| Dialog     | `DialogRendererBase`       | `prismui-framework/lib/renderers/Dialog`          |
+| Drawer     | `DrawerRendererBase`       | `prismui-framework/lib/renderers/Drawer`          |
+| Service    | `ServiceRendererBase`      | `prismui-framework/lib/renderers/Service`         |
+| InputTable | `TableControlRendererBase` | `prismui-framework/lib/renderers/Form/InputTable` |
+| CRUD       | `CRUDRendererBase`         | `prismui-framework/lib/renderers/CRUD`            |
+| Table      | `TableRendererBase`        | `prismui-framework/lib/renderers/Table`           |
+| TableBody  | `TableBodyBase`            | `prismui-framework/lib/renderers/Table/TableBody` |
+
+例如，保留 Service 的作用域和数据继承规则，再扩展渲染结果：
+
+```tsx
+import React from 'react';
+import {Renderer, ServiceStore} from 'prismui-core';
+import {ServiceRendererBase} from 'prismui-framework/lib/renderers/Service';
+
+@Renderer({
+  type: 'custom-service',
+  storeType: ServiceStore.name,
+  isolateScope: true,
+  storeExtendsData: props => (props.formStore ? false : true)
+})
+export class CustomService extends ServiceRendererBase {
+  render() {
+    return <section className="custom-service">{super.render()}</section>;
+  }
+}
+```
+
+覆盖内置类型时还需要 `override: true`。InputTable 使用 `FormItem` 注册；TableBody 是普通 React 子组件，自行扩展后用 `observer(CustomBody)` 包装一次。基类保留原来的构造、生命周期和操作方法，覆盖方法时应按实际需要调用 `super`。
+
+带 Store 的 `Renderer` 和 `FormItem` 注册会创建独立的观察子类，传入的原始类保留其原型、方法和 getter。同一个原始类可以注册多个类型，其他类也可以继续继承它。覆盖注册在包装成功后生效，包装抛错时，原注册项仍可使用。业务代码自行调用 `observer` 后的类，继续遵循 MobX 对已观察类的继承限制。
+
 ### 表单项的扩展
 
 以上是普通渲染器的注册方式，如果是表单项，为了更简单的扩充，请使用 `FormItem` 注解，而不是 `Renderer`。 原因是如果用 `FormItem` 是不用关心：label 怎么摆，表单验证器怎么实现，如何适配表单的 3 种展现方式（水平、上下和内联模式），而只用关心：有了值后如何回显，响应用户交互设置新值。

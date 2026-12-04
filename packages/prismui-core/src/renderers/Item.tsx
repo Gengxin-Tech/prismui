@@ -23,7 +23,7 @@ import {
   getVariable,
   extendObject
 } from '../utils/helper';
-import {observer} from 'mobx-react';
+import {observeComponent} from '../utils/observeComponent';
 import {AMISFormBase, FormHorizontal, FormSchemaBase} from './Form';
 import {
   ActionObject,
@@ -2282,7 +2282,7 @@ export function asFormItem(config: Omit<FormItemConfig, 'component'>) {
       Control = HocStoreFactory({
         storeType: config.storeType,
         extendsData: config.extendsData
-      })(observer(Control));
+      })(observeComponent(Control));
       delete config.storeType;
     }
 

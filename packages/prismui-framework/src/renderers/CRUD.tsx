@@ -684,7 +684,7 @@ export default class CRUD<T extends CRUDProps> extends React.Component<T, any> {
     filterTogglable: false,
     filterDefaultVisible: true,
     loadDataOnce: false,
-    autoFillHeight: false,
+    autoFillHeight: false as boolean | undefined,
     parsePrimitiveQuery: true,
     loadMoreProps: {
       showIcon: true,

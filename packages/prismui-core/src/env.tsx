@@ -51,7 +51,9 @@ export interface RendererEnv {
    *
    * 单页模式需要这个，如果非单页模式，不需要处理这个。
    */
-  blockRouting?: (fn: (targetLocation: any) => void | string) => () => void;
+  blockRouting?: (
+    fn: (targetLocation?: any) => void | string | Promise<void | string>
+  ) => () => void;
   isCurrentUrl: (link: string, ctx?: any) => boolean | {params?: object};
 
   /**

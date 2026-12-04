@@ -2143,10 +2143,7 @@ export default class FormTable<
   }
 }
 
-@FormItem({
-  type: 'input-table'
-})
-export class TableControlRenderer extends FormTable {
+export class TableControlRendererBase extends FormTable {
   async setData(
     value: any,
     replace?: boolean,
@@ -2410,3 +2407,8 @@ export class TableControlRenderer extends FormTable {
     return super.doAction(action as ActionObject, data, throwErrors, ctx);
   }
 }
+
+@FormItem({
+  type: 'input-table'
+})
+export class TableControlRenderer extends TableControlRendererBase {}

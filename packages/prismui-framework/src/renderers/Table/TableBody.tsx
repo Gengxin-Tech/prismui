@@ -64,8 +64,7 @@ export interface TableBodyProps extends LocaleProps {
   testIdBuilder?: TestIdBuilder;
 }
 
-@observer
-export class TableBody<
+export class TableBodyBase<
   T extends TableBodyProps = TableBodyProps
 > extends React.Component<T> {
   componentDidMount(): void {
@@ -395,3 +394,8 @@ export class TableBody<
     );
   }
 }
+
+@observer
+export class TableBody<
+  T extends TableBodyProps = TableBodyProps
+> extends TableBodyBase<T> {}
