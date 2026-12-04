@@ -24,6 +24,7 @@ import {
 import {TableRendererBase} from 'prismui-framework/lib/renderers/Table';
 import {TableBodyBase} from 'prismui-framework/lib/renderers/Table/TableBody';
 import {Form, FormHandle, FormRef} from 'prismui-ui';
+import {SelectWithRemoteOptions} from 'prismui-ui/lib/components/Select';
 import type * as ShortDnd from 'prismui-editor-core/dnd';
 import type * as LongDnd from 'prismui-editor-core/lib/dnd';
 import type * as ShortLayout from 'prismui-editor-core/layout';
@@ -49,6 +50,20 @@ const uiForm = <Form ref={formRef} onSubmit={async () => {}} />;
 const legacyUiForm = <Form ref={legacyFormRef} onSubmit={() => 1} />;
 const submission: Promise<unknown> | undefined = formRef.current?.submit();
 const validation: Promise<string> | undefined = formRef.current?.validate();
+const selectRef =
+  React.createRef<InstanceType<typeof SelectWithRemoteOptions>>();
+const remoteSelect = (
+  <SelectWithRemoteOptions
+    ref={selectRef}
+    data={{}}
+    options={[]}
+    value=""
+    onChange={() => {}}
+  />
+);
+selectRef.current?.getWrappedInstance();
+selectRef.current?.store?.setData({});
+selectRef.current?.refFn(null);
 
 class CustomDialog extends DialogRendererBase {}
 class CustomDrawer extends DrawerRendererBase {}
@@ -108,5 +123,6 @@ export {
   uiForm,
   legacyUiForm,
   submission,
-  validation
+  validation,
+  remoteSelect
 };

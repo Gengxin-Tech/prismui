@@ -13,6 +13,9 @@ import 'prismui-framework/lib/renderers/Form/InputText';
 import 'prismui-framework/lib/renderers/Form/Combo';
 import 'prismui-framework/lib/renderers/Table';
 import Form from 'prismui-ui/lib/components/Form';
+import Combo from 'prismui-ui/lib/components/Combo';
+import InputTable from 'prismui-ui/lib/components/InputTable';
+import PopUp from 'prismui-ui/lib/components/PopUp';
 import InputJSONSchema from 'prismui-ui/lib/components/json-schema';
 import {MainStore} from 'prismui-editor-core/lib/store/editor';
 import {EditorManager} from 'prismui-editor-core/lib/manager';
@@ -315,6 +318,169 @@ async function run() {
   await check(
     () => changes.join(',') === 'second',
     'Controlled value changes use the latest callback'
+  );
+
+  for (const name of ['profile.name', 'items.0.name']) {
+    let calls = 0;
+    await show(
+      <Form
+        key={name}
+        ref={ref}
+        value={
+          name.startsWith('profile')
+            ? {profile: {name: ''}}
+            : {items: [{name: ''}]}
+        }
+        onSubmit={() => calls++}
+      >
+        {value => <input {...value.register(name, {required: true})} />}
+      </Form>
+    );
+    let outcome: unknown;
+    await update(async () => {
+      outcome = await ref.current.submit();
+    });
+    await check(
+      () => outcome === false && calls === 0,
+      `Required nested field ${name}`
+    );
+  }
+
+  for (const kind of ['combo', 'input-table']) {
+    let childMethods: any;
+    let submittedValue: any;
+    const field = (value: any) => {
+      childMethods = value;
+      return <input {...value.register('name')} />;
+    };
+    await show(
+      <Form
+        key={kind}
+        ref={ref}
+        value={{items: [{id: 'business-row-42', name: 'original'}]}}
+        onSubmit={value => {
+          submittedValue = value;
+        }}
+      >
+        {value =>
+          kind === 'combo' ? (
+            <Combo name="items" control={value.control} itemRender={field} />
+          ) : (
+            <InputTable
+              name="items"
+              control={value.control}
+              columns={[{tdRender: field}]}
+            />
+          )
+        }
+      </Form>
+    );
+    await update(async () => {
+      childMethods.setValue('name', 'latest edit');
+    });
+    await update(async () => {
+      await ref.current.submit();
+    });
+    await check(
+      () =>
+        submittedValue?.items?.[0]?.name === 'latest edit' &&
+        submittedValue.items[0].id === 'business-row-42',
+      `${kind} immediately submits current values and business ids`
+    );
+  }
+
+  await show(
+    <Form
+      key="native-failure"
+      onSubmit={async () => {
+        throw new Error('Native save failed');
+      }}
+    >
+      {value => {
+        formState = value.formState;
+        void formState.errors;
+        return <span>{formState.errors.root?.submit?.message as string}</span>;
+      }}
+    </Form>
+  );
+  await update(async () => {
+    host
+      .querySelector('form')!
+      .dispatchEvent(new Event('submit', {bubbles: true, cancelable: true}));
+  });
+  await check(
+    () => host.textContent === 'Native save failed' && !formState.isSubmitting,
+    'Native submission rejection is observable and settles'
+  );
+
+  const darkHost = document.body.appendChild(document.createElement('div'));
+  const lightHost = document.body.appendChild(document.createElement('div'));
+  darkHost.setAttribute('data-prismui-theme', 'dark');
+  lightHost.setAttribute('data-prismui-theme', 'cxd');
+  let portalHost = darkHost;
+  const container = () => portalHost;
+  await show(
+    <PopUp isShow container={container}>
+      <span>Portal content</span>
+    </PopUp>
+  );
+  portalHost = lightHost;
+  await show(
+    <PopUp isShow container={container}>
+      <span>Moved portal</span>
+    </PopUp>
+  );
+  await check(
+    () =>
+      !darkHost.querySelector('.prismui-PopUp') &&
+      lightHost
+        .querySelector('.prismui-PopUp')
+        ?.getAttribute('data-prismui-theme') === 'cxd',
+    'PopUp moves with a stable container callback and synchronizes its theme'
+  );
+  await show(null);
+  darkHost.remove();
+  lightHost.remove();
+
+  const pendingRequests: Array<(value: any) => void> = [];
+  let lateCallbacks = 0;
+  const service = ServiceStore.create(
+    {id: 'installed-service', storeType: ServiceStore.name},
+    {
+      translate: (key: string) => key,
+      fetcher: () => new Promise(resolve => pendingRequests.push(resolve))
+    }
+  );
+  const oldRequest = service.fetchData(
+    '/old',
+    {},
+    {onSuccess: () => lateCallbacks++}
+  );
+  const newRequest = service.fetchData('/new', {});
+  if (pendingRequests.length !== 2)
+    throw new Error('Service dropped the replacement request');
+  pendingRequests[1]({ok: true, data: {request: 'new'}});
+  await newRequest;
+  pendingRequests[0]({ok: true, data: {request: 'old'}});
+  await oldRequest;
+  await check(
+    () =>
+      service.data.request === 'new' &&
+      !service.fetching &&
+      lateCallbacks === 0,
+    'Service retains its latest result without fetcher cancellation support'
+  );
+  const disposedRequest = service.fetchData(
+    '/disposed',
+    {},
+    {onSuccess: () => lateCallbacks++}
+  );
+  destroy(service);
+  pendingRequests[2]({ok: true, data: {request: 'disposed'}});
+  await disposedRequest;
+  await check(
+    () => lateCallbacks === 0,
+    'Destroyed Service ignores late callbacks'
   );
 
   const formula = {

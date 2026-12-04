@@ -10,7 +10,7 @@ jobs:
 
     strategy:
       matrix:
-        node-version: [20.x]
+        node-version: [24.x]
         # See supported Node.js release schedule at https://nodejs.org/en/about/releases/
 
     steps:
@@ -27,36 +27,10 @@ jobs:
           NODE_OPTIONS: '--max-old-space-size=8192'
         run: |
           npm i --legacy-peer-deps
-      - name: build prismui-formula
-        run: |
-          npm run build --workspace prismui\-formula
-      - name: build prismui-core
-        run: |
-          npm run build --workspace prismui\-core
-      - name: build prismui-ui
-        run: |
-          npm run build --workspace prismui\-ui
-      - name: build prismui-office-viewer
-        run: |
-          npm run build --workspace prismui\-office\-viewer
-      - name: build prismui-framework
-        run: |
-          npm run build --workspace prismui\-framework
-      - name: check schema.json
-        run: |
-          cp ./packages/prismui-framework/schema.json .
-      - name: build prismui-theme-editor-helper
-        run: |
-          npm run build --workspace prismui\-theme\-editor\-helper
-      - name: build prismui-editor-core
-        run: |
-          npm run build --workspace prismui\-editor\-core
-      - name: build prismui-editor
-        run: |
-          npm run build --workspace prismui\-editor
-      - name: build vite-plugin-prismui
-        run: |
-          npm run build --workspace vite\-plugin\-prismui
+      - name: Build release packages
+        run: npm run release:prismui:build
+      - name: Check package contents and declarations
+        run: npm run release:prismui:pack -- --skip-registry
       - name: typescript check
         env:
           NODE_OPTIONS: '--max-old-space-size=8192'
@@ -64,5 +38,15 @@ jobs:
           npm run typecheck
       - name: test
         run: |
-          npm test --workspaces
-          sh deploy-gh-pages.sh
+          node node_modules/jest/bin/jest.js --ci --maxWorkers=2
+          node --test scripts/__tests__/package-entries.test.mjs
+          npm test --workspace prismui-postcss
+      - name: Verify installed packages
+        run: |
+          node scripts/verify-migration-packages.mjs
+          PRISMUI_VERIFY_REACT=18 node scripts/verify-migration-packages.mjs output/migration-packages-react18
+      - name: Verify SDK
+        run: |
+          npm run check-sdk-contract
+          npm run check-sdk-rollup-entry
+          npm run check-sdk-theme-css

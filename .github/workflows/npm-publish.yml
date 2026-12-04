@@ -98,6 +98,22 @@ jobs:
           fi
           npm run release:prismui:pack -- "${args[@]}"
 
+      - name: Check release declarations and tests
+        run: |
+          npm run release:prismui:pack -- --skip-registry
+          npm run typecheck
+          node node_modules/jest/bin/jest.js --ci --maxWorkers=2
+          node --test scripts/__tests__/package-entries.test.mjs
+          npm test --workspace prismui-postcss
+
+      - name: Verify installed release packages and SDK
+        run: |
+          node scripts/verify-migration-packages.mjs
+          PRISMUI_VERIFY_REACT=18 node scripts/verify-migration-packages.mjs output/migration-packages-react18
+          npm run check-sdk-contract
+          npm run check-sdk-rollup-entry
+          npm run check-sdk-theme-css
+
       - name: Publish packages
         if: env.PRISMUI_RELEASE_MODE == 'publish'
         shell: bash

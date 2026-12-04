@@ -2,6 +2,8 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const vm = require('node:vm');
 const {createRequire} = require('node:module');
+// Vite is a Node plugin. Load it before the UI harness installs DOM globals.
+const plugin = require('vite-plugin-prismui');
 const harnessRequire = createRequire(
   process.env.PRISMUI_VERIFY_REPO + '/package.json'
 );
@@ -46,6 +48,15 @@ globalThis.IntersectionObserver = class {
 globalThis.IS_REACT_ACT_ENVIRONMENT = true;
 
 async function verify() {
+  assert.equal(typeof plugin, 'function');
+  assert.equal(plugin().name, 'vite-plugin-prismui');
+  const resolveId = plugin().resolveId;
+  const resolveContext = {resolve: async id => ({id})};
+  assert.equal(await resolveId.call(resolveContext, './page.amis.json'), null);
+  assert.equal(
+    await resolveId.call(resolveContext, './page.amis.json?react'),
+    '\0./page.amis.json.amisr.jsx'
+  );
   const parser = require('prismui-postcss');
   assert.equal(parser.parse('.card { color: red }').nodes[0].selector, '.card');
   const browser = {exports: {}};

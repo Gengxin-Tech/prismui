@@ -73,4 +73,5 @@ if [ "$SDK_BUILDER" = "fis3" ]; then
 fi
 
 echo "===build-schemas==="
+cp LICENSE sdk/LICENSE
 npm run build-schemas

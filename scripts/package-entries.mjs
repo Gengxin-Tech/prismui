@@ -12,6 +12,15 @@ export function getPackedPackage(output, packageName) {
 
 export function assertPackageEntries(manifest, files) {
   const packedPaths = new Set(files.map(file => file.path));
+  if (manifest.license && !packedPaths.has('LICENSE')) {
+    throw new Error(`${manifest.name}: LICENSE is missing from npm pack`);
+  }
+  if (
+    manifest.name === 'prismui-framework' &&
+    !packedPaths.has('sdk/LICENSE')
+  ) {
+    throw new Error(`${manifest.name}: sdk/LICENSE is missing from npm pack`);
+  }
   const entries = ['main', 'module', 'types'].filter(field => manifest[field]);
 
   for (const field of entries) {

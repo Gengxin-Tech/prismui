@@ -2,6 +2,24 @@ import assert from 'node:assert/strict';
 import {test} from 'node:test';
 import {assertPackageEntries, getPackedPackage} from '../package-entries.mjs';
 
+test('requires the license text declared by a published package', () => {
+  assert.throws(
+    () => assertPackageEntries({name: 'fixture', license: 'MIT'}, []),
+    /LICENSE/
+  );
+  assertPackageEntries({name: 'fixture', license: 'MIT'}, [{path: 'LICENSE'}]);
+});
+
+test('requires the framework SDK to carry its license text', () => {
+  assert.throws(
+    () =>
+      assertPackageEntries({name: 'prismui-framework', license: 'Apache-2.0'}, [
+        {path: 'LICENSE'}
+      ]),
+    /sdk\/LICENSE/
+  );
+});
+
 test('reads npm pack file lists from npm 11 and npm 12', () => {
   const packed = {name: 'fixture', files: [{path: 'lib/index.js'}]};
   for (const result of [[packed], {fixture: packed}]) {

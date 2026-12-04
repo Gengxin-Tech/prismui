@@ -129,6 +129,10 @@ async function writeRollupEntryOutput() {
     .filter(shouldWriteRollupOutputItem)
     .forEach(item => writeRollupOutputItem(rollupEntryOutDir, item));
   fs.writeFileSync(path.join(rollupEntryOutDir, 'sdk.js'), embeddedSdkJs);
+  fs.copyFileSync(
+    path.join(repoRoot, 'packages/prismui-framework/LICENSE'),
+    path.join(rollupEntryOutDir, 'LICENSE')
+  );
   const cssFiles = await writeRollupEntryCssAssets();
   const staticFiles = await copyRollupEntryStaticAssets();
 

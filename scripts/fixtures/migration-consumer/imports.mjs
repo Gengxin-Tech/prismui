@@ -1,6 +1,10 @@
 import assert from 'node:assert/strict';
 import {existsSync} from 'node:fs';
 import {fileURLToPath} from 'node:url';
+import plugin from 'vite-plugin-prismui';
+
+assert.equal(typeof plugin, 'function');
+assert.equal(plugin().name, 'vite-plugin-prismui');
 
 for (const name of ['dnd', 'layout', 'locale', 'icons']) {
   const short = import.meta.resolve(`prismui-editor-core/${name}`);

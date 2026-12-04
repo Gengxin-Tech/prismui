@@ -33,7 +33,9 @@ const names = [
   'theme-editor-helper',
   'editor-core',
   'editor'
-].map(name => 'prismui-' + name);
+]
+  .map(name => 'prismui-' + name)
+  .concat('vite-plugin-prismui');
 
 function run(command, args, cwd = repo, capture = false) {
   const result = spawnSync(command, args, {
@@ -95,10 +97,26 @@ for (const name of names) {
 const dependencies = Object.fromEntries(
   artifacts.map(artifact => [artifact.name, 'file:' + artifact.file])
 );
-for (const name of ['react', 'react-dom', '@types/react', '@types/react-dom']) {
+for (const name of [
+  'react',
+  'react-dom',
+  '@types/react',
+  '@types/react-dom',
+  '@types/node'
+]) {
   dependencies[name] = JSON.parse(
     readFileSync(path.join(repo, 'node_modules', name, 'package.json'), 'utf8')
   ).version;
+}
+// Vite 4's FSWatcher declaration is incompatible with current Node types.
+dependencies.vite = '6.4.6';
+if (process.env.PRISMUI_VERIFY_REACT === '18') {
+  Object.assign(dependencies, {
+    'react': '18.3.1',
+    'react-dom': '18.3.1',
+    '@types/react': '18.3.31',
+    '@types/react-dom': '18.3.7'
+  });
 }
 writeFileSync(
   path.join(consumer, 'package.json'),
@@ -115,6 +133,8 @@ writeFileSync(
 );
 for (const file of [
   'types.tsx',
+  'vite-plugin-types.cts',
+  'vite-plugin-types.mts',
   'editor-imports.mts',
   'runtime.cjs',
   'imports.mjs',
@@ -129,7 +149,6 @@ run(
   'npm',
   [
     'install',
-    '--offline',
     '--legacy-peer-deps',
     '--ignore-scripts',
     '--no-audit',
@@ -156,7 +175,6 @@ for (const [module, resolution] of [
       path.join(repo, 'node_modules/typescript/bin/tsc'),
       '--noEmit',
       '--strict',
-      '--skipLibCheck',
       '--esModuleInterop',
       '--jsx',
       'react',
@@ -167,7 +185,13 @@ for (const [module, resolution] of [
       '--moduleResolution',
       resolution,
       'types.tsx',
-      ...(module === 'Node16' ? ['editor-imports.mts'] : [])
+      ...(module === 'Node16'
+        ? [
+            'editor-imports.mts',
+            'vite-plugin-types.cts',
+            'vite-plugin-types.mts'
+          ]
+        : [])
     ],
     consumer
   );
