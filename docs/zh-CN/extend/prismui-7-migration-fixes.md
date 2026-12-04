@@ -2,7 +2,7 @@
 title: PrismUI 7.0 迁移修复与验证
 ---
 
-本次修复以 `8e1c39295756aa50bf209aab96be177143e0f8db` 为基点，覆盖 Ouroboros 迁移中确认的 PrismUI 构建、扩展、主题、编辑器和表格问题。当前 tarball 仍标记为 `7.0.0`，供本地消费验证；正式发布需要选择尚未发布的新版本号。
+本次修复以 `8e1c39295756aa50bf209aab96be177143e0f8db` 为基点，覆盖 Ouroboros 迁移中确认的 PrismUI 构建、扩展、主题、编辑器和表格问题。当前候选版本统一为 `7.0.1`。前几轮验证使用的 `7.0.0` 制品保留在各自证据目录，最新候选的修复范围和验证方式见文末。
 
 ## 修复范围
 
@@ -113,7 +113,7 @@ node output/store-node-disposal/benchmark.cjs 7200 forward
 
 本轮重新构建 core 的 CJS、ESM 与 framework 的 SDK，10 个 tarball 的清单、SHA-256 和独立消费目录记录在 `output/store-node-disposal/packages/artifacts.json`。独立安装中的 CommonJS 行为检查及传统 Node、Node16 两种严格声明检查通过。平台端的整页回归由迁移工作区接入这组制品后执行。
 
-## 复验
+## 五项修复后的复验
 
 本轮环境为 Node 24.22.3、npm 12.2.2、React / React DOM 19.3.1、MobX 6.16.1、mobx-react 9.2.2、MST 7.4.0、TypeScript 5.9.3。仓库根目录完整 Jest 以 `--ci --maxWorkers=2` 执行，293 个测试套件、1954 项测试、649 个快照全部通过，无跳过用例，最终复验未启用快照更新。11 个包的正式构建、发布入口检查的 5 项测试、独立 PostCSS 测试、类型检查、格式检查，以及 SDK 结构、入口加载、主题 CSS 检查通过。正式构建仍有循环依赖、Sass 弃用、编辑器 i18n 语料缺失及 pdfjs SDK 外部依赖等警告。
 
@@ -217,3 +217,51 @@ node node_modules/jest/bin/jest.js --runInBand \
 自定义 renderer 改为继承上述未装饰基类，保留原有的 Store、隔离作用域和注册选项。新的包已包含这里列出的源码修复，消费方应移除 `source-fixes.patch` 对应的重复补丁步骤；消费方自有适配与独立的 React DOM 补丁由原迁移任务继续判断。迁移后仍需重跑 Web、VS Code 和 JCEF104 的业务验收。
 
 回退时恢复消费方原有依赖引用、锁文件和补丁流程。本次没有持久化数据迁移，也未向 npm registry 发布包。
+
+## 发布前审查的十六项修复
+
+本轮继续修复 `68b86a692` 发布前审查中确认的 16 项问题，候选版本统一为 `7.0.1`，同时更新各 workspace 之间的精确版本依赖。
+
+| 编号 | 问题 | 修复后的合同 |
+| --- | --- | --- |
+| S1 | Vite 插件 CJS 文件在 `type: module` 下按 ESM 执行 | CJS 使用 `.cjs` 和默认函数导出，ESM 保留独立入口，分别提供 `.d.cts`、`.d.ts`。过滤器使用已有 `@rollup/pluginutils` 依赖，普通无 query 的 JSON 导入安全返回 |
+| S2 | PR 与发布检查使用不同构建顺序 | 复用 `release:prismui:build`，Office 先于 UI，构建 i18n、PostCSS 等全部 11 包。两条工作流执行测试、真实安装消费和 SDK 检查。PR 验证移除依赖本地 gh-pages worktree 的部署调用 |
+| S3 | 公开声明依赖仓库 shim、开发依赖和编译时 React 版本 | 自有声明使用 `React.JSX`，补齐声明直接依赖的类型包与 SVG 声明。主题和 i18n 包装器使用具名泛型类型，保留必需属性、默认属性、静态成员及 ref 方法，由消费方展开 React 类型。返回 children 的类方法显式使用 `React.ReactNode` |
+| S4 | tarball 与 SDK 缺少许可正文 | 各包按既有 manifest 的 license 提供正文，SDK 构建复制 framework 的 LICENSE，包检查同时核对根目录与 SDK 的许可文件 |
+| F1 | Combo、InputTable 把 RHF 行标识写入业务 id | 从父表单当前数据读取业务行，内部行标识独立传递，回写保留原始 id 和未渲染属性 |
+| F2 | 修改行后立即提交仍收到旧值 | 子表单 watch 同步回写父表单，使本次提交快照包含当前编辑值 |
+| F3 | 嵌套路径及 RHF 规则漏验 | 按完整路径读取字段和数据，错误按 RHF 的嵌套结构返回。支持函数与命名校验器、false、消息、跨字段值、数组项数限制，外层规则成功后继续验证子表单 |
+| F4 | Combo 删除首行再新增会覆盖存活行的登记 | 以独立稳定行标识登记子表单，下标变化和卸载同步更新登记 |
+| F5 | 动态规则及翻译函数沿用旧闭包 | Combo、InputTable 的验证回调随当前规则和翻译函数更新 |
+| F6 | 原生和自动提交拒绝无错误出口，空值异常使状态悬挂 | 事件提交失败写入 `formState.errors.root.submit`，校验异常统一转换为消息。命令式 submit 继续向调用方拒绝原提交异常 |
+| F7 | Service 丢弃新请求，旧响应覆盖新结果 | data 与 schema 通道维护请求归属，新调用使旧响应失效，fetcher 的取消能力作为附加清理能力 |
+| F8 | Store 销毁后的响应继续回写和调用回调 | Service、Form、CRUD 在异步恢复、回调完成、catch 和 finally 检查请求归属与节点存活，销毁时清理取消句柄 |
+| F9 | 命名组合规则清除了已有全局摘要 | 组合规则追加字段错误时保留先前摘要，公开 setErrors 继续按本次未匹配消息替换摘要 |
+| F10 | 外部销毁的子节点使父节点永久等待 | 注册时安装 disposer，在生命周期仍可读取关系时解绑父子节点并清理注册，保留扩展的 onChildStoreDispose 调用 |
+| F11 | observer 包装破坏 PureComponent 相等更新语义 | 包装时保留 MobX 的 PureComponent 检测路径，相等 setState 避免额外渲染，observable 更新仍触发渲染 |
+| F12 | PopUp 的稳定 container 函数返回新宿主后位置失配 | 向 Portal 传递本次解析得到的实际容器，DOM 位置和主题同步到当前宿主 |
+
+公开类型兼容处理中将 MST 固定为 `7.0.2`。已检查的 `7.1` 至 `7.4` 及 `9.0.4` 发布声明引用了被移除的内部 `ObjectNode`、`AnyNode` 类型。候选保留同一主版本，使用真实安装的 `7.0.2` 执行行为测试与卸载基准。MobX 所需的集合类型引用和旧依赖使用的 `JSX.Element` 兼容声明随 core 一同发布。
+
+`themeable`、`localeable` 的具名返回类型保留真实包装实例的 `ref`、`childRef`、`getWrappedInstance()`。`withRemoteConfig` 继续保留 Store 和 `getWrappedInstance()` 等 ref 合同。独立类型 fixture 检查包装后的默认属性、必需属性、静态成员和实例方法，覆盖 React 18 与 React 19。
+
+### 候选验证方式
+
+```bash
+npm run release:prismui:build
+npm run release:prismui:pack -- --skip-registry
+npm run typecheck
+node node_modules/jest/bin/jest.js --ci --maxWorkers=2
+node --test scripts/__tests__/package-entries.test.mjs
+npm test --workspace prismui-postcss
+npm run check-sdk-contract
+npm run check-sdk-rollup-entry
+npm run check-sdk-theme-css
+node scripts/verify-migration-packages.mjs output/release-readiness-fixes/packages
+PRISMUI_VERIFY_REACT=18 node scripts/verify-migration-packages.mjs output/release-readiness-fixes/react18-packages
+npm run release:prismui:verify
+```
+
+消费脚本真实打包 11 个包，在仓库外安装，并记录源码提交、工作区状态、工具链和每包 SHA-256。声明检查关闭 `skipLibCheck`。运行与编辑器包覆盖传统 Node 和 Node16 解析，Vite 插件的 CJS、ESM 类型覆盖 Node16 解析，并实际加载两种运行入口。Vite 消费 fixture 固定到 `6.4.6`，该版本的声明使用现代模块解析。仓库文档开发工具仍使用现有 Vite 4，其 FSWatcher 声明与当前 Node 类型存在上游兼容问题。
+
+本轮本地依赖安装使用 `--ignore-scripts`，导致可选 canvas 包保留了缺少原生二进制的目录。测试前将该目录移至临时备份处，测试沿用仓库已有的 `jest-canvas-mock`。正式构建仍保留前述循环依赖、Sass、i18n 语料和 pdfjs 警告。GitHub Ubuntu 工作流、Safari 真机，以及 Ouroboros Web、VS Code、JCEF104 的整页验收仍待各自环境执行。React DOM 开发态诊断异常继续按上节记录单独跟踪。
