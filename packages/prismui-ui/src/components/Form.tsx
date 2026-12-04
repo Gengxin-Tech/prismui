@@ -9,12 +9,16 @@ import {localeable, LocaleProps} from 'prismui-core';
 import debounce from 'lodash/debounce';
 import {isObjectShallowModified} from 'prismui-core';
 
-export type FormRef = React.MutableRefObject<
-  | {
-      submit: () => void;
-    }
-  | undefined
->;
+export interface FormHandle {
+  submit: () => Promise<any>;
+  validate: () => Promise<string>;
+}
+
+export type FormRef = React.MutableRefObject<FormHandle | undefined>;
+
+// ConfirmBox and existing consumers may declare only the submit method.
+type FormRefValue = Pick<FormHandle, 'submit'> &
+  Partial<Pick<FormHandle, 'validate'>>;
 
 export interface FormProps extends ThemeProps, LocaleProps {
   defaultValue?: any;
@@ -22,11 +26,11 @@ export interface FormProps extends ThemeProps, LocaleProps {
   autoSubmit?: boolean;
   onValidate?: (errors: any, values: any) => Promise<void>;
   onChange?: (value: any) => void;
-  onSubmit?: (value: any) => void;
-  forwardRef?: FormRef;
+  onSubmit?: (value: any) => unknown;
+  forwardRef?: React.Ref<FormRefValue | undefined>;
   children?: (
     methods: UseFormReturn & {
-      onSubmit: (value: any) => void;
+      onSubmit: (event?: React.BaseSyntheticEvent) => void | Promise<void>;
     }
   ) => JSX.Element | null;
   className?: string;
@@ -53,9 +57,9 @@ export function Form(props: FormProps) {
   }, [props.onSubmit, onChange, defaultValues]);
   const submit = React.useMemo(
     () =>
-      methods.handleSubmit(values =>
-        latestCallbacks.current.onSubmit?.(values)
-      ),
+      methods.handleSubmit(async values => {
+        await latestCallbacks.current.onSubmit?.(values);
+      }),
     [methods.handleSubmit]
   );
   const debouncedSubmit = React.useMemo(
@@ -95,29 +99,31 @@ export function Form(props: FormProps) {
     props.forwardRef,
     () => {
       return {
-        submit: () =>
-          new Promise<any>(resolve => {
-            methods.handleSubmit(
-              values => {
-                latestCallbacks.current.onSubmit?.(values);
-                resolve(values);
-              },
-              e => resolve(e.customValidate?.message || false)
-            )();
-          }),
-        validate: () =>
-          new Promise<any>(resolve => {
-            methods.handleSubmit(
-              () => {
-                resolve('');
-              },
-              e =>
-                resolve(
-                  e.customValidate?.message ||
-                    props.translate('Form.validateFailed')
-                )
-            )();
-          })
+        submit: async () => {
+          let result: any = false;
+          await methods.handleSubmit(
+            async values => {
+              await latestCallbacks.current.onSubmit?.(values);
+              result = values;
+            },
+            errors => {
+              result = errors.customValidate?.message || false;
+            }
+          )();
+          return result;
+        },
+        validate: async () => {
+          let result = '';
+          await methods.handleSubmit(
+            () => {},
+            errors => {
+              result =
+                (errors.customValidate?.message as string) ||
+                props.translate('Form.validateFailed');
+            }
+          )();
+          return result;
+        }
       };
     },
     [methods.handleSubmit, props.translate]
@@ -147,6 +153,6 @@ type ThemedFormProps = Omit<
 > &
   Pick<FormProps, 'children'>;
 
-export default React.forwardRef((props: ThemedFormProps, ref: FormRef) => (
-  <ThemedForm {...props} forwardRef={ref} />
-));
+export default React.forwardRef<FormRefValue | undefined, ThemedFormProps>(
+  (props, ref) => <ThemedForm {...props} forwardRef={ref} />
+);

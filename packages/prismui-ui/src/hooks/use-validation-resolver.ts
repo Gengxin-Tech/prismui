@@ -55,7 +55,12 @@ export function useValidationResolver(
 
       for (let key of Object.keys(customValidator)) {
         const validate = customValidator[key];
-        const result = await validate(values[key]);
+        let result: unknown;
+        try {
+          result = await validate(values[key]);
+        } catch (error) {
+          result = error instanceof Error ? error.message : String(error);
+        }
 
         if (typeof result === 'string') {
           errors[key] = errors[key] || [];

@@ -127,6 +127,7 @@ import ImageGallery from './ImageGallery';
 import BaiduMapPicker from './BaiduMapPicker';
 import MultilineText from './MultilineText';
 import Form from './Form';
+export type {FormHandle, FormRef, FormProps} from './Form';
 import FormField, {Controller} from './FormField';
 import Combo from './Combo';
 import InputTable from './InputTable';

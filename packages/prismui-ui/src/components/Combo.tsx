@@ -191,14 +191,10 @@ export function Combo({
       }
 
       for (let key of Object.keys(map)) {
-        const valid = await (function (methods) {
-          return new Promise<boolean>(resolve => {
-            methods.handleSubmit(
-              () => resolve(true),
-              () => resolve(false)
-            )();
-          });
-        })(map[key]);
+        let valid = false;
+        await map[key].handleSubmit(() => {
+          valid = true;
+        })();
 
         if (!valid) {
           return __('validateFailed');
