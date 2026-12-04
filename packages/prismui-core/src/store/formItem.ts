@@ -412,15 +412,10 @@ export const FormItemStore = StoreNode.named('FormItemStore')
       if (typeof rules === 'string') {
         rules = str2rules(rules);
       }
-      if (
-        (rules !== undefined && !isEqual(rules, self.rules)) ||
-        (validateApi !== undefined &&
-          !isEqual(validateApi, self.validateApi)) ||
-        (required !== undefined && !!required !== self.required)
-      ) {
-        requests.invalidate('validate');
-        self.validating = false;
-      }
+      const previousRules = self.rules;
+      const previousApi = self.validateApi;
+      const previousRequired = self.required;
+      const previousUnique = self.unique;
 
       typeof name !== 'undefined' && (self.name = name);
       typeof extraName !== 'undefined' && (self.extraName = extraName);
@@ -487,8 +482,18 @@ export const FormItemStore = StoreNode.named('FormItemStore')
         if (isObjectShallowModified(rules, self.rules)) {
           self.rules = rules;
           clearError('builtin');
-          self.validated = false;
         }
+      }
+
+      if (
+        !isEqual(previousRules, self.rules) ||
+        !isEqual(previousApi, self.validateApi) ||
+        previousRequired !== self.required ||
+        previousUnique !== self.unique
+      ) {
+        self.validated = false;
+        self.validating = false;
+        requests.invalidate('validate');
       }
     }
 

@@ -100,3 +100,33 @@ it('awaits a business callback after validation accepted its input', async () =>
   expect(form.submiting).toBe(false);
   dispose();
 });
+
+it.each([
+  {rules: {minLength: 20}},
+  {validateApi: '/new-validation'},
+  {required: true},
+  {unique: true}
+])(
+  'stops submission when completed field validation is invalidated by %j',
+  async config => {
+    const {form, field, requests} = setup();
+    let finish!: () => void;
+    let started!: () => void;
+    const entered = new Promise<void>(resolve => (started = resolve));
+    const gate = new Promise<void>(resolve => (finish = resolve));
+    const submitted = jest.fn(async () => {});
+    const pending = form.submit(submitted, [
+      async () => {
+        started();
+        await gate;
+      }
+    ]);
+    requests[0].resolve({ok: true, data: {}});
+    await entered;
+    field.config(config);
+    finish();
+    await expect(pending).resolves.toBe(false);
+    expect(submitted).not.toHaveBeenCalled();
+    expect(form.submiting).toBe(false);
+  }
+);

@@ -790,7 +790,9 @@ export const FormStore = ServiceStore.named('FormStore')
           self.valid &&
           data === self.data &&
           currentItems.length === items.length &&
-          currentItems.every((item, index) => item === items[index])
+          currentItems.every(
+            (item, index) => item === items[index] && item.validated
+          )
         );
       } finally {
         requests.finish(request);
