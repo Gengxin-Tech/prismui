@@ -6,7 +6,6 @@ import {
   getEnv,
   Instance
 } from 'mobx-state-tree';
-import isEqualWith from 'lodash/isEqualWith';
 import uniqWith from 'lodash/uniqWith';
 import {FormStore, IFormStore} from './form';
 import {str2rules, validate as doValidate} from '../utils/validations';
@@ -45,6 +44,7 @@ import {
   optionValueCompare
 } from '../utils/optionValueCompare';
 import {dataMapping} from '../utils/dataMapping';
+import {createRequestTracker} from './request';
 
 interface IOption {
   value?: string | number | null;
@@ -339,7 +339,10 @@ export const FormItemStore = StoreNode.named('FormItemStore')
     const dialogCallbacks = new SimpleMap<
       (confirmed?: any, result?: any) => void
     >();
-    let loadAutoUpdateCancel: Function | null = null;
+    const requests = createRequestTracker(self, () => {
+      self.loading = self.validating = false;
+    });
+    let optionsGeneration = 0;
 
     const initHooks: Array<(store: any) => any> = [];
 
@@ -408,6 +411,15 @@ export const FormItemStore = StoreNode.named('FormItemStore')
     }) {
       if (typeof rules === 'string') {
         rules = str2rules(rules);
+      }
+      if (
+        (rules !== undefined && !isEqual(rules, self.rules)) ||
+        (validateApi !== undefined &&
+          !isEqual(validateApi, self.validateApi)) ||
+        (required !== undefined && !!required !== self.required)
+      ) {
+        requests.invalidate('validate');
+        self.validating = false;
       }
 
       typeof name !== 'undefined' && (self.name = name);
@@ -488,7 +500,6 @@ export const FormItemStore = StoreNode.named('FormItemStore')
       self.isFocused = false;
     }
 
-    let validateCancel: Function | null = null;
     const validate: (
       data: Object,
       hook?: any,
@@ -502,86 +513,94 @@ export const FormItemStore = StoreNode.named('FormItemStore')
       hook?: any,
       customRules?: {[propName: string]: any}
     ) {
+      if (!isAlive(self) || self.disposed) return false;
       if (self.validating && !isEffectiveApi(self.validateApi, data)) {
         return self.valid;
       }
-
-      self.validating = true;
-      clearError();
-      if (hook) {
-        yield hook();
-      }
-
+      const request = requests.start('validate');
+      if (!requests.isCurrent(request)) return false;
+      const value = self.tmpValue;
+      const api = self.validateApi;
+      const current = () =>
+        requests.isCurrent(request) &&
+        isEqual(value, self.tmpValue) &&
+        api === self.validateApi;
       try {
-        addError(
-          doValidate(
-            self.tmpValue,
-            data,
-            customRules ? str2rules(customRules) : self.rules,
-            self.messages,
-            self.__
-          )
-        );
-      } catch (e) {
-        addError(String(e.message));
-      }
-
-      if (!self.errors.length && isEffectiveApi(self.validateApi, data)) {
-        if (validateCancel) {
-          validateCancel();
-          validateCancel = null;
+        self.validating = true;
+        clearError();
+        if (hook) {
+          yield hook();
+          if (!current()) return false;
         }
 
         try {
-          const json: Payload = yield getEnv(self).fetcher(
-            self.validateApi,
-            /** 如果配置validateApi，需要将用户最新输入同步到数据域内 */
-            createObject(data, {[self.name]: self.tmpValue}),
-            {
-              cancelExecutor: (executor: Function) =>
-                (validateCancel = executor)
-            }
+          addError(
+            doValidate(
+              self.tmpValue,
+              data,
+              customRules ? str2rules(customRules) : self.rules,
+              self.messages,
+              self.__
+            )
           );
-          validateCancel = null;
+        } catch (e) {
+          addError(String(e.message));
+        }
 
-          if (!json.ok && json.status === 422 && json.errors) {
-            addError(
-              String(
-                (self.validateApi as ApiObject)?.messages?.failed ??
-                  (json.errors || json.msg || `表单项「${self.name}」校验失败`)
-              )
+        if (!self.errors.length && isEffectiveApi(self.validateApi, data)) {
+          try {
+            const json: Payload = yield getEnv(self).fetcher(
+              api,
+              /** 如果配置validateApi，需要将用户最新输入同步到数据域内 */
+              createObject(data, {[self.name]: value}),
+              requests.options(request)
             );
-          }
-        } catch (err) {
-          const env = getEnv(self);
-          if (!env.isCancel(err)) {
-            addError(String(err));
+            if (!current()) return false;
+
+            if (!json.ok && json.status === 422 && json.errors) {
+              addError(
+                String(
+                  (self.validateApi as ApiObject)?.messages?.failed ??
+                    (json.errors ||
+                      json.msg ||
+                      `表单项「${self.name}」校验失败`)
+                )
+              );
+            }
+          } catch (err) {
+            if (!current()) return false;
+            const env = getEnv(self);
+            if (!env.isCancel(err)) {
+              addError(String(err));
+            }
           }
         }
-      }
 
-      self.validated = true;
+        self.validated = true;
 
-      if (self.unique && self.form?.parentStore?.storeType === 'ComboStore') {
-        const combo = self.form.parentStore as IComboStore;
-        const group = combo.uniques.get(self.name) as IUniqueGroup;
+        if (self.unique && self.form?.parentStore?.storeType === 'ComboStore') {
+          const combo = self.form.parentStore as IComboStore;
+          const group = combo.uniques.get(self.name) as IUniqueGroup;
 
-        if (
-          group.items.some(
-            item =>
-              item !== self &&
-              self.tmpValue !== undefined &&
-              self.tmpValue !== '' &&
-              item.value === self.tmpValue
-          )
-        ) {
-          addError(self.__('Form.unique'));
+          if (
+            group.items.some(
+              item =>
+                item !== self &&
+                self.tmpValue !== undefined &&
+                self.tmpValue !== '' &&
+                item.value === self.tmpValue
+            )
+          ) {
+            addError(self.__('Form.unique'));
+          }
         }
-      }
 
-      self.validating = false;
-      self.validatedAt = Date.now();
-      return self.valid;
+        self.validating = false;
+        self.validatedAt = Date.now();
+        return self.valid;
+      } finally {
+        if (requests.finish(request)) self.validating = false;
+      }
     });
 
     function setError(msg: FormErrorValue, tag: string = 'builtin') {
@@ -649,10 +668,17 @@ export const FormItemStore = StoreNode.named('FormItemStore')
     function setOptions(
       options: Array<object>,
       onChange?: (value: any) => void,
-      data?: Object
+      data?: Object,
+      preserveRequests = false
     ) {
       if (!Array.isArray(options)) {
         return;
+      }
+      if (!preserveRequests) {
+        ++optionsGeneration;
+        requests.invalidate('options');
+        requests.invalidateMatching('node:');
+        self.loading = false;
       }
       options = filterTree(options, item => item);
       const originOptions = self.options.concat();
@@ -700,35 +726,36 @@ export const FormItemStore = StoreNode.named('FormItemStore')
       }
     }
 
-    let loadCancel: Function | null = null;
     const fetchOptions: (
       api: Api,
       data?: object,
       config?: fetchOptions,
-      setErrorFlag?: boolean
+      setErrorFlag?: boolean,
+      operation?: ReturnType<typeof requests.start>
     ) => Promise<Payload | null> = flow(function* getInitData(
       api: string,
       data: object,
       config?: fetchOptions,
-      setErrorFlag?: boolean
+      setErrorFlag?: boolean,
+      operation?: ReturnType<typeof requests.start>
     ) {
+      if (!isAlive(self) || self.disposed) return;
+      const request = operation || requests.start('options');
+      if (!requests.isCurrent(request)) return;
       try {
-        if (loadCancel) {
-          loadCancel();
-          loadCancel = null;
-          self.loading = false;
-        }
-
         if (!config?.silent) {
           self.loading = true;
         }
 
-        const json: Payload = yield getEnv(self).fetcher(api, data, {
-          autoAppend: false,
-          cancelExecutor: (executor: Function) => (loadCancel = executor),
-          ...config
-        });
-        loadCancel = null;
+        const json: Payload = yield getEnv(self).fetcher(
+          api,
+          data,
+          requests.options(request, {
+            autoAppend: false,
+            ...config
+          })
+        );
+        if (!requests.isCurrent(request)) return;
         let result: any = null;
 
         if (!json.ok) {
@@ -763,16 +790,10 @@ export const FormItemStore = StoreNode.named('FormItemStore')
           result = json;
         }
 
-        self.loading = false;
         return result;
       } catch (e) {
+        if (!requests.isCurrent(request)) return;
         const env = getEnv(self);
-
-        if (!isAlive(self) || self.disposed) {
-          return;
-        }
-
-        self.loading = false;
         if (env.isCancel(e)) {
           return;
         }
@@ -780,6 +801,8 @@ export const FormItemStore = StoreNode.named('FormItemStore')
         console.error(e);
         !(api as any)?.silent && env.notify('error', e.message);
         return;
+      } finally {
+        if (!operation && requests.finish(request)) self.loading = false;
       }
     } as any);
 
@@ -804,63 +827,79 @@ export const FormItemStore = StoreNode.named('FormItemStore')
       ) => void,
       setErrorFlag?: boolean
     ) {
-      let json: Payload = yield fetchOptions(api, data, config, setErrorFlag);
-      if (!json) {
-        return null;
-      }
+      if (!isAlive(self) || self.disposed) return null;
+      const request = requests.start('options');
+      ++optionsGeneration;
+      requests.invalidateMatching('node:');
+      if (!requests.isCurrent(request)) return null;
+      try {
+        let json: Payload = yield fetchOptions(
+          api,
+          data,
+          config,
+          setErrorFlag,
+          request
+        );
+        if (!requests.isCurrent(request) || !json) {
+          return null;
+        }
 
-      clearError();
-      self.validated = false; // 拉完数据应该需要再校验一下
+        clearError();
+        self.validated = false; // 拉完数据应该需要再校验一下
 
-      let options: Array<IOption> =
-        json.data?.options ||
-        json.data?.items ||
-        json.data?.rows ||
-        json.data ||
-        [];
+        let options: Array<IOption> =
+          json.data?.options ||
+          json.data?.items ||
+          json.data?.rows ||
+          json.data ||
+          [];
 
-      options = normalizeOptions(options as any, undefined, self.valueField);
+        options = normalizeOptions(options as any, undefined, self.valueField);
 
-      if (self.enableSourcePagination) {
-        self.pagination = {
-          ...self.pagination,
-          page: parseInt(json.data?.page, 10) || 1,
-          total: parseInt(json.data?.total ?? json.data?.count, 10) || 0
-        };
-      }
+        if (self.enableSourcePagination) {
+          self.pagination = {
+            ...self.pagination,
+            page: parseInt(json.data?.page, 10) || 1,
+            total: parseInt(json.data?.total ?? json.data?.count, 10) || 0
+          };
+        }
 
-      if (config?.extendsOptions && self.selectedOptions.length > 0) {
-        self.selectedOptions.forEach((item: any) => {
-          const exited = findTree(
-            options as any,
-            optionValueCompare(item, self.valueField || 'value'),
-            {
-              resolve: getOptionValueBindField(self.valueField),
-              value: getOptionValue(item, self.valueField)
+        if (config?.extendsOptions && self.selectedOptions.length > 0) {
+          self.selectedOptions.forEach((item: any) => {
+            const exited = findTree(
+              options as any,
+              optionValueCompare(item, self.valueField || 'value'),
+              {
+                resolve: getOptionValueBindField(self.valueField),
+                value: getOptionValue(item, self.valueField)
+              }
+            );
+
+            if (!exited) {
+              options.push(item);
             }
-          );
+          });
+        }
 
-          if (!exited) {
-            options.push(item);
-          }
-        });
+        setOptions(options, onChange, data, true);
+        if (!requests.isCurrent(request)) return null;
+
+        if (json.data && typeof (json.data as any).value !== 'undefined') {
+          onChange && onChange((json.data as any).value, false, true);
+        } else if (clearValue && !self.selectFirst) {
+          self.selectedOptions.some((item: any) => item.__unmatched) &&
+            onChange &&
+            onChange(
+              self.joinValues === false && self.multiple ? [] : '',
+              false,
+              true
+            );
+        }
+
+        return json;
+      } finally {
+        if (requests.finish(request)) self.loading = false;
       }
-
-      setOptions(options, onChange, data);
-
-      if (json.data && typeof (json.data as any).value !== 'undefined') {
-        onChange && onChange((json.data as any).value, false, true);
-      } else if (clearValue && !self.selectFirst) {
-        self.selectedOptions.some((item: any) => item.__unmatched) &&
-          onChange &&
-          onChange(
-            self.joinValues === false && self.multiple ? [] : '',
-            false,
-            true
-          );
-      }
-
-      return json;
     });
 
     /**
@@ -919,34 +958,39 @@ export const FormItemStore = StoreNode.named('FormItemStore')
       data: object,
       silent: boolean = true
     ) {
-      if (loadAutoUpdateCancel) {
-        loadAutoUpdateCancel();
-        loadAutoUpdateCancel = null;
-      }
+      if (!isAlive(self) || self.disposed) return;
+      const request = requests.start('autofill');
+      const value = self.tmpValue;
+      if (!requests.isCurrent(request)) return;
+      try {
+        const json: Payload = yield getEnv(self).fetcher(
+          api,
+          data,
+          requests.options(request)
+        );
+        if (!requests.isCurrent(request) || !isEqual(value, self.tmpValue))
+          return;
 
-      const json: Payload = yield getEnv(self).fetcher(api, data, {
-        cancelExecutor: (executor: Function) =>
-          (loadAutoUpdateCancel = executor)
-      });
-      loadAutoUpdateCancel = null;
+        if (!json) {
+          return;
+        }
 
-      if (!json) {
+        const result = json.data?.items || json.data?.rows;
+        // 只处理仅有一个结果的数据
+        if (result?.length === 1) {
+          return result[0];
+        } else if (isPlainObject(json.data)) {
+          return json.data;
+        }
+
+        !silent &&
+          !(api as any)?.silent &&
+          getEnv(self).notify('info', self.__('FormItem.autoFillLoadFailed'));
+
         return;
+      } finally {
+        requests.finish(request);
       }
-
-      const result = json.data?.items || json.data?.rows;
-      // 只处理仅有一个结果的数据
-      if (result?.length === 1) {
-        return result[0];
-      } else if (isPlainObject(json.data)) {
-        return json.data;
-      }
-
-      !silent &&
-        !(api as any)?.silent &&
-        getEnv(self).notify('info', self.__('FormItem.autoFillLoadFailed'));
-
-      return;
     });
 
     const tryDeferLoadLeftOptions: (
@@ -966,12 +1010,12 @@ export const FormItemStore = StoreNode.named('FormItemStore')
         return;
       }
 
-      const indexes = findTreeIndex(
+      let indexes = findTreeIndex(
         self.options,
         item => item.leftOptions === leftOptions
       );
-      const leftIndexes = findTreeIndex(leftOptions, item => item === option);
-      const topOption = findTree(
+      let leftIndexes = findTreeIndex(leftOptions, item => item === option);
+      let topOption = findTree(
         self.options,
         item => item.leftOptions === leftOptions
       );
@@ -979,99 +1023,132 @@ export const FormItemStore = StoreNode.named('FormItemStore')
       if (!indexes || !leftIndexes || !topOption) {
         return;
       }
+      const generation = optionsGeneration;
+      const originalTop = topOption;
+      const request = requests.start(
+        `node:left:${generation}:${indexes.join('.')}:${leftIndexes.join('.')}`
+      );
+      if (!requests.isCurrent(request)) return;
+      try {
+        setOptions(
+          spliceTree(self.options, indexes, 1, {
+            ...topOption,
+            loading: true,
+            leftOptions: spliceTree(topOption.leftOptions, leftIndexes, 1, {
+              ...option,
+              loading: true
+            })
+          }),
+          undefined,
+          data,
+          true
+        );
 
-      setOptions(
-        spliceTree(self.options, indexes, 1, {
-          ...topOption,
-          loading: true,
-          leftOptions: spliceTree(topOption.leftOptions, leftIndexes, 1, {
+        let json = yield fetchOptions(
+          api,
+          data,
+          {
+            ...config,
+            silent: true
+          },
+          false,
+          request
+        );
+        if (!requests.isCurrent(request) || generation !== optionsGeneration)
+          return;
+        indexes = findTreeIndex(self.options, item =>
+          sameOption(item, originalTop)
+        );
+        topOption = findTree(self.options, item =>
+          sameOption(item, originalTop)
+        );
+        leftIndexes =
+          topOption &&
+          findTreeIndex(topOption.leftOptions, item =>
+            sameOption(item, option)
+          );
+        if (!indexes || !leftIndexes || !topOption) return;
+
+        if (!json) {
+          setOptions(
+            spliceTree(self.options, indexes, 1, {
+              ...topOption,
+              loading: false,
+              error: true,
+              leftOptions: spliceTree(topOption.leftOptions, leftIndexes, 1, {
+                ...option,
+                loading: false,
+                error: true
+              })
+            }),
+            undefined,
+            data,
+            true
+          );
+          return;
+        }
+
+        const options: Array<IOption> =
+          json.data?.options ||
+          json.data.items ||
+          json.data.rows ||
+          json.data ||
+          [];
+        const newLeftOptions = spliceTree(
+          topOption.leftOptions,
+          leftIndexes,
+          1,
+          {
             ...option,
-            loading: true
-          })
-        }),
-        undefined,
-        data
-      );
+            loading: false,
+            loaded: true,
+            children: options
+          }
+        );
 
-      let json = yield fetchOptions(
-        api,
-        data,
-        {
-          ...config,
-          silent: true
-        },
-        false
-      );
-
-      if (!json) {
         setOptions(
           spliceTree(self.options, indexes, 1, {
             ...topOption,
             loading: false,
-            error: true,
-            leftOptions: spliceTree(topOption.leftOptions, leftIndexes, 1, {
-              ...option,
-              loading: false,
-              error: true
-            })
+            loaded: true,
+            children: options,
+            leftOptions: newLeftOptions
           }),
           undefined,
-          data
+          data,
+          true
         );
-        return;
+
+        // 插入新的子节点，用于之后BaseSelection.resolveSelected查找
+        if (Array.isArray(topOption.children)) {
+          const children = topOption.children.concat();
+          flattenTree(newLeftOptions).forEach(item => {
+            if (
+              !findTree(topOption.children, node => node.ref === item.value, {
+                resolve: node => node.ref,
+                value: item.value
+              })
+            ) {
+              children.push({ref: item.value, defer: true});
+            }
+          });
+
+          setOptions(
+            spliceTree(self.options, indexes, 1, {
+              ...topOption,
+              leftOptions: newLeftOptions,
+              children
+            }),
+            undefined,
+            data,
+            true
+          );
+        }
+
+        return json;
+      } finally {
+        requests.finish(request);
       }
-
-      const options: Array<IOption> =
-        json.data?.options ||
-        json.data.items ||
-        json.data.rows ||
-        json.data ||
-        [];
-      const newLeftOptions = spliceTree(topOption.leftOptions, leftIndexes, 1, {
-        ...option,
-        loading: false,
-        loaded: true,
-        children: options
-      });
-
-      setOptions(
-        spliceTree(self.options, indexes, 1, {
-          ...topOption,
-          loading: false,
-          loaded: true,
-          children: options,
-          leftOptions: newLeftOptions
-        }),
-        undefined,
-        data
-      );
-
-      // 插入新的子节点，用于之后BaseSelection.resolveSelected查找
-      if (Array.isArray(topOption.children)) {
-        const children = topOption.children.concat();
-        flattenTree(newLeftOptions).forEach(item => {
-          if (
-            !findTree(topOption.children, node => node.ref === item.value, {
-              resolve: node => node.ref,
-              value: item.value
-            })
-          ) {
-            children.push({ref: item.value, defer: true});
-          }
-        });
-
-        setOptions(
-          spliceTree(self.options, indexes, 1, {
-            ...topOption,
-            leftOptions: newLeftOptions,
-            children
-          }),
-          undefined,
-          data
-        );
-      }
-
-      return json;
     });
 
     const deferLoadLeftOptions: (
@@ -1096,6 +1173,15 @@ export const FormItemStore = StoreNode.named('FormItemStore')
       );
     });
 
+    function sameOption(item: any, option: any) {
+      const valueField = self.valueField || 'value';
+      return (
+        item === option ||
+        (item?.[valueField] != null &&
+          isEqual(item[valueField], option?.[valueField]))
+      );
+    }
+
     const deferLoadOptions: (
       option: any,
       api: Api,
@@ -1107,22 +1193,9 @@ export const FormItemStore = StoreNode.named('FormItemStore')
       data: object,
       config?: fetchOptions
     ) {
-      const labelField = self.labelField || 'label';
-      const valueField = self.valueField || 'value';
-      const indexes = findTreeIndex(
-        self.options,
-        item =>
-          item === option ||
-          /** tree-select中会对option添加collapsed, visible属性，导致item === option不通过 */
-          isEqualWith(
-            item,
-            option,
-            (source, target) =>
-              source?.[valueField] != null &&
-              target?.[valueField] != null &&
-              source?.[labelField] === target?.[labelField] &&
-              source?.[valueField] === target?.[valueField]
-          )
+      if (!isAlive(self) || self.disposed) return;
+      let indexes = findTreeIndex(self.options, item =>
+        sameOption(item, option)
       );
       if (!indexes) {
         const leftOptions = self.options[0]?.leftOptions;
@@ -1134,57 +1207,74 @@ export const FormItemStore = StoreNode.named('FormItemStore')
           config
         );
       }
-
-      setOptions(
-        spliceTree(self.options, indexes, 1, {
-          ...option,
-          loading: true
-        }),
-        undefined,
-        data
-      );
-
-      let json = yield fetchOptions(
-        api,
-        data,
-        {
-          ...config,
-          silent: true
-        },
-        false
-      );
-      if (!json) {
+      const generation = optionsGeneration;
+      const request = requests.start(`node:${generation}:${indexes.join('.')}`);
+      if (!requests.isCurrent(request)) return;
+      try {
         setOptions(
           spliceTree(self.options, indexes, 1, {
             ...option,
-            loading: false,
-            error: true
+            loading: true
           }),
           undefined,
-          data
+          data,
+          true
         );
-        return;
+
+        let json = yield fetchOptions(
+          api,
+          data,
+          {
+            ...config,
+            silent: true
+          },
+          false,
+          request
+        );
+        if (!requests.isCurrent(request) || generation !== optionsGeneration)
+          return;
+        indexes = findTreeIndex(self.options, item => sameOption(item, option));
+        const currentOption = findTree(self.options, item =>
+          sameOption(item, option)
+        );
+        if (!indexes || !currentOption) return;
+        if (!json) {
+          setOptions(
+            spliceTree(self.options, indexes, 1, {
+              ...currentOption,
+              loading: false,
+              error: true
+            }),
+            undefined,
+            data,
+            true
+          );
+          return;
+        }
+
+        let options: Array<IOption> =
+          json.data?.options ||
+          json.data.items ||
+          json.data.rows ||
+          json.data ||
+          [];
+
+        setOptions(
+          spliceTree(self.options, indexes, 1, {
+            ...currentOption,
+            loading: false,
+            loaded: true,
+            children: options
+          }),
+          undefined,
+          data,
+          true
+        );
+
+        return json;
+      } finally {
+        requests.finish(request);
       }
-
-      let options: Array<IOption> =
-        json.data?.options ||
-        json.data.items ||
-        json.data.rows ||
-        json.data ||
-        [];
-
-      setOptions(
-        spliceTree(self.options, indexes, 1, {
-          ...option,
-          loading: false,
-          loaded: true,
-          children: options
-        }),
-        undefined,
-        data
-      );
-
-      return json;
     });
 
     /**
@@ -1530,6 +1620,11 @@ export const FormItemStore = StoreNode.named('FormItemStore')
         | 'input' // 用户交互改变
         | 'defaultValue' // 默认值
     ) {
+      if (!isEqual(value, self.tmpValue)) {
+        requests.invalidate('validate');
+        requests.invalidate('autofill');
+        self.validating = false;
+      }
       // 清除因extraName导致清空时value为空值数组，进而导致必填校验不生效的异常情况
       if (self.extraName && Array.isArray(value)) {
         self.tmpValue = value.filter(item => item).length ? value : '';

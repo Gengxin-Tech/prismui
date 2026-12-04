@@ -42,6 +42,7 @@ export const StoreNode = types
     };
   })
   .actions(self => {
+    const disposeListeners = new Set<() => void>();
     function addChildId(id: string) {
       self.childrenIds.push(id);
     }
@@ -58,7 +59,13 @@ export const StoreNode = types
 
     function dispose(callback?: () => void) {
       // 先标记自己是要销毁的。
+      const first = !self.disposed;
       self.disposed = true;
+      if (first) {
+        const listeners = Array.from(disposeListeners);
+        disposeListeners.clear();
+        listeners.forEach(listener => listener());
+      }
 
       if (/(?:dialog|drawer)$/.test(self.path)) {
         destroy(self);
@@ -101,6 +108,12 @@ export const StoreNode = types
       },
 
       dispose,
+      addDisposeListener(callback: () => void) {
+        disposeListeners.add(callback);
+        return () => {
+          disposeListeners.delete(callback);
+        };
+      },
       addChildId,
       removeChildId
     };

@@ -378,6 +378,7 @@ export const FormStore = ServiceStore.named('FormStore')
     ) {
       if (!isAlive(self) || self.disposed) return;
       const request = requests.start('save');
+      if (!requests.isCurrent(request)) return;
       clearRestError();
 
       try {
@@ -394,6 +395,7 @@ export const FormStore = ServiceStore.named('FormStore')
             if (!requests.isCurrent(request)) return;
           }
 
+          if (!requests.isCurrent(request)) return;
           if (ret === false) {
             return;
           }
@@ -454,6 +456,7 @@ export const FormStore = ServiceStore.named('FormStore')
             ret = yield ret;
             if (!requests.isCurrent(request)) return;
           }
+          if (!requests.isCurrent(request)) return;
           if (ret?.cbResult?.then) {
             yield ret.cbResult;
             if (!requests.isCurrent(request)) return;
@@ -492,6 +495,7 @@ export const FormStore = ServiceStore.named('FormStore')
           ret = yield ret;
           if (!requests.isCurrent(request)) return;
         }
+        if (!requests.isCurrent(request)) return;
         if (!isAlive(self) || self.disposed) {
           return;
         }

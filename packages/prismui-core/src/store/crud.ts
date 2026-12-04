@@ -256,6 +256,7 @@ export const CRUDStore = ServiceStore.named('CRUDStore')
     ) {
       if (!isAlive(self) || self.disposed) return;
       const request = requests.start('data');
+      if (!requests.isCurrent(request)) return;
       try {
         const startTime = Date.now();
         let rawItems = options.source
@@ -542,6 +543,7 @@ export const CRUDStore = ServiceStore.named('CRUDStore')
     ) {
       if (!isAlive(self) || self.disposed) return;
       const request = requests.start('save');
+      if (!requests.isCurrent(request)) return;
       try {
         options = {
           method: 'post', // 默认走 post

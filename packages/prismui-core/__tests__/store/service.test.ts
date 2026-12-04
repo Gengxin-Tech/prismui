@@ -1,4 +1,4 @@
-import {destroy, isAlive} from 'mobx-state-tree';
+import {destroy, getEnv, isAlive} from 'mobx-state-tree';
 import {ServiceStore} from '../../src/store/service';
 import {FormStore} from '../../src/store/form';
 import {CRUDStore} from '../../src/store/crud';
@@ -198,4 +198,75 @@ it('does not finish a replacement request after an older success callback resolv
   requests[1].resolve({ok: true, data: {request: 'new'}});
   await latest;
   expect(store.data.request).toBe('new');
+});
+
+it('does not send a request superseded by synchronous cancellation reentry', async () => {
+  const {store, requests} = setup();
+  let replacement!: Promise<any>;
+  const first = store.fetchData('/first', {});
+  const env = getEnv(store);
+  const original = env.fetcher;
+  env.fetcher = (api: any, data: any, options: any) => {
+    options.cancelExecutor?.(() => {
+      replacement = store.fetchData('/replacement', {});
+    });
+    return original(api, data, options);
+  };
+  const middle = store.fetchData('/middle', {});
+  const stale = store.fetchData('/stale', {}, {silent: true});
+  expect(requests).toHaveLength(3);
+  expect(store.fetching).toBe(true);
+  requests.forEach(request => request.resolve({ok: true, data: {}}));
+  await Promise.all([first, middle, stale, replacement]);
+});
+
+it('does not send a save superseded by a synchronous beforeSend callback', async () => {
+  const {store, requests} = setup(FormStore);
+  let current!: Promise<any>;
+  const stale = store.saveRemote(
+    '/stale',
+    {},
+    {
+      beforeSend: () => {
+        current = store.saveRemote('/current', {});
+      }
+    }
+  );
+  expect(requests).toHaveLength(1);
+  requests[0].resolve({ok: true, data: {}});
+  await Promise.all([stale, current]);
+});
+
+it('suppresses an old save failure after synchronous retry', async () => {
+  const {store, requests, notify} = setup(FormStore);
+  let retry!: Promise<any>;
+  const first = store.saveRemote(
+    '/old',
+    {},
+    {
+      onFailed: () => {
+        retry = store.saveRemote('/retry', {});
+      }
+    }
+  );
+  requests[0].resolve({ok: false, msg: 'Old failure', data: {}});
+  await expect(first).resolves.toBeUndefined();
+  expect(store.saving).toBe(true);
+  expect(notify).not.toHaveBeenCalled();
+  requests[1].resolve({ok: true, data: {}});
+  await retry;
+});
+
+it('cancels on logical disposal while waiting for child stores', async () => {
+  const {store, requests, canceled, enableCancel} = setup();
+  enableCancel();
+  store.addChildId('pending-child');
+  const pending = store.fetchData('/pending', {});
+  store.dispose();
+  expect(isAlive(store)).toBe(true);
+  expect(store.fetching).toBe(false);
+  expect(canceled).toHaveBeenCalledTimes(1);
+  requests[0].resolve({ok: true, data: {late: true}});
+  await pending;
+  expect(store.data.late).toBeUndefined();
 });

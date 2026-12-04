@@ -29,7 +29,9 @@ export const ServiceStore = iRendererStore
     }
   }))
   .actions(self => {
-    const requests = createRequestTracker(self);
+    const requests = createRequestTracker(self, () => {
+      self.fetching = self.saving = self.checking = self.initializing = false;
+    });
 
     function markFetching(fetching = true) {
       self.fetching = fetching;
@@ -75,6 +77,7 @@ export const ServiceStore = iRendererStore
     ) {
       if (!isAlive(self) || self.disposed) return;
       const request = requests.start('data');
+      if (!requests.isCurrent(request)) return;
       try {
         markFetching(!options?.silent);
         const json: Payload = yield getEnv(self).fetcher(
@@ -171,6 +174,7 @@ export const ServiceStore = iRendererStore
     ) {
       if (!isAlive(self) || self.disposed) return;
       const request = requests.start('data');
+      if (!requests.isCurrent(request)) return;
       try {
         markFetching(!options?.silent);
         const json: Payload = yield getEnv(self).fetcher(
@@ -271,6 +275,7 @@ export const ServiceStore = iRendererStore
     ) {
       if (!isAlive(self) || self.disposed || self.saving) return;
       const request = requests.start('save');
+      if (!requests.isCurrent(request)) return;
       try {
         options = {
           method: 'post', // 默认走 post
@@ -392,6 +397,7 @@ export const ServiceStore = iRendererStore
     ) {
       if (!isAlive(self) || self.disposed) return;
       const request = requests.start('schema');
+      if (!requests.isCurrent(request)) return;
       try {
         options = {
           method: 'post', // 默认走 post
@@ -517,6 +523,7 @@ export const ServiceStore = iRendererStore
         return;
       }
       const request = requests.start('check');
+      if (!requests.isCurrent(request)) return;
       try {
         self.checking = true;
         const json: Payload = yield getEnv(self).fetcher(

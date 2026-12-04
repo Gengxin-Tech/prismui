@@ -1,14 +1,37 @@
-import {addDisposer, isAlive} from 'mobx-state-tree';
+import {addDisposer, isAlive, IAnyStateTreeNode} from 'mobx-state-tree';
 import type {fetchOptions} from '../types';
-import type {IStoreNode} from './node';
+
+const requestScope = Symbol('requestScope');
+
+/** Follow completion ownership without changing the public fetch return value. */
+export function trackRequest(options: fetchOptions = {}) {
+  let current = () => false;
+  return {
+    options: {
+      ...options,
+      [requestScope]: (check: () => boolean) => {
+        current = check;
+      }
+    },
+    isCurrent: () => current()
+  };
+}
 
 interface StoreRequest {
   channel: string;
   cancel?: Function;
 }
 
-export function createRequestTracker(store: IStoreNode) {
+export function createRequestTracker(
+  store: IAnyStateTreeNode & {
+    disposed?: boolean;
+    addDisposeListener?: (callback: () => void) => () => void;
+  },
+  onStop?: () => void
+) {
   const pending = new Map<string, StoreRequest>();
+  const latest = new Map<string, StoreRequest>();
+  let stopped = false;
 
   function cancel(request?: StoreRequest) {
     const callback = request?.cancel;
@@ -23,16 +46,22 @@ export function createRequestTracker(store: IStoreNode) {
   function start(channel: string) {
     const previous = pending.get(channel);
     const request: StoreRequest = {channel};
+    if (stopped || !isAlive(store) || store.disposed) return request;
+    latest.set(channel, request);
     pending.set(channel, request);
     cancel(previous);
     return request;
   }
 
   function isCurrent(request: StoreRequest) {
+    return isLatest(request) && pending.get(request.channel) === request;
+  }
+
+  function isLatest(request: StoreRequest) {
     return (
       isAlive(store) &&
       !store.disposed &&
-      pending.get(request.channel) === request
+      latest.get(request.channel) === request
     );
   }
 
@@ -40,6 +69,7 @@ export function createRequestTracker(store: IStoreNode) {
     request: StoreRequest,
     options: fetchOptions = {}
   ): fetchOptions {
+    (options as any)[requestScope]?.(() => isLatest(request));
     return {
       ...options,
       cancelExecutor: (callback: Function) => {
@@ -57,11 +87,42 @@ export function createRequestTracker(store: IStoreNode) {
     return isAlive(store) && !store.disposed;
   }
 
-  addDisposer(store, () => {
+  function invalidate(channel: string) {
+    const request = pending.get(channel);
+    pending.delete(channel);
+    latest.delete(channel);
+    cancel(request);
+  }
+
+  function invalidateMatching(prefix: string) {
+    Array.from(latest.keys())
+      .filter(channel => channel.startsWith(prefix))
+      .forEach(invalidate);
+  }
+
+  function stop(resetState = true) {
+    if (stopped) return;
+    stopped = true;
     const requests = Array.from(pending.values());
     pending.clear();
+    latest.clear();
+    if (resetState && isAlive(store)) onStop?.();
     requests.forEach(cancel);
+  }
+  const removeListener = store.addDisposeListener?.(stop);
+  addDisposer(store, () => {
+    removeListener?.();
+    stop(false);
   });
 
-  return {start, isCurrent, options, finish};
+  return {
+    start,
+    isCurrent,
+    isLatest,
+    options,
+    finish,
+    invalidate,
+    invalidateMatching,
+    stop
+  };
 }

@@ -12,7 +12,8 @@ import {
   EnvContext,
   isEffectiveApi,
   normalizeApi,
-  normalizeApiResponseData
+  normalizeApiResponseData,
+  createRequestTracker
 } from 'prismui-core';
 import type {RendererEnv} from 'prismui-core';
 import {isPureVariable, resolveVariableAndFilter, tokenize} from 'prismui-core';
@@ -32,7 +33,8 @@ export const Store = types
   })
   .actions(self => {
     let component: any = undefined;
-    let fetchCancel: Function | null = null;
+    const requests = createRequestTracker(self);
+    let rootGeneration = 0;
 
     const load = flow(function* (
       env: RendererEnv,
@@ -40,42 +42,45 @@ export const Store = types
       ctx: any,
       config: WithRemoteConfigSettings = {}
     ): any {
+      const request = requests.start('config');
+      if (!requests.isCurrent(request)) return;
+      ++rootGeneration;
+      requests.invalidateMatching('node:');
+      if (!requests.isCurrent(request)) return;
       try {
-        if (fetchCancel) {
-          fetchCancel?.('remote load request cancelled.');
-          fetchCancel = null;
-          self.fetching = false;
-        }
-
-        if (self.fetching) {
-          return;
-        }
-
         self.fetching = true;
-        const ret: Payload = yield env.fetcher(api, ctx, {
-          cancelExecutor: (executor: Function) => (fetchCancel = executor)
-        });
-        fetchCancel = null;
-
-        if (!isAlive(self)) {
-          return;
-        }
+        const ret: Payload = yield env.fetcher(
+          api,
+          ctx,
+          requests.options(request)
+        );
+        if (!requests.isCurrent(request)) return;
 
         if (ret.ok) {
           const data = normalizeApiResponseData(ret.data);
           let options = config.adaptor
             ? config.adaptor(data, component.props)
             : data;
-          (self as any).setConfig(options, config, 'remote');
+          if (!requests.isCurrent(request)) return;
+          options =
+            config.normalizeConfig?.(
+              options,
+              self.config,
+              component.props,
+              'remote'
+            ) || options;
+          if (!requests.isCurrent(request)) return;
+          self.config = options;
           config.afterLoad?.(data, self.config, component.props);
+          if (!requests.isCurrent(request)) return;
           return ret;
         } else {
           throw new Error(ret.msg || 'fetch error');
         }
       } catch (e) {
-        isAlive(self) && (self.errorMsg = e.message);
+        if (requests.isCurrent(request)) self.errorMsg = e.message;
       } finally {
-        isAlive(self) && (self.fetching = false);
+        if (requests.finish(request)) self.fetching = false;
       }
     });
 
@@ -85,14 +90,43 @@ export const Store = types
       },
 
       load,
+      beginNodeLoad(item: any) {
+        const generation = rootGeneration;
+        const key = item.__id ?? item.id ?? item.value;
+        const match = (node: any) =>
+          key == null
+            ? node === item
+            : (node.__id ?? node.id ?? node.value) === key;
+        const indexes = findTreeIndex(self.config, match);
+        if (!indexes) return;
+        const request = requests.start(
+          `node:${generation}:${indexes.join('.')}`
+        );
+        return {
+          options: requests.options(request),
+          indexes: () =>
+            generation === rootGeneration && requests.isCurrent(request)
+              ? findTreeIndex(self.config, match)
+              : undefined,
+          finish: () => requests.finish(request)
+        };
+      },
       setData(data: any) {
         self.data = data || {};
       },
       setConfig(
         options: any,
         config: WithRemoteConfigSettings,
-        motivation?: any
+        motivation?: any,
+        preserveRequests = false
       ) {
+        if (!preserveRequests) {
+          ++rootGeneration;
+          requests.invalidate('config');
+          requests.invalidateMatching('node:');
+          self.fetching = false;
+        }
+        const generation = rootGeneration;
         if (config.normalizeConfig) {
           options =
             config.normalizeConfig(
@@ -103,7 +137,8 @@ export const Store = types
             ) || options;
         }
 
-        self.config = options;
+        if (isAlive(self) && generation === rootGeneration)
+          self.config = options;
       }
     };
   });
@@ -371,42 +406,53 @@ export function withRemoteConfig<P = any>(
             const source = (this.props as any)[config.sourceField || 'source'];
             const env: RendererEnv =
               this.props.env || (this.context as RendererEnv);
-            const indexes = findTreeIndex(store.config, a => a === item)!;
-
-            const ret = config.beforeDeferLoad?.(
-              item,
-              indexes,
-              store.config,
-              this.props
-            );
-
-            ret && store.setConfig(ret, config, 'before-defer-load');
-            let response: Payload;
+            const operation = store.beginNodeLoad(item);
+            if (!operation) return;
+            let indexes = operation.indexes();
+            if (!indexes) return;
             try {
-              if (!isEffectiveApi(item.deferApi || deferApi || source)) {
-                throw new Error('deferApi is required');
-              }
-
-              response = await env.fetcher(
-                item.deferApi || deferApi || source,
-                createObject(data, item)
+              const ret = config.beforeDeferLoad?.(
+                item,
+                indexes,
+                store.config,
+                this.props
               );
-            } catch (e) {
-              response = {
-                ok: false,
-                msg: e.message,
-                status: 500,
-                data: undefined
-              };
+
+              if (!operation.indexes()) return;
+              ret && store.setConfig(ret, config, 'before-defer-load', true);
+              let response: Payload;
+              try {
+                if (!isEffectiveApi(item.deferApi || deferApi || source)) {
+                  throw new Error('deferApi is required');
+                }
+
+                response = await env.fetcher(
+                  item.deferApi || deferApi || source,
+                  createObject(data, item),
+                  operation.options
+                );
+              } catch (e) {
+                response = {
+                  ok: false,
+                  msg: e.message,
+                  status: 500,
+                  data: undefined
+                };
+              }
+              indexes = operation.indexes();
+              if (!indexes) return;
+              const ret2 = await config.afterDeferLoad?.(
+                item,
+                indexes,
+                response,
+                store.config,
+                this.props
+              );
+              if (!operation.indexes()) return;
+              ret2 && store.setConfig(ret2, config, 'after-defer-load', true);
+            } finally {
+              operation.finish();
             }
-            const ret2 = await config.afterDeferLoad?.(
-              item,
-              indexes, // 只能假定还是那个 index 了
-              response,
-              store.config,
-              this.props
-            );
-            ret2 && store.setConfig(ret2, config, 'after-defer-load');
           }
 
           ref: any;
