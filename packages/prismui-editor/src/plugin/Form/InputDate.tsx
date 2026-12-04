@@ -161,7 +161,7 @@ export class DateControlPlugin extends BasePlugin {
   description = '年月日选择，支持相对值设定，如<code>+2days</code>两天后';
   docLink = '/amis/zh-CN/components/form/input-date';
   tags = ['表单项'];
-  scaffold = {
+  scaffold: Schema = {
     type: 'input-date',
     label: '日期',
     name: 'date'

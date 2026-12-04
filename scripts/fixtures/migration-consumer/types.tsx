@@ -11,6 +11,12 @@ import type {
 } from 'prismui-core';
 import {themeable, localeable} from 'prismui-core';
 import {FormRendererBase} from 'prismui-core/lib/renderers/Form';
+import {RootRenderer} from 'prismui-core/lib/RootRenderer';
+import {DateControlPlugin} from 'prismui-editor/lib/plugin/Form/InputDate';
+import {MonthControlPlugin} from 'prismui-editor/lib/plugin/Form/InputMonth';
+import {InputQuarterPlugin} from 'prismui-editor/lib/plugin/Form/InputQuarter';
+import {YearControlPlugin} from 'prismui-editor/lib/plugin/Form/InputYear';
+import {markdown} from 'prismui-ui/lib/components/Markdown';
 import {FormStore} from 'prismui-core/lib/store';
 import {createObject} from 'prismui-core/lib/utils';
 import type {RendererAction} from 'prismui-core/lib/actions';
@@ -92,6 +98,20 @@ const hoistedStatic: string = Wrapped.contract;
 const missingRequired = <Wrapped />;
 
 class CustomDialog extends DialogRendererBase {}
+class CustomRoot extends RootRenderer {
+  render(): React.ReactNode {
+    return super.render();
+  }
+}
+const datePlugins: Array<typeof DateControlPlugin> = [
+  MonthControlPlugin,
+  InputQuarterPlugin,
+  YearControlPlugin
+];
+const renderedMarkdown: string = markdown('**text**', {
+  html: false,
+  linkify: true
+});
 class CustomDrawer extends DrawerRendererBase {}
 class CustomService extends ServiceRendererBase {}
 class CustomInputTable extends TableControlRendererBase {}
@@ -132,6 +152,9 @@ parse('.card { color: red }').walkDecls(declaration => {
 const message: string = translate(currentLocale());
 export {
   CustomDialog,
+  CustomRoot,
+  datePlugins,
+  renderedMarkdown,
   CustomDrawer,
   CustomService,
   CustomInputTable,

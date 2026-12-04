@@ -5,7 +5,9 @@ import React from 'react';
  */
 
 import markdownIt from 'markdown-it';
-import type {MarkdownItOptions} from 'markdown-it';
+// Keep the explicit type resolution mode when using the repository's Prettier 2.
+// prettier-ignore
+type MarkdownItOptions = import('markdown-it', {assert: {'resolution-mode': 'import'}}).MarkdownItOptions;
 // @ts-ignore
 import {html5Media} from 'markdown-it-html5-media';
 

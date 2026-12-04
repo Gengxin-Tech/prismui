@@ -16,7 +16,6 @@ export class MonthControlPlugin extends DateControlPlugin {
   description = '月份选择';
   docLink = '/amis/zh-CN/components/form/input-month';
   tags = ['表单项'];
-  // @ts-ignore
   scaffold = {
     type: 'input-month',
     name: 'month'

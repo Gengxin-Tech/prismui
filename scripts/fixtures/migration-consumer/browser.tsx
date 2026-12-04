@@ -533,7 +533,35 @@ async function run() {
   status.textContent = `${results.length} browser contracts passed`;
   (window as any).contractResults = {passed: true, results};
 }
-run().catch(error => {
+async function runNativeSubmit() {
+  const submissions: any[] = [];
+  (window as any).nativeSubmitResults = {submissions, url: location.href};
+  await show(
+    <Form
+      autoSubmit
+      defaultValue={{name: 'draft'}}
+      onSubmit={values => {
+        submissions.push(values);
+      }}
+    >
+      {methods => (
+        <>
+          <input
+            aria-label="Native submit value"
+            {...methods.register('name')}
+          />
+          <button type="submit">Save native form</button>
+        </>
+      )}
+    </Form>
+  );
+  status.textContent = 'Native submit fixture ready';
+}
+
+(new URLSearchParams(location.search).has('native-submit')
+  ? runNativeSubmit()
+  : run()
+).catch(error => {
   status.textContent = error.stack || String(error);
   (window as any).contractResults = {
     passed: false,

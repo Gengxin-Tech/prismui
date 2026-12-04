@@ -635,7 +635,7 @@ export class RootRenderer extends React.Component<RootRendererProps> {
     );
   }
 
-  render() {
+  render(): React.ReactNode {
     const {pathPrefix, schema, render, globalVars, ...rest} = this.props;
     const store = this.store;
 

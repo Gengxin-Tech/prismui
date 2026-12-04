@@ -16,7 +16,6 @@ export class YearControlPlugin extends DateControlPlugin {
   description = '年选择';
   docLink = '/amis/zh-CN/components/form/input-year';
   tags = ['表单项'];
-  // @ts-ignore
   scaffold = {
     type: 'input-year',
     name: 'year'

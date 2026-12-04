@@ -16,7 +16,6 @@ export class InputQuarterPlugin extends DateControlPlugin {
   description = '季度选择';
   docLink = '/amis/zh-CN/components/form/input-quarter';
   tags = ['表单项'];
-  // @ts-ignore
   scaffold = {
     type: 'input-quarter',
     name: 'month'
