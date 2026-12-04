@@ -264,4 +264,28 @@ npm run release:prismui:verify
 
 消费脚本真实打包 11 个包，在仓库外安装，并记录源码提交、工作区状态、工具链和每包 SHA-256。声明检查关闭 `skipLibCheck`。运行与编辑器包覆盖传统 Node 和 Node16 解析，Vite 插件的 CJS、ESM 类型覆盖 Node16 解析，并实际加载两种运行入口。Vite 消费 fixture 固定到 `6.4.6`，该版本的声明使用现代模块解析。仓库文档开发工具仍使用现有 Vite 4，其 FSWatcher 声明与当前 Node 类型存在上游兼容问题。
 
-本轮本地依赖安装使用 `--ignore-scripts`，导致可选 canvas 包保留了缺少原生二进制的目录。测试前将该目录移至临时备份处，测试沿用仓库已有的 `jest-canvas-mock`。正式构建仍保留前述循环依赖、Sass、i18n 语料和 pdfjs 警告。GitHub Ubuntu 工作流、Safari 真机，以及 Ouroboros Web、VS Code、JCEF104 的整页验收仍待各自环境执行。React DOM 开发态诊断异常继续按上节记录单独跟踪。
+本轮本地依赖安装使用 `--ignore-scripts`，导致可选 canvas 包保留了缺少原生二进制的目录。测试前将该目录移至临时备份处，测试沿用仓库已有的 `jest-canvas-mock`。正式构建仍保留前述循环依赖、Sass、i18n 语料、pdfjs 警告，以及 package Rollup 编译中的既有 TypeScript 诊断。根级源码类型检查和独立消费声明检查通过。GitHub Ubuntu 工作流、Safari 真机，以及 Ouroboros Web、VS Code、JCEF104 的整页验收仍待各自环境执行。React DOM 开发态诊断异常继续按上节记录单独跟踪。
+
+### 候选验证结果
+
+`output/release-readiness-fixes/packages/artifacts.json` 与 `react18-packages/artifacts.json` 均绑定干净的源码提交 `14130e107`。两组各 11 个 tarball 的 SHA-256 完全一致，分别安装到独立临时目录。后续文档提交只补充本节验证记录。
+
+| 检查 | 结果 |
+| --- | --- |
+| 全量 Jest | 295 个套件、2003 项测试、649 个快照全部通过，跳过 0 项 |
+| 构建、类型与包合同 | 11 包正式构建、根级类型检查、7 项发布入口测试、1 项 PostCSS 测试、实际打包和版本可用性预检通过 |
+| React 19.3.1 消费 | CJS 运行、Vite 原生 ESM 加载、目录 ESM 解析与严格声明检查通过 |
+| React 18.3.1 消费 | 同一组制品的 CJS 运行、ESM 入口及严格声明检查通过 |
+| Chromium 发布模式 | 两个 React 版本各 24 项行为检查通过，每个 bundle 的 1164 个 PrismUI 输入模块均来自独立安装目录 |
+| SDK | 44 项文件合同、18 chunks 的入口加载、4 套主题 CSS 通过，安装后实际加载 Page、懒加载 Form/Table、toast、chart 和现有 stub 覆盖的 PDF loader |
+
+新增浏览器检查覆盖两种嵌套路径的必填校验、Combo/InputTable 即时提交与业务 id、原生提交拒绝、PopUp 稳定容器函数更新，以及 Service 请求倒序和销毁后响应。React 18 的发布模式使用 `flushSync` 更新，开发模式继续使用可用的 `React.act`。
+
+MST 固定版本后的同机卸载复测如下，两个版本都使用已经修复的局部删除实现。
+
+| 子 ID 数量 | MST 7.0.2 | 先前制品的 MST 7.4.0 | 两者删除 / 添加次数 |
+| --- | --- | --- | --- |
+| 3,630 | 3.30 秒 | 3.37 秒 | 3,630 / 0 |
+| 7,200 | 13.22 秒 | 16.06 秒 | 7,200 / 0 |
+
+耗时受机器负载影响，稳定性断言使用实际数组移除与添加次数。完整日志、浏览器结果、模块来源、基准 JSON 和本轮源码补丁保存在 `output/release-readiness-fixes/`。
