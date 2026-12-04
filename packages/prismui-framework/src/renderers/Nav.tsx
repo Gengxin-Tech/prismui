@@ -35,7 +35,11 @@ import {isEffectiveApi} from 'prismui-core';
 import {themeable, ThemeProps} from 'prismui-core';
 import {Icon, SpinnerExtraProps, SearchBox} from 'prismui-ui';
 import {BadgeObject} from 'prismui-ui';
-import {RemoteOptionsProps, withRemoteConfig} from 'prismui-ui';
+import {
+  RemoteOptionsProps,
+  RemoteConfigOperation,
+  withRemoteConfig
+} from 'prismui-ui';
 import {Spinner, Menu} from 'prismui-ui';
 import {ScopedContext, IScopedContext} from 'prismui-core';
 import type {NavigationItem} from 'prismui-ui/lib/components/menu/index';
@@ -1075,7 +1079,12 @@ const ConditionBuilderWithRemoteOptions = withRemoteConfig({
 
     return links;
   },
-  afterLoad: async (response: any, config: any, props: any) => {
+  afterLoad: async (
+    response: any,
+    config: any,
+    props: any,
+    operation?: RemoteConfigOperation
+  ) => {
     const {dispatchEvent, data} = props;
 
     const rendererEvent = await dispatchEvent(
@@ -1085,7 +1094,7 @@ const ConditionBuilderWithRemoteOptions = withRemoteConfig({
         items: response.links
       })
     );
-    if (rendererEvent?.prevented) {
+    if (rendererEvent?.prevented || (operation && !operation.isCurrent())) {
       return;
     }
 
@@ -1224,13 +1233,6 @@ const ConditionBuilderWithRemoteOptions = withRemoteConfig({
       return;
     }
 
-    const newItem = {
-      ...item,
-      loading: false,
-      loaded: true,
-      error: ret.ok ? undefined : ret.msg
-    };
-
     const children = Array.isArray(ret.data)
       ? ret.data
       : ret.data?.links ||
@@ -1238,12 +1240,26 @@ const ConditionBuilderWithRemoteOptions = withRemoteConfig({
         ret.data?.items ||
         ret.data?.rows;
 
-    if (Array.isArray(children)) {
-      newItem.children = children.concat();
-      newItem.unfolded = true;
-    }
-
-    return spliceTree(links, indexes, 1, newItem);
+    return (currentLinks: Array<Link>) => {
+      const currentIndexes = findTreeIndex(
+        currentLinks,
+        node => node.__id === item.__id
+      );
+      const currentItem = findTree(
+        currentLinks,
+        node => node.__id === item.__id
+      );
+      if (!currentIndexes || !currentItem) return currentLinks;
+      return spliceTree(currentLinks, currentIndexes, 1, {
+        ...currentItem,
+        loading: false,
+        loaded: true,
+        error: ret.ok ? undefined : ret.msg,
+        ...(Array.isArray(children)
+          ? {children: children.concat(), unfolded: true}
+          : {})
+      });
+    };
   }
 })(
   class extends React.Component<
@@ -1282,7 +1298,9 @@ const ConditionBuilderWithRemoteOptions = withRemoteConfig({
 
     componentDidUpdate(prevProps: any, prevState: any) {
       if (!isEqual(this.props.location, prevProps.location)) {
-        this.props.updateConfig(this.props.config, 'location-change');
+        this.props.updateConfig(this.props.config, 'location-change', {
+          preserveRequests: true
+        });
       } else if (!isEqual(this.props.links, prevProps.links)) {
         this.props.updateConfig(this.props.links, 'update');
       } else if (
@@ -1295,7 +1313,9 @@ const ConditionBuilderWithRemoteOptions = withRemoteConfig({
           10
         )
       ) {
-        this.props.updateConfig(this.props.config, 'data-change');
+        this.props.updateConfig(this.props.config, 'data-change', {
+          preserveRequests: true
+        });
       }
 
       // 外部修改defaultOpenLevel 会影响菜单的unfolded属性
@@ -1361,23 +1381,25 @@ const ConditionBuilderWithRemoteOptions = withRemoteConfig({
         deferLoad(target);
       } else {
         updateConfig(
-          mapTree(config, (link: Link) =>
-            target.__id === link.__id
-              ? {
-                  ...link,
-                  unfolded:
-                    typeof forceFold !== 'undefined'
-                      ? !forceFold
-                      : !link.unfolded
-                }
-              : {
-                  ...link,
-                  unfolded: isAccordion
-                    ? !!findTree(link.children || [], item => item === target)
-                    : link.unfolded
-                }
-          ),
-          'toggle'
+          (current: Array<Link>) =>
+            mapTree(current, (link: Link) =>
+              target.__id === link.__id
+                ? {
+                    ...link,
+                    unfolded:
+                      typeof forceFold !== 'undefined'
+                        ? !forceFold
+                        : !link.unfolded
+                  }
+                : {
+                    ...link,
+                    unfolded: isAccordion
+                      ? !!findTree(link.children || [], item => item === target)
+                      : link.unfolded
+                  }
+            ),
+          'toggle',
+          {preserveRequests: true}
         );
       }
     }
@@ -1467,7 +1489,8 @@ const ConditionBuilderWithRemoteOptions = withRemoteConfig({
           }
           return {...link};
         }),
-        'expand'
+        'expand',
+        {preserveRequests: true}
       );
     }
 
@@ -1501,13 +1524,15 @@ const ConditionBuilderWithRemoteOptions = withRemoteConfig({
       // 叶子节点点击也会默认选中
       if (depth === level) {
         updateConfig(
-          mapTree(config, (target: Link) => {
-            return {
-              ...target,
-              active: target.__id === link.__id
-            };
-          }),
-          'select'
+          (current: Array<Link>) =>
+            mapTree(current, (target: Link) => {
+              return {
+                ...target,
+                active: target.__id === link.__id
+              };
+            }),
+          'select',
+          {preserveRequests: true}
         );
         return;
       }

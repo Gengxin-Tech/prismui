@@ -562,7 +562,12 @@ export const ServiceStore = iRendererStore
       setHasRemoteData,
       saveRemote,
       fetchSchema,
-      checkRemote
+      checkRemote,
+      cancelFetch(channel: 'data' | 'schema') {
+        if (channel === 'data') self.fetching = false;
+        else self.initializing = false;
+        requests.invalidate(channel);
+      }
     };
   });
 

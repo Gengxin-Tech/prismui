@@ -39,6 +39,77 @@ function setup(provider: any, extra: any = {}) {
 
 afterEach(() => clearStoresCache());
 
+it('keeps only the latest message completion from one WebSocket connection', async () => {
+  const gates = [deferred(), deferred()];
+  let index = 0,
+    receive!: (data: any) => Promise<void>;
+  const parent = jest.fn();
+  const {instance, store} = setup(
+    {onWsFetched: () => gates[index++].promise},
+    {formStore: {}, onBulkChange: parent}
+  );
+  instance.props.env.wsFetcher = (_: any, callback: any) => {
+    receive = callback;
+    return {close() {}};
+  };
+  instance.socket = instance.fetchWSData('/ws', {});
+  const old = receive({source: 'old'}),
+    current = receive({source: 'current'});
+  gates[1].resolve();
+  await current;
+  gates[0].resolve();
+  await old;
+  expect(parent.mock.calls.map(call => call[0].source)).toEqual(['current']);
+  expect(store.data.source).toBe('current');
+  instance.componentWillUnmount();
+  destroy(store);
+});
+
+it.each(['api', 'schemaApi'])(
+  'cancels a removed %s and ignores its response',
+  async prop => {
+    const gate = deferred(),
+      canceled = jest.fn();
+    const {instance, store} = setup({}, {[prop]: '/old'});
+    instance.props.env.fetcher = (_: any, __: any, options: any) => {
+      options.cancelExecutor(canceled);
+      return gate.promise;
+    };
+    const pending = instance.reload();
+    const previous = instance.props;
+    (instance as any).props = {...previous, [prop]: undefined};
+    instance.componentDidUpdate(previous);
+    expect(canceled).toHaveBeenCalledTimes(1);
+    gate.resolve({ok: true, data: {type: 'tpl', source: 'old'}});
+    await pending;
+    expect(store.data.source).toBeUndefined();
+    expect(store.schema?.source).toBeUndefined();
+    expect(instance.props.dispatchEvent).not.toHaveBeenCalled();
+    instance.componentWillUnmount();
+    destroy(store);
+  }
+);
+
+it('closes a removed WebSocket and ignores its later messages', async () => {
+  let receive!: (data: any) => Promise<void>;
+  const close = jest.fn();
+  const {instance, store} = setup({}, {ws: '/old'});
+  instance.props.env.wsFetcher = (_: any, callback: any) => {
+    receive = callback;
+    return {close};
+  };
+  instance.socket = instance.fetchWSData('/old', {});
+  const previous = instance.props;
+  (instance as any).props = {...previous, ws: undefined};
+  instance.componentDidUpdate(previous);
+  expect(close).toHaveBeenCalledTimes(1);
+  await receive({source: 'old'});
+  expect(store.data.source).toBeUndefined();
+  instance.componentWillUnmount();
+  expect(close).toHaveBeenCalledTimes(1);
+  destroy(store);
+});
+
 it('suppresses stale remote-options completion events', async () => {
   const requests: Array<ReturnType<typeof deferred>> = [];
   const completed = jest.fn();

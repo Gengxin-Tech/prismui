@@ -71,7 +71,15 @@ export const Store = types
             ) || options;
           if (!requests.isCurrent(request)) return;
           self.config = options;
-          config.afterLoad?.(data, self.config, component.props);
+          const completion = config.afterLoad?.(
+            data,
+            self.config,
+            component.props,
+            {
+              isCurrent: () => requests.isLatest(request)
+            }
+          );
+          if (completion?.then) yield completion;
           if (!requests.isCurrent(request)) return;
           return ret;
         } else {
@@ -128,6 +136,8 @@ export const Store = types
           if (generation !== rootGeneration) return;
           self.fetching = false;
         }
+        if (typeof options === 'function') options = options(self.config);
+        if (!isAlive(self) || generation !== rootGeneration) return;
         if (config.normalizeConfig) {
           options =
             config.normalizeConfig(
@@ -174,7 +184,11 @@ export interface RemoteOptionsProps<T = any> {
   config: T;
   loading?: boolean;
   deferLoad: (item: any) => Promise<any>;
-  updateConfig: (value: T, ctx?: any) => void;
+  updateConfig: (
+    value: T | ((config: T) => T),
+    ctx?: any,
+    options?: {preserveRequests?: boolean}
+  ) => void;
 }
 
 export interface WithRemoteConfigSettings {
@@ -198,7 +212,12 @@ export interface WithRemoteConfigSettings {
   /**
    * 请求返回后的回调
    */
-  afterLoad?: (ret: any, config: any, props: any) => void;
+  afterLoad?: (
+    ret: any,
+    config: any,
+    props: any,
+    operation?: RemoteConfigOperation
+  ) => void | Promise<void>;
 
   /**
    * 懒加载选项相关，开始懒加载的回调
@@ -230,6 +249,10 @@ export interface WithRemoteConfigSettings {
     },
     props: any
   ) => any;
+}
+
+export interface RemoteConfigOperation {
+  isCurrent: () => boolean;
 }
 
 export function withRemoteConfig<P = any>(
@@ -380,9 +403,13 @@ export function withRemoteConfig<P = any>(
             return store.load(env, autoComplete, ctx, config);
           }
 
-          setConfig(value: any, ctx?: any) {
+          setConfig(
+            value: any,
+            ctx?: any,
+            options?: {preserveRequests?: boolean}
+          ) {
             const {store} = this.props;
-            store.setConfig(value, config, ctx);
+            store.setConfig(value, config, ctx, options?.preserveRequests);
           }
 
           syncConfig() {

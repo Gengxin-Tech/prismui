@@ -181,6 +181,7 @@ export default class Service extends React.Component<ServiceProps> {
   dataProviderUnsubscribe?: Partial<Record<ProviderEventType, Function>>;
   private providerRuns: Partial<Record<ProviderEventType, object>> = {};
   private wsVersion = 0;
+  private wsMessage = 0;
 
   static defaultProps: Partial<ServiceProps> = {
     messages: {
@@ -242,6 +243,13 @@ export default class Service extends React.Component<ServiceProps> {
         successMessage: fetchSuccess,
         errorMessage: fetchFailed
       });
+    } else if (
+      !isEffectiveApi(props.api, store.data) &&
+      isEffectiveApi(prevProps.api, prevProps.data)
+    ) {
+      store.cancelFetch('data');
+      this.runDataProviderUnsubscribe('onApiFetched');
+      clearTimeout(this.timer);
     }
 
     if (
@@ -257,13 +265,18 @@ export default class Service extends React.Component<ServiceProps> {
         successMessage: fetchSuccess,
         errorMessage: fetchFailed
       });
+    } else if (
+      !isEffectiveApi(props.schemaApi, store.data) &&
+      isEffectiveApi(prevProps.schemaApi, prevProps.data)
+    ) {
+      store.cancelFetch('schema');
+      this.runDataProviderUnsubscribe('onSchemaApiFetched');
+      clearTimeout(this.timer);
     }
 
-    if (props.ws && prevProps.ws !== props.ws) {
-      if (this.socket) {
-        this.socket.close();
-      }
-      this.socket = this.fetchWSData(props.ws, store.data);
+    if (prevProps.ws !== props.ws) {
+      this.closeSocket();
+      if (props.ws) this.socket = this.fetchWSData(props.ws, store.data);
     }
 
     if (isObjectShallowModified(prevProps.defaultData, props.defaultData)) {
@@ -273,12 +286,9 @@ export default class Service extends React.Component<ServiceProps> {
 
   componentWillUnmount() {
     this.mounted = false;
-    ++this.wsVersion;
     this.runDataProviderUnsubscribe();
     clearTimeout(this.timer);
-    if (this.socket && this.socket.close) {
-      this.socket.close();
-    }
+    this.closeSocket();
   }
 
   doAction(
@@ -535,6 +545,15 @@ export default class Service extends React.Component<ServiceProps> {
   }
 
   // 使用 websocket 获取使用，因为有异步所以放这里而不是 store 实现
+  private closeSocket() {
+    ++this.wsVersion;
+    ++this.wsMessage;
+    this.runDataProviderUnsubscribe('onWsFetched');
+    const socket = this.socket;
+    this.socket = undefined;
+    socket?.close?.();
+  }
+
   fetchWSData(ws: string | Api, data: any) {
     const {env, store} = this.props;
     const wsApi = buildApi(ws, data);
@@ -545,6 +564,8 @@ export default class Service extends React.Component<ServiceProps> {
       wsApi,
       async (data: any) => {
         if (!current()) return;
+        const message = ++this.wsMessage;
+        const currentMessage = () => current() && message === this.wsMessage;
         try {
           let returndata = data;
           if ('status' in data && 'data' in data) {
@@ -563,12 +584,16 @@ export default class Service extends React.Component<ServiceProps> {
           );
           store.setHasRemoteData();
 
-          await this.runDataProvider('onWsFetched', current);
-          if (!current()) return;
+          await this.runDataProvider('onWsFetched', currentMessage);
+          if (!currentMessage()) return;
           // 因为 WebSocket 只会获取纯数据，所以没有 msg 之类的
-          await this.afterDataFetch({ok: true, data: returndata}, current);
+          await this.afterDataFetch(
+            {ok: true, data: returndata},
+            currentMessage
+          );
         } catch (error) {
-          if (current()) env.notify('error', error?.message || String(error));
+          if (currentMessage())
+            env.notify('error', error?.message || String(error));
         }
       },
       (error: any) => {

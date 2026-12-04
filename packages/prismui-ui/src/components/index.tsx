@@ -87,7 +87,10 @@ import type {BadgeObject} from './Badge';
 import {getIcon, getIconNames, registerIcon} from './icons';
 import Icon from './Icon';
 import {withRemoteConfig} from './WithRemoteConfig';
-import type {RemoteOptionsProps} from './WithRemoteConfig';
+import type {
+  RemoteOptionsProps,
+  RemoteConfigOperation
+} from './WithRemoteConfig';
 import ConditionBuilder from './ConditionBuilder';
 import type {
   ConditionBuilderFields,
@@ -237,6 +240,7 @@ export {
   Icon,
   withRemoteConfig,
   RemoteOptionsProps,
+  RemoteConfigOperation,
   ConditionBuilder,
   ConditionBuilderFuncs,
   ConditionBuilderFields,
