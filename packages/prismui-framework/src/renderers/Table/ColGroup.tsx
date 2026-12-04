@@ -70,8 +70,7 @@ export function ColGroup({
           const index = parseInt(th.getAttribute('data-index')!, 10);
           const column = store.columns[index];
 
-          let style = '';
-          let width: any = -1;
+          let width: number | string = '';
 
           if (store.columnWidthReady && column.width) {
             width = column.width;
@@ -79,20 +78,9 @@ export function ColGroup({
             width = column.pristine.width;
           }
 
-          if (width === -1) {
-            return;
-          }
-          style += `width: ${
-            // 有可能是百分比
-            typeof width === 'number' ? `${width}px` : width
-          };`;
-
-          if (store.tableLayout === 'auto') {
-            style += `min-width: ${
-              typeof width === 'number' ? `${width}px` : width
-            };`;
-          }
-          th.style.cssText = style;
+          const cssWidth = typeof width === 'number' ? `${width}px` : width;
+          th.style.width = cssWidth;
+          th.style.minWidth = store.tableLayout === 'auto' ? cssWidth : '';
         });
       }
     }
