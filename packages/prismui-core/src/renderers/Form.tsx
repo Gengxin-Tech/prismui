@@ -522,6 +522,7 @@ export default class Form extends React.Component<FormProps, object> {
   shouldLoadInitApi: boolean = false;
   timer: ReturnType<typeof setTimeout>;
   mounted: boolean;
+  private initializationComplete = false;
   lazyEmitChange = debouce(this.emitChange.bind(this), 250, {
     trailing: true,
     leading: false
@@ -764,6 +765,14 @@ export default class Form extends React.Component<FormProps, object> {
       ).then(async result => {
         if (!current()) return;
         this.initInterval(result);
+        if (!this.initializationComplete) {
+          await this.props.dispatchEvent(
+            'initApiFinished',
+            injectObjectChain(store.data, {__trigger: 'init'})
+          );
+          if (current()) await this.onInit(undefined, current);
+          return;
+        }
         await this.dispatchInited(result, current);
       });
     }
@@ -908,6 +917,7 @@ export default class Form extends React.Component<FormProps, object> {
       data = cloneObject(store.data);
     }
 
+    this.initializationComplete = true;
     onInit && onInit(data, this.props);
     if (!current()) return;
 

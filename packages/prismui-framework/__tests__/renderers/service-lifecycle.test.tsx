@@ -1,5 +1,5 @@
 import React from 'react';
-import {act, render} from '@testing-library/react';
+import {act, render, waitFor} from '@testing-library/react';
 import {destroy} from 'mobx-state-tree';
 import Service from '../../src/renderers/Service';
 import {ServiceStore, Schema} from 'prismui-core';
@@ -39,6 +39,51 @@ function setup(provider: any, extra: any = {}) {
 
 afterEach(() => clearStoresCache());
 
+it('suppresses stale remote-options completion events', async () => {
+  const requests: Array<ReturnType<typeof deferred>> = [];
+  const completed = jest.fn();
+  const schema = (source: string): Schema => ({
+    type: 'form',
+    body: [
+      {
+        type: 'select',
+        name: 'choice',
+        source,
+        onEvent: {
+          loadOptionsFinished: {
+            actions: [{actionType: 'custom', args: {script: completed}}]
+          }
+        }
+      }
+    ]
+  });
+  const env: any = {
+    session: 'options-stale',
+    fetcher: () => {
+      const gate = deferred();
+      requests.push(gate);
+      return gate.promise;
+    }
+  };
+  let view!: ReturnType<typeof render>;
+  await act(async () => {
+    view = render(renderSchema(schema('/old'), {}, env));
+  });
+  await waitFor(() => expect(requests).toHaveLength(1));
+  await act(async () => {
+    view.rerender(renderSchema(schema('/current'), {}, env));
+  });
+  await act(async () => {
+    requests[1].resolve({ok: true, data: {options: [{value: 'current'}]}});
+  });
+  expect(completed).toHaveBeenCalledTimes(1);
+  await act(async () => {
+    requests[0].resolve({ok: true, data: {options: [{value: 'old'}]}});
+  });
+  expect(completed).toHaveBeenCalledTimes(1);
+  view.unmount();
+});
+
 it('suppresses stale form initApi events through the public schema entry', async () => {
   const requests: Array<ReturnType<typeof deferred>> = [];
   const completed = jest.fn();
@@ -46,7 +91,9 @@ it('suppresses stale form initApi events through the public schema entry', async
     type: 'form',
     initApi,
     body: [],
-    onEvent: {inited: {actions: [{actionType: 'custom', args: {script: completed}}]}}
+    onEvent: {
+      inited: {actions: [{actionType: 'custom', args: {script: completed}}]}
+    }
   });
   const env: any = {
     session: 'form-stale-init',
@@ -224,7 +271,9 @@ it.each(['api', 'schemaApi'])(
       dataProvider: {
         [prop === 'api' ? 'onApiFetched' : 'onSchemaApiFetched']: provider
       },
-      onEvent: {[event]: {actions: [{actionType: 'custom', args: {script: completed}}]}}
+      onEvent: {
+        [event]: {actions: [{actionType: 'custom', args: {script: completed}}]}
+      }
     });
     const env: any = {
       session: `lifecycle-${prop}`,

@@ -1180,7 +1180,12 @@ export const FormItemStore = StoreNode.named('FormItemStore')
       return (
         item === option ||
         (item?.[valueField] != null &&
-          isEqual(item[valueField], option?.[valueField]))
+          isEqual(item[valueField], option?.[valueField])) ||
+        (item?.[valueField] == null &&
+          option?.[valueField] == null &&
+          item?.[self.labelField || 'label'] != null &&
+          item[self.labelField || 'label'] ===
+            option?.[self.labelField || 'label'])
       );
     }
 
@@ -1295,6 +1300,7 @@ export const FormItemStore = StoreNode.named('FormItemStore')
     ) {
       // 多选模式下需要记录遍历过的Node，避免发送相同的请求
       const traversedNode = new Map();
+      const generation = optionsGeneration;
 
       for (let nodePath of nodePathArr) {
         // 根节点已经展开了，不需要加载
@@ -1304,6 +1310,12 @@ export const FormItemStore = StoreNode.named('FormItemStore')
 
         // 叶节点不需要展开
         for (let level = 0; level < nodePath.length - 1; level++) {
+          if (
+            !isAlive(self) ||
+            self.disposed ||
+            generation !== optionsGeneration
+          )
+            return;
           let tree = self.options.concat();
           let nodeValue = nodePath[level];
 
@@ -1322,58 +1334,14 @@ export const FormItemStore = StoreNode.named('FormItemStore')
           if (!node || !node.defer) {
             continue;
           }
-          const indexes = findTreeIndex(
-            tree,
-            item => item === node
-          ) as number[];
-
-          setOptions(
-            spliceTree(tree, indexes, 1, {
-              ...node,
-              loading: true
-            }),
-            undefined,
-            node
-          );
-
-          let json = yield fetchOptions(
-            api,
-            node,
-            {...config, silent: true},
-            false
-          );
-
-          if (!json) {
-            setOptions(
-              spliceTree(tree, indexes, 1, {
-                ...node,
-                loading: false,
-                error: true
-              }),
-              undefined,
-              node
-            );
-          }
-
+          yield deferLoadOptions(node, api, node, config);
+          if (
+            !isAlive(self) ||
+            self.disposed ||
+            generation !== optionsGeneration
+          )
+            return;
           traversedNode.set(nodeValue, true);
-
-          let childrenOptions: Array<IOption> =
-            json.data?.options ||
-            json.data.items ||
-            json.data.rows ||
-            json.data ||
-            [];
-
-          setOptions(
-            spliceTree(tree, indexes, 1, {
-              ...node,
-              loading: false,
-              loaded: true,
-              children: childrenOptions
-            }),
-            undefined,
-            node
-          );
         }
       }
     });

@@ -38,6 +38,7 @@ import {
   AMISFormItem
 } from './Item';
 import {IFormItemStore} from '../store/formItem';
+import {trackRequest} from '../store/request';
 
 export type OptionsControlComponent = React.ComponentType<FormControlProps>;
 
@@ -486,18 +487,25 @@ export class OptionsControlBase<
           props.data
         )
       ) {
+        const operation = trackRequest();
+        const current = () =>
+          this.mounted &&
+          isAlive(formItem) &&
+          !formItem.disposed &&
+          operation.isCurrent();
         formItem
           .loadOptions(
             props.source,
             props.data,
-            undefined,
+            operation.options,
             true,
             this.changeOptionValue,
             undefined
           )
-          .then(() => this.normalizeValue())
           .then(async () => {
-            await this.onLoadOptionsFinished();
+            if (!current()) return;
+            this.normalizeValue();
+            if (current()) await this.onLoadOptionsFinished();
           });
       }
     }
@@ -793,18 +801,24 @@ export class OptionsControlBase<
       return;
     }
 
+    const operation = trackRequest();
+    const current = () =>
+      this.mounted &&
+      isAlive(formItem) &&
+      !formItem.disposed &&
+      operation.isCurrent();
     return isAlive(formItem)
       ? formItem
           .loadOptions(
             source,
             data,
-            undefined,
+            operation.options,
             false,
             isInit ? setPrinstineValue : onChange,
             setError
           )
           .then(async () => {
-            await this.onLoadOptionsFinished();
+            if (current()) await this.onLoadOptionsFinished();
           })
       : undefined;
   }
@@ -822,15 +836,25 @@ export class OptionsControlBase<
       return;
     }
 
+    const operation = trackRequest();
+    const current = () =>
+      this.mounted &&
+      formItem &&
+      isAlive(formItem) &&
+      !formItem.disposed &&
+      operation.isCurrent();
     const json = await formItem?.deferLoadOptions(
       option,
       api,
-      createObject(data, option)
+      createObject(data, option),
+      operation.options
     );
+    if (!current()) return;
 
     // 触发事件通知,加载完成
     // 废弃，不推荐使用
     this.oldDispatchOptionEvent('loadFinished', json);
+    if (!current()) return;
 
     // 避免产生breakchange，增加新事件名，用来更正之前的设计问题
     this.dispatchOptionEvent('deferLoadFinished', {result: json});
@@ -877,7 +901,7 @@ export class OptionsControlBase<
   async initOptions(data: any) {
     await this.reloadOptions(false, true);
     const {formItem, name, multiple, defaultCheckAll} = this.props;
-    if (!formItem) {
+    if (!this.mounted || !formItem || !isAlive(formItem) || formItem.disposed) {
       return;
     }
     if (isAlive(formItem) && formItem.value) {

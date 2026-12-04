@@ -70,8 +70,9 @@ export function createRequestTracker(
     options: fetchOptions = {}
   ): fetchOptions {
     (options as any)[requestScope]?.(() => isLatest(request));
+    const {[requestScope]: scope, ...fetchOptions} = options as any;
     return {
-      ...options,
+      ...fetchOptions,
       cancelExecutor: (callback: Function) => {
         request.cancel = callback;
         options.cancelExecutor?.(callback);
