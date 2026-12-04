@@ -177,6 +177,8 @@
       "^prismui-office-viewer$": "<rootDir>/packages/prismui-office-viewer/src/index.ts",
       "^prismui-i18n-runtime$": "<rootDir>/packages/prismui-i18n-runtime/es/index.js",
       "^prismui-framework$": "<rootDir>/packages/prismui-framework/src/index.tsx",
+      "^prismui-editor-core$": "<rootDir>/packages/prismui-editor-core/src/index.ts",
+      "^prismui-theme-editor-helper$": "<rootDir>/packages/prismui-theme-editor-helper/src/index.ts",
       "^prismui-framework/lib/(.*)$": "<rootDir>/packages/prismui-framework/src/$1",
       "^prismui$": "<rootDir>/packages/prismui-framework/src/index.tsx"
     },

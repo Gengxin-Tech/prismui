@@ -1,5 +1,5 @@
 import {snapShotTest} from '../snapShotTest';
 
 test('textbox', async () => {
-  snapShotTest('./docx/simple/textbox.xml');
+  await snapShotTest('./docx/simple/textbox.xml');
 });

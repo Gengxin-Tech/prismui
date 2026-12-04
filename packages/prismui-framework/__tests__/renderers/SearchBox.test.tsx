@@ -10,14 +10,16 @@
  */
 
 import React from 'react';
-import {fireEvent, render, screen} from '@testing-library/react';
+import {fireEvent, render, screen, waitFor} from '@testing-library/react';
 import '../../src';
 import {render as amisRender} from '../../src';
 import {makeEnv, wait} from '../helper';
 
 test('Renderer:Searchbox', async () => {
-  const fetcher = jest.fn();
-  const {container} = render(
+  const fetcher = jest.fn().mockResolvedValue({
+    data: {status: 0, data: {}}
+  });
+  const {container, queryByTestId} = render(
     amisRender(
       {
         type: 'page',
@@ -37,9 +39,10 @@ test('Renderer:Searchbox', async () => {
     )
   );
 
-  await wait(1000);
-
-  expect(fetcher).toHaveBeenCalledTimes(1);
+  await waitFor(() => {
+    expect(fetcher).toHaveBeenCalledTimes(1);
+    expect(queryByTestId('spinner')).not.toBeInTheDocument();
+  });
   expect(fetcher.mock.calls[0][0].query).toEqual({
     keywords: ''
   });
@@ -48,13 +51,13 @@ test('Renderer:Searchbox', async () => {
     target: {value: 'searchkey'}
   });
 
-  await wait(200);
-
   fireEvent.click(container.querySelector('.prismui-SearchBox-searchBtn')!);
-  await wait(200);
 
   // TODO: 这里点击搜索会调用两次接口，一次是 onQuery 事件，一次是数据变化组件 update
-  expect(fetcher).toHaveBeenCalledTimes(3);
+  await waitFor(() => {
+    expect(fetcher).toHaveBeenCalledTimes(3);
+    expect(queryByTestId('spinner')).not.toBeInTheDocument();
+  });
   expect(fetcher.mock.calls[1][0].query).toEqual({
     keywords: 'searchkey'
   });
@@ -99,7 +102,8 @@ test('Renderer:Searchbox with clearable', async () => {
     container.querySelector('.prismui-SearchBox .prismui-SearchBox-clearable')
   ).toBeInTheDocument();
   expect(
-    (container.querySelector('.prismui-SearchBox input') as HTMLInputElement)!.value
+    (container.querySelector('.prismui-SearchBox input') as HTMLInputElement)!
+      .value
   ).toBe('tmpvalue');
   expect(container).toMatchSnapshot();
 
@@ -107,7 +111,8 @@ test('Renderer:Searchbox with clearable', async () => {
     container.querySelector('.prismui-SearchBox .prismui-SearchBox-clearable')!
   );
   expect(
-    (container.querySelector('.prismui-SearchBox input') as HTMLInputElement)!.value
+    (container.querySelector('.prismui-SearchBox input') as HTMLInputElement)!
+      .value
   ).toBe('');
 
   fireEvent.click(container.querySelector('.prismui-SearchBox-searchBtn')!);
@@ -190,7 +195,9 @@ test('Renderer:Searchbox with searchImediately & className', async () => {
     })
   );
 
-  expect(container.querySelector('.prismui-SearchBox')).toHaveClass('testClass');
+  expect(container.querySelector('.prismui-SearchBox')).toHaveClass(
+    'testClass'
+  );
 
   const input = container.querySelector('.prismui-SearchBox input')!;
   fireEvent.change(input, {
@@ -250,7 +257,6 @@ test('6. Renderer: Searchbox is not supposed to be triggered with composition in
   });
 });
 
-
 test('Renderer:Searchbox with searchImediately & className', async () => {
   const onQuery = jest.fn();
   const {container} = render(
@@ -264,7 +270,9 @@ test('Renderer:Searchbox with searchImediately & className', async () => {
     })
   );
 
-  expect(container.querySelector('.prismui-SearchBox')).toHaveClass('testClass');
+  expect(container.querySelector('.prismui-SearchBox')).toHaveClass(
+    'testClass'
+  );
 
   const input = container.querySelector('.prismui-SearchBox input')!;
   fireEvent.change(input, {
@@ -325,6 +333,8 @@ test('Renderer: Searchbox with loading', async () => {
     )
   );
 
-  const spinner = container.querySelector('.prismui-SearchBox .prismui-SearchBox-spinner');
+  const spinner = container.querySelector(
+    '.prismui-SearchBox .prismui-SearchBox-spinner'
+  );
   expect(spinner).toBeInTheDocument();
 });

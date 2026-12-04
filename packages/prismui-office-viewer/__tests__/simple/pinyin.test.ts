@@ -1,5 +1,5 @@
 import {snapShotTest} from '../snapShotTest';
 
 test('pinyin', async () => {
-  snapShotTest('./docx/simple/pinyin.xml');
+  await snapShotTest('./docx/simple/pinyin.xml');
 });

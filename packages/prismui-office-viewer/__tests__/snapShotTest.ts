@@ -5,17 +5,14 @@ import XMLPackageParser from '../src/package/XMLPackageParser';
 import Word from '../src/Word';
 
 export function createWord(fileName: string, data: any) {
-  const xmlContent = new Uint8Array(
-    fs.readFileSync(path.join(__dirname, fileName), null).buffer
-  );
+  // Buffer may share a larger backing allocation; copy only the file's bytes.
+  const xmlContent = Uint8Array.from(
+    fs.readFileSync(path.join(__dirname, fileName))
+  ).buffer;
   if (fileName.endsWith('.xml')) {
-    return new Word(
-      xmlContent as any as ArrayBuffer,
-      {},
-      new XMLPackageParser()
-    );
+    return new Word(xmlContent, {}, new XMLPackageParser());
   }
-  return new Word(xmlContent as any as ArrayBuffer, {});
+  return new Word(xmlContent, {});
 }
 
 export async function snapShotTest(filePath: string) {

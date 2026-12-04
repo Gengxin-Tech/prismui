@@ -29,6 +29,9 @@ import {clearStoresCache} from '../../src';
 afterEach(() => {
   cleanup();
   clearStoresCache();
+  // Dialog cleanup leaves empty body attributes that affect later snapshots.
+  document.body.removeAttribute('class');
+  document.body.removeAttribute('style');
 });
 
 test('Renderer:TooltipWrapper with trigger & title', async () => {
@@ -285,9 +288,9 @@ test('Renderer:TooltipWrapper with context data', async () => {
   fireEvent.mouseEnter(getByText('body:this-is-text'));
 
   await wait(500);
-  expect(baseElement.querySelector('.prismui-Tooltip-title')!).toHaveTextContent(
-    'title:second-text'
-  );
+  expect(
+    baseElement.querySelector('.prismui-Tooltip-title')!
+  ).toHaveTextContent('title:second-text');
   expect(baseElement.querySelector('.prismui-Tooltip-body')!).toHaveTextContent(
     'info:this-is-text'
   );
@@ -347,7 +350,9 @@ test('Renderer:TooltipWrapper with wrapperComponent', async () => {
       body: "function HelloWorld() {\n    console.log('Hello World');\n}"
     })
   );
-  expect(container.querySelector('pre.prismui-TooltipWrapper')).toBeInTheDocument();
+  expect(
+    container.querySelector('pre.prismui-TooltipWrapper')
+  ).toBeInTheDocument();
   expect(container).toHaveTextContent(
     `function HelloWorld() { console.log('Hello World'); }`
   );

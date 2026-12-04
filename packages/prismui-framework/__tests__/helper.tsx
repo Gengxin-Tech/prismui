@@ -1,34 +1,24 @@
-import {waitFor} from '@testing-library/react';
+import {getConfig} from '@testing-library/react';
 import {RenderOptions} from '../src';
 import '../src';
 
 // jest.useFakeTimers 会修改 global 的 setTimeout 所以需要把原始的记录下来。
 const timerFn = (global as any).originSetTimeout || setTimeout;
 export function wait(duration: number, fnOrUseWaitFor?: Function | boolean) {
-  const useWaitFor = fnOrUseWaitFor !== false;
+  const useAsyncWrapper = fnOrUseWaitFor !== false;
   const fn = (
     typeof fnOrUseWaitFor === 'function' ? fnOrUseWaitFor : undefined
   ) as Function;
 
-  return useWaitFor
-    ? waitFor(
-        () =>
-          new Promise<void>(resolve => {
-            timerFn(() => {
-              fn && fn();
-              resolve();
-            }, duration);
-          }),
-        {
-          timeout: duration + 100
-        }
-      )
-    : new Promise<void>(resolve => {
-        timerFn(() => {
-          fn && fn();
-          resolve();
-        }, duration);
-      });
+  const delay = new Promise<void>(resolve => {
+    timerFn(() => {
+      fn && fn();
+      resolve();
+    }, duration);
+  });
+
+  // This is a delay, not a condition to poll with a separate timeout.
+  return useAsyncWrapper ? getConfig().asyncWrapper(() => delay) : delay;
 }
 
 export function makeEnv(env?: Partial<RenderOptions>): RenderOptions {
@@ -117,6 +107,17 @@ export function replaceReactAriaIds(container: HTMLElement) {
     const val = el.getAttribute('data-id');
     if (typeof val === 'string' && /^[a-z0-9]{12}$/.test(val)) {
       el.removeAttribute('data-id');
+    }
+  });
+
+  const jsonViewIds = new Map<string, string>();
+  container.querySelectorAll('.w-rjv-object-key[data-keys]').forEach(el => {
+    const id = el.getAttribute('data-keys');
+    if (id && /^_r_[a-z0-9]+_$/.test(id)) {
+      if (!jsonViewIds.has(id)) {
+        jsonViewIds.set(id, `react-json-view-${jsonViewIds.size}`);
+      }
+      el.setAttribute('data-keys', jsonViewIds.get(id)!);
     }
   });
 }

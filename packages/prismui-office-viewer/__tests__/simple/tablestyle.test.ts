@@ -1,5 +1,5 @@
 import {snapShotTest} from '../snapShotTest';
 
 test('tablestyle', async () => {
-  snapShotTest('./docx/simple/tablestyle.xml');
+  await snapShotTest('./docx/simple/tablestyle.xml');
 });

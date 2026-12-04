@@ -1,5 +1,5 @@
 import {snapShotTest} from '../snapShotTest';
 
 test('sym', async () => {
-  snapShotTest('./docx/simple/sym.xml');
+  await snapShotTest('./docx/simple/sym.xml');
 });

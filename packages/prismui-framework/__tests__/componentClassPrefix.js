@@ -36,9 +36,12 @@ function componentSelector(selector) {
 }
 
 function normalizeSnapshotClassPrefixes(value) {
-  return value
-    .replace(componentClassPrefixPattern, SNAPSHOT_COMPONENT_CLASS_PREFIX)
-    .replace(/[ \t]+$/gm, '');
+  const normalized = value.replace(
+    componentClassPrefixPattern,
+    SNAPSHOT_COMPONENT_CLASS_PREFIX
+  );
+  // The root Jest setup also sees Office documents. Preserve their text spaces.
+  return normalized === value ? value : normalized.replace(/[ \t]+$/gm, '');
 }
 
 function isDomElement(value) {
@@ -65,7 +68,10 @@ function serializeDomElement(value, config) {
 }
 
 function installComponentClassSnapshotSerializer() {
-  if (!global.expect || global.__PRISMUI_COMPONENT_CLASS_SNAPSHOT_SERIALIZER__) {
+  if (
+    !global.expect ||
+    global.__PRISMUI_COMPONENT_CLASS_SNAPSHOT_SERIALIZER__
+  ) {
     return;
   }
 

@@ -296,7 +296,7 @@ test('Renderer:input-table with combo column', async () => {
 // 单元格：表单校验
 test('Renderer:input-table verifty', async () => {
   const onSubmit = jest.fn();
-  const {container, findByText, findByPlaceholderText} = render(
+  const {container, findByText, findAllByText, findByPlaceholderText} = render(
     amisRender(
       {
         type: 'form',
@@ -344,27 +344,31 @@ test('Renderer:input-table verifty', async () => {
     )
   );
 
+  const input = await findByPlaceholderText('请输入数字');
   const submitBtn = await findByText('submitBtn');
   fireEvent.click(submitBtn);
 
+  await findAllByText('这是必填项');
+  await findByText('依赖的部分字段没有通过验证');
+  expect(onSubmit).not.toHaveBeenCalled();
   replaceReactAriaIds(container);
   expect(container).toMatchSnapshot();
 
-  const input = await findByPlaceholderText('请输入数字');
   fireEvent.change(input, {
     target: {value: 111}
   });
 
   const selectBtn = await findByText('请选择');
-  selectBtn.click();
-
-  await wait(100);
+  fireEvent.click(selectBtn);
 
   const selectItem = await findByText('s2');
-  selectItem.click();
+  fireEvent.click(selectItem);
 
-  await wait(100);
-  expect(onSubmit).toBeCalledTimes(1);
+  fireEvent.click(submitBtn);
+  await waitFor(() => expect(onSubmit).toHaveBeenCalledTimes(1));
+  expect(onSubmit.mock.calls[0][0].table).toEqual([
+    {input: '111', select: 's2'}
+  ]);
 }, 10000);
 
 // 单元格：下拉删除
@@ -925,7 +929,9 @@ test('Renderer:input-table autoFill', async () => {
 
   fireEvent.click(container.querySelector('.prismui-Select')!);
   await wait(200);
-  fireEvent.click(container.querySelector('.prismui-Select-menu [role="option"]')!);
+  fireEvent.click(
+    container.querySelector('.prismui-Select-menu [role="option"]')!
+  );
   await wait(200);
 
   fireEvent.click(container.querySelector('.prismui-OperationField button')!);
@@ -1232,7 +1238,9 @@ test('Renderer:input-table cancel new item from addAction', async () => {
   ) as HTMLInputElement;
   expect(inputB?.value).toEqual('newb');
 
-  const operationBtn = container.querySelectorAll('.prismui-OperationField button');
+  const operationBtn = container.querySelectorAll(
+    '.prismui-OperationField button'
+  );
   const saveBtn = operationBtn?.[0] as HTMLButtonElement;
   expect(saveBtn).toBeInTheDocument();
   const cancelBtn = operationBtn?.[1] as HTMLButtonElement;
