@@ -245,7 +245,7 @@ function getPlugins(format = 'esm') {
     }),
     typescript(typeScriptOptions),
     {
-      name: 'svg-declarations',
+      name: 'public-declarations',
       generateBundle(_options, bundle) {
         for (const fileName of Object.keys(bundle)) {
           if (!fileName.endsWith('.svg.js')) continue;
@@ -258,6 +258,21 @@ export default Icon;
 `
           });
         }
+      },
+      writeBundle(output) {
+        // markdown-it's CJS declaration omits the resolution mode required by Node16.
+        // Keep modern type-import syntax at the declaration boundary for source tools.
+        const file = path.join(output.dir, 'components/Markdown.d.ts');
+        const declaration = fs.readFileSync(file, 'utf8');
+        const patched = declaration.replace(
+          /import type \{\s*MarkdownItOptions\s*\} from (['"])markdown-it\1;/,
+          "type MarkdownItOptions = import('markdown-it', {with: {'resolution-mode': 'import'}}).MarkdownItOptions;"
+        );
+        if (patched === declaration)
+          throw new Error(
+            'Markdown options declaration was not generated as expected'
+          );
+        fs.writeFileSync(file, patched);
       }
     },
     commonjs({

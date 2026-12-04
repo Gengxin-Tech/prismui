@@ -422,7 +422,7 @@ test('Renderer:Nav with defer', async () => {
   });
   expect(param.url).toEqual('/api/options/nav?parentId=3');
   expect(param.method).toEqual('get');
-  expect(param.config).toEqual({});
+  expect(param.config).toEqual({cancelExecutor: expect.any(Function)});
 
   await wait(200);
   const navThree = container.querySelector(
