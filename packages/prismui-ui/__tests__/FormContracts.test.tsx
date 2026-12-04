@@ -4,6 +4,346 @@ import type {RegisterOptions, UseFormReturn} from 'react-hook-form';
 import Form, {FormHandle} from '../src/components/Form';
 import Combo from '../src/components/Combo';
 import InputTable from '../src/components/InputTable';
+import {snapshotFormValues} from '../src/hooks/use-validation-resolver';
+
+it('snapshots nested values and dates while preserving browser file objects', () => {
+  const file = new File(['text'], 'test.txt');
+  const values = {nested: {date: new Date(0), file, empty: undefined}};
+  const snapshot = snapshotFormValues(values);
+  values.nested.date.setTime(100);
+  expect(snapshot.nested.date.getTime()).toBe(0);
+  expect(snapshot.nested.file).toBe(file);
+  expect(snapshot.nested).toHaveProperty('empty', undefined);
+});
+
+it('validates nested row arrays from the same submission snapshot', async () => {
+  const ref = React.createRef<FormHandle>();
+  const started = deferred(),
+    gate = deferred();
+  const submitted = jest.fn();
+  let nested!: UseFormReturn;
+  render(
+    <Form
+      ref={ref}
+      defaultValue={{items: [{children: [{name: 'invalid'}]}]}}
+      onSubmit={submitted}
+    >
+      {parent => (
+        <Combo
+          name="items"
+          control={parent.control}
+          rules={{
+            validate: async () => {
+              started.resolve();
+              await gate.promise;
+              return true;
+            }
+          }}
+          itemRender={row => (
+            <Combo
+              name="children"
+              control={row.control}
+              itemRender={child => {
+                nested = child;
+                return (
+                  <input
+                    {...child.register('name', {
+                      validate: value => value === 'valid'
+                    })}
+                  />
+                );
+              }}
+            />
+          )}
+        />
+      )}
+    </Form>
+  );
+  let pending!: Promise<any>;
+  await act(async () => {
+    pending = ref.current!.submit();
+    await started.promise;
+  });
+  await act(async () => {
+    nested.setValue('name', 'valid');
+    gate.resolve();
+    await pending;
+  });
+  expect(submitted).not.toHaveBeenCalled();
+});
+
+function deferred() {
+  let resolve!: () => void;
+  const promise = new Promise<void>(done => (resolve = done));
+  return {promise, resolve};
+}
+
+it('prevents native autoSubmit immediately and cancels queued automatic work', async () => {
+  jest.useFakeTimers();
+  const submitted = jest.fn();
+  let methods!: UseFormReturn;
+  const view = render(
+    <Form autoSubmit onSubmit={submitted}>
+      {form => {
+        methods = form;
+        return <input {...form.register('name')} />;
+      }}
+    </Form>
+  );
+  act(() => methods.setValue('name', 'draft'));
+  const event = new Event('submit', {bubbles: true, cancelable: true});
+  await act(async () => {
+    view.container.querySelector('form')!.dispatchEvent(event);
+  });
+  expect(event.defaultPrevented).toBe(true);
+  expect(submitted).toHaveBeenCalledTimes(1);
+  await act(async () => jest.advanceTimersByTime(300));
+  expect(submitted).toHaveBeenCalledTimes(1);
+  view.unmount();
+  jest.useRealTimers();
+});
+
+it.each(['flat', 'combo', 'input-table'])(
+  '%s submits the values captured before asynchronous validation',
+  async kind => {
+    const started = deferred();
+    const gate = deferred();
+    const submitted = jest.fn();
+    const ref = React.createRef<FormHandle>();
+    let child!: UseFormReturn;
+    render(
+      <Form
+        ref={ref}
+        defaultValue={
+          kind === 'flat' ? {name: 'valid'} : {items: [{name: 'valid'}]}
+        }
+        onSubmit={submitted}
+      >
+        {parent => {
+          const field = (methods: UseFormReturn) => {
+            child = methods;
+            return (
+              <input
+                {...methods.register('name', {
+                  validate: async value => {
+                    started.resolve();
+                    await gate.promise;
+                    return value === 'valid';
+                  }
+                })}
+              />
+            );
+          };
+          return kind === 'flat' ? (
+            field(parent)
+          ) : kind === 'combo' ? (
+            <Combo name="items" control={parent.control} itemRender={field} />
+          ) : (
+            <InputTable
+              name="items"
+              control={parent.control}
+              columns={[{tdRender: field}]}
+            />
+          );
+        }}
+      </Form>
+    );
+    let pending!: Promise<any>;
+    await act(async () => {
+      pending = ref.current!.submit();
+      await started.promise;
+    });
+    await act(async () => {
+      child.setValue('name', 'invalid');
+      gate.resolve();
+      await pending;
+    });
+    expect(submitted).toHaveBeenCalledWith(
+      kind === 'flat' ? {name: 'valid'} : {items: [{name: 'valid'}]}
+    );
+  }
+);
+
+it.each(['combo', 'input-table'])(
+  '%s validates child values from the parent snapshot after an awaited array rule',
+  async kind => {
+    const started = deferred(),
+      gate = deferred();
+    const ref = React.createRef<FormHandle>();
+    const submitted = jest.fn();
+    const checked: any[] = [];
+    let child!: UseFormReturn;
+    render(
+      <Form
+        ref={ref}
+        defaultValue={{items: [{name: 'invalid'}]}}
+        onSubmit={submitted}
+      >
+        {parent => {
+          const field = (methods: UseFormReturn) => {
+            child = methods;
+            return (
+              <input
+                {...methods.register('name', {
+                  validate: value => {
+                    checked.push(value);
+                    return value === 'valid';
+                  }
+                })}
+              />
+            );
+          };
+          const rules = {
+            validate: async () => {
+              started.resolve();
+              await gate.promise;
+              return true;
+            }
+          };
+          return kind === 'combo' ? (
+            <Combo
+              name="items"
+              control={parent.control}
+              rules={rules}
+              itemRender={field}
+            />
+          ) : (
+            <InputTable
+              name="items"
+              control={parent.control}
+              rules={rules}
+              columns={[{tdRender: field}]}
+            />
+          );
+        }}
+      </Form>
+    );
+    let pending!: Promise<any>;
+    await act(async () => {
+      pending = ref.current!.submit();
+      await started.promise;
+    });
+    await act(async () => {
+      child.setValue('name', 'valid');
+      gate.resolve();
+      await pending;
+    });
+    expect(checked).toEqual(['invalid']);
+    expect(submitted).not.toHaveBeenCalled();
+  }
+);
+
+it.each(['combo', 'input-table'])(
+  '%s synchronizes parent edits and preserves hidden nested data during rapid child edits',
+  async kind => {
+    let child!: UseFormReturn, parent!: UseFormReturn;
+    const ref = React.createRef<FormHandle>();
+    const submitted = jest.fn();
+    const view = render(
+      <Form
+        ref={ref}
+        defaultValue={{
+          items: [
+            {
+              id: 'business',
+              profile: {
+                name: 'old',
+                tags: ['a', 'b'],
+                nullable: 'old',
+                token: 'hidden'
+              }
+            }
+          ]
+        }}
+        onSubmit={submitted}
+      >
+        {methods => {
+          parent = methods;
+          const field = (row: UseFormReturn) => {
+            child = row;
+            row.register('profile.tags');
+            row.register('profile.nullable');
+            return <input {...row.register('profile.name')} />;
+          };
+          return kind === 'combo' ? (
+            <Combo name="items" control={methods.control} itemRender={field} />
+          ) : (
+            <InputTable
+              name="items"
+              control={methods.control}
+              columns={[{tdRender: field}]}
+            />
+          );
+        }}
+      </Form>
+    );
+    act(() => parent.setValue('items.0.profile.name', 'external'));
+    expect(
+      view.container.querySelector('input[name="profile.name"]')
+    ).toHaveValue('external');
+    act(() => {
+      parent.setValue('items.0.profile.name', 'same-tick');
+      child.setValue('profile.tags', ['new']);
+      child.setValue('profile.nullable', null);
+    });
+    await act(async () => {
+      await ref.current!.submit();
+    });
+    expect(submitted).toHaveBeenCalledWith({
+      items: [
+        {
+          id: 'business',
+          profile: {
+            name: 'same-tick',
+            tags: ['new'],
+            nullable: null,
+            token: 'hidden'
+          }
+        }
+      ]
+    });
+  }
+);
+
+it.each(['combo', 'input-table'])(
+  '%s displays nested array errors from submit and trigger',
+  async kind => {
+    let parent!: UseFormReturn;
+    const ref = React.createRef<FormHandle>();
+    const view = render(
+      <Form ref={ref} defaultValue={{profile: {items: [{name: 'row'}]}}}>
+        {methods => {
+          parent = methods;
+          const rules = {minLength: {value: 2, message: 'Need two rows'}};
+          return kind === 'combo' ? (
+            <Combo
+              name="profile.items"
+              control={methods.control}
+              rules={rules}
+              itemRender={() => null}
+            />
+          ) : (
+            <InputTable
+              name="profile.items"
+              control={methods.control}
+              rules={rules}
+              columns={[]}
+            />
+          );
+        }}
+      </Form>
+    );
+    await act(async () => {
+      await ref.current!.submit();
+    });
+    expect(view.getByText('Need two rows')).toBeInTheDocument();
+    await act(async () => {
+      parent.clearErrors();
+      await parent.trigger('profile.items');
+    });
+    expect(view.getByText('Need two rows')).toBeInTheDocument();
+  }
+);
 
 it.each([
   ['profile.name', {profile: {name: ''}}],

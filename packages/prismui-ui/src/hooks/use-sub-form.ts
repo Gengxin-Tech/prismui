@@ -1,32 +1,140 @@
 import {TranslateFn} from 'prismui-core';
-import {useForm, UseFormReturn} from 'react-hook-form';
+import {get, set, useForm, UseFormReturn} from 'react-hook-form';
 import React from 'react';
-import useValidationResolver from './use-validation-resolver';
+import isEqual from 'lodash/isEqual';
+import mergeWith from 'lodash/mergeWith';
+import useValidationResolver, {
+  snapshotFormValues,
+  validateFormValue,
+  validationCaptures
+} from './use-validation-resolver';
+
+const subFormValidations = new WeakMap<
+  UseFormReturn,
+  (values: any) => () => Promise<boolean>
+>();
+
+export function useArrayValidation(
+  forms: React.MutableRefObject<Record<string, UseFormReturn>>,
+  rowIds: React.MutableRefObject<string[]>,
+  validator: any,
+  translate: TranslateFn
+) {
+  return React.useMemo(() => {
+    const capture = (items: any[], values: any) => {
+      const rows = rowIds.current.map((id, index) =>
+        subFormValidations.get(forms.current[id])?.(items?.[index] ?? {})
+      );
+      return async () => {
+        const error = await validateFormValue(
+          validator,
+          items,
+          values,
+          translate
+        );
+        if (error) return error.msg;
+        for (const validate of rows) {
+          if (validate && !(await validate()))
+            return translate('validateFailed');
+        }
+      };
+    };
+    const validate = (items: any[], values: any) => capture(items, values)();
+    validationCaptures.set(validate, capture);
+    return validate;
+  }, [forms, rowIds, validator, translate]);
+}
 
 const useSubForm = (
   defaultValue: any,
   translate: TranslateFn,
-  onUpdate: (data: any) => void
+  onUpdate: (data: any) => void,
+  getCurrentValue?: () => any
 ): UseFormReturn => {
+  const resolver = useValidationResolver(translate);
   const methods = useForm({
     defaultValues: defaultValue,
     mode: 'onChange', // 每次修改都验证
     shouldUnregister: true,
-    resolver: useValidationResolver(translate)
+    resolver
   });
 
-  const latest = React.useRef({defaultValue, onUpdate});
+  const latest = React.useRef({onUpdate, getCurrentValue});
+  const currentRow = React.useRef(defaultValue);
+  const synchronizing = React.useRef(false);
+  const mounted = React.useRef(true);
+  const validationId = React.useRef(0);
+  subFormValidations.set(methods, values => {
+    const id = ++validationId.current;
+    const names = Array.from(methods.control._names.mount);
+    const fields = {};
+    names.forEach(name =>
+      set(fields, name, get(methods.control._fields, name)?._f)
+    );
+    const run = resolver.capture(values, undefined, {names, fields});
+    return async () => {
+      const result = await run();
+      if (
+        mounted.current &&
+        id === validationId.current &&
+        names.every(name =>
+          isEqual(get(methods.getValues(), name), get(values, name))
+        )
+      ) {
+        methods.clearErrors(names);
+        names.forEach(name => {
+          const error = get(result.errors, name);
+          if (error) methods.setError(name, error);
+        });
+      }
+      return !Object.keys(result.errors).length;
+    };
+  });
   React.useLayoutEffect(() => {
-    latest.current = {defaultValue, onUpdate};
-  }, [defaultValue, onUpdate]);
+    latest.current = {onUpdate, getCurrentValue};
+    if (
+      Array.from(methods.control._names.mount).every(name =>
+        isEqual(get(methods.getValues(), name), get(defaultValue, name))
+      )
+    ) {
+      currentRow.current = defaultValue;
+      return;
+    }
+    currentRow.current = defaultValue;
+    synchronizing.current = true;
+    methods.reset(defaultValue, {
+      keepDirty: true,
+      keepTouched: true,
+      keepErrors: true
+    });
+    synchronizing.current = false;
+    ++validationId.current;
+  }, [defaultValue, onUpdate, getCurrentValue]);
 
   // 监控数值变化，自动同步到上层
   React.useEffect(() => {
-    const subscriber = methods.watch((data: any) => {
-      // 因为 watch 只会触发有表单项的数值，而原始数据中可能包含其他属性，所以要合并一下
-      latest.current.onUpdate({...latest.current.defaultValue, ...data});
+    mounted.current = true;
+    const subscriber = methods.watch((data: any, info) => {
+      if (synchronizing.current) return;
+      ++validationId.current;
+      const next = snapshotFormValues(
+        latest.current.getCurrentValue?.() ?? currentRow.current
+      );
+      if (info.name) {
+        set(next, info.name, snapshotFormValues(get(data, info.name)));
+      } else {
+        // Batch resets retain unregistered metadata. Arrays are replaced as values.
+        mergeWith(next, data, (_: any, value: any) =>
+          Array.isArray(value) ? snapshotFormValues(value) : undefined
+        );
+      }
+      currentRow.current = next;
+      latest.current.onUpdate(next);
     });
-    return () => subscriber.unsubscribe();
+    return () => {
+      mounted.current = false;
+      subscriber.unsubscribe();
+    };
   }, [methods.watch]);
 
   return methods;

@@ -77,7 +77,14 @@ export function Form(props: FormProps) {
     () => debounce(submit, 250, {leading: false, trailing: true}),
     [submit]
   );
-  const onSubmit = autoSubmit ? debouncedSubmit : submit;
+  const onSubmit = React.useCallback(
+    (event?: React.BaseSyntheticEvent) => {
+      event?.preventDefault();
+      debouncedSubmit.cancel();
+      return submit(event);
+    },
+    [submit, debouncedSubmit]
+  );
   React.useEffect(() => {
     if (!autoSubmit) return;
     const subscriber = methods.watch(() => debouncedSubmit());
@@ -111,6 +118,7 @@ export function Form(props: FormProps) {
     () => {
       return {
         submit: async () => {
+          debouncedSubmit.cancel();
           let result: any = false;
           await methods.handleSubmit(
             async values => {
@@ -137,7 +145,7 @@ export function Form(props: FormProps) {
         }
       };
     },
-    [methods.handleSubmit, props.translate]
+    [methods.handleSubmit, props.translate, debouncedSubmit]
   );
 
   return (

@@ -2,6 +2,8 @@
  * @file 用 amis 内置的验证来验证 react-hook-form 里面的表单数据
  */
 import pick from 'lodash/pick';
+import cloneDeep from 'lodash/cloneDeep';
+import isPlainObject from 'lodash/isPlainObject';
 import React from 'react';
 import {
   filter,
@@ -12,6 +14,36 @@ import {
 import {get, set} from 'react-hook-form';
 
 type ValidationErrors = Record<string, Array<{rule: string; msg: string}>>;
+
+// Capture composite validators before any field starts awaiting user code.
+export const validationCaptures = new WeakMap<
+  Function,
+  (value: any, values: any) => () => Promise<any>
+>();
+
+export function snapshotFormValues(value: any): any {
+  if (value instanceof Date) return new Date(value);
+  if (Array.isArray(value)) return value.map(snapshotFormValues);
+  if (!isPlainObject(value)) return value;
+  return Object.fromEntries(
+    Object.keys(value).map(key => [key, snapshotFormValues(value[key])])
+  );
+}
+
+function captureValidator(validator: any, value: any, values: any): any {
+  if (typeof validator === 'function') {
+    return validationCaptures.get(validator)?.(value, values) || validator;
+  }
+  return (
+    validator &&
+    Object.fromEntries(
+      Object.keys(validator).map(key => [
+        key,
+        captureValidator(validator[key], value, values)
+      ])
+    )
+  );
+}
 
 export function getFormErrorMessage(error: unknown, fallback: string) {
   return (
@@ -166,41 +198,72 @@ export function useValidationResolver(
     config: any
   ) => Promise<void>
 ) {
-  return React.useCallback<any>(
-    async (values: any, context: any, config: any) => {
-      const errors: ValidationErrors = {};
-      for (const name of config.names || getFieldNames(config.fields)) {
-        const field = get(config.fields, name);
-        if (!field || field.disabled) continue;
-        const value = get(values, name);
-        errors[name] = validateField(value, values, field, __);
-        const error = await validateFormValue(
-          field.validate,
-          value,
+  return React.useMemo<any>(() => {
+    function capture(currentValues: any, context: any, config: any) {
+      const values = snapshotFormValues(currentValues);
+      const fields = (config.names || getFieldNames(config.fields)).map(
+        (name: string) => {
+          const source = get(config.fields, name);
+          const field = source && {
+            ...cloneDeep(
+              pick(source, [
+                ...Object.keys(validations),
+                'required',
+                'min',
+                'max',
+                'minLength',
+                'maxLength',
+                'pattern'
+              ])
+            ),
+            disabled: source.disabled,
+            validate: captureValidator(
+              source.validate,
+              get(values, name),
+              values
+            )
+          };
+          return {name, field};
+        }
+      );
+      return async () => {
+        const errors: ValidationErrors = {};
+        for (const {name, field} of fields) {
+          if (!field || field.disabled) continue;
+          const value = get(values, name);
+          errors[name] = validateField(value, values, field, __);
+          const error = await validateFormValue(
+            field.validate,
+            value,
+            values,
+            __
+          );
+          if (error) errors[name].push(error);
+        }
+
+        try {
+          await validate?.(errors, values, context, config);
+        } catch (e) {
+          errors.customValidate = [
+            {
+              rule: 'custom',
+              msg: getFormErrorMessage(e, __('Form.validateFailed'))
+            }
+          ];
+        }
+
+        return {
           values,
-          __
-        );
-        if (error) errors[name].push(error);
-      }
-
-      try {
-        await validate?.(errors, values, context, config);
-      } catch (e) {
-        errors.customValidate = [
-          {
-            rule: 'custom',
-            msg: getFormErrorMessage(e, __('Form.validateFailed'))
-          }
-        ];
-      }
-
-      return {
-        values,
-        errors: formatErrors(errors)
+          errors: formatErrors(errors)
+        };
       };
-    },
-    [__, validate]
-  );
+    }
+    return Object.assign(
+      (values: any, context: any, config: any) =>
+        capture(values, context, config)(),
+      {capture}
+    );
+  }, [__, validate]);
 }
 
 export default useValidationResolver;

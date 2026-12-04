@@ -14,10 +14,11 @@ import {
   useFormContext,
   UseFormReturn,
   get,
-  useFormState
+  useFormState,
+  useWatch,
+  FormProvider
 } from 'react-hook-form';
-import useSubForm from '../hooks/use-sub-form';
-import {validateFormValue} from '../hooks/use-validation-resolver';
+import useSubForm, {useArrayValidation} from '../hooks/use-sub-form';
 import Button from './Button';
 import FormField, {FormFieldProps} from './FormField';
 import {Icon} from './icons';
@@ -120,6 +121,7 @@ export function InputTable({
   const tBodyRef = React.useRef<HTMLTableElement>(null);
   const tableRef = React.useRef<HTMLTableElement>(null);
   const subForms = React.useRef<Record<any, UseFormReturn>>({});
+  const rowIds = React.useRef<string[]>([]);
   const subFormRef = React.useCallback(
     (subform: UseFormReturn | null, id: string) => {
       if (subform) {
@@ -147,32 +149,20 @@ export function InputTable({
     finalRules.maxLength = maxLength;
   }
 
-  finalRules.validate = React.useCallback(
-    async (items: Array<any>, values: any) => {
-      const map = subForms.current;
-
-      const error = await validateFormValue(rules?.validate, items, values, __);
-      if (error) return error.msg;
-
-      for (const methods of Object.values(map)) {
-        let valid = false;
-        await methods.handleSubmit(() => {
-          valid = true;
-        })();
-
-        if (!valid) {
-          return __('validateFailed');
-        }
-      }
-    },
-    [rules?.validate, __]
+  finalRules.validate = useArrayValidation(
+    subForms,
+    rowIds,
+    rules?.validate,
+    __
   );
 
-  const {fields, append, update, remove} = useFieldArray({
+  const {fields, append, remove} = useFieldArray({
     control,
     name: name,
     rules: finalRules
   });
+  rowIds.current = fields.map(field => field.id);
+  const items = useWatch({control, name});
 
   if (!Array.isArray(columns)) {
     columns = [];
@@ -181,6 +171,8 @@ export function InputTable({
   const {errors} = useFormState({
     control
   });
+  const arrayError = get(errors, name);
+  const message = arrayError?.message || arrayError?.root?.message;
 
   const {getValues, setValue} = useFormContext();
 
@@ -240,7 +232,8 @@ export function InputTable({
                         control={control}
                         update={lightUpdate}
                         index={index}
-                        value={get(getValues(), `${name}.${index}`)}
+                        value={items?.[index]}
+                        getValue={() => getValues(`${name}.${index}`)}
                         rowId={field.id}
                         columns={columns}
                         translate={__}
@@ -307,8 +300,8 @@ export function InputTable({
       labelClassName={labelClassName}
       description={description}
       mode={mode}
-      hasError={!!errors[name]?.message}
-      errors={errors[name]?.message as any}
+      hasError={!!message}
+      errors={message}
     >
       {renderBody()}
     </FormField>
@@ -317,6 +310,7 @@ export function InputTable({
 
 export interface InputTableRowProps {
   value: any;
+  getValue?: () => any;
   rowId?: string;
   control: Control<any>;
   columns: Array<{
@@ -333,6 +327,7 @@ export interface InputTableRowProps {
 
 export const InputTableRow = React.memo(function InputTableRow({
   value,
+  getValue,
   rowId = value.id,
   columns,
   index,
@@ -347,8 +342,11 @@ export const InputTableRow = React.memo(function InputTableRow({
     indexRef.current = index;
   }, [index]);
 
-  const methods = useSubForm(value, translate, (data: any) =>
-    update(indexRef.current!, data)
+  const methods = useSubForm(
+    value,
+    translate,
+    (data: any) => update(indexRef.current!, data),
+    getValue
   );
   React.useEffect(() => {
     formRef?.(methods, rowId);
@@ -358,7 +356,7 @@ export const InputTableRow = React.memo(function InputTableRow({
   }, [methods, rowId, formRef]);
 
   return (
-    <>
+    <FormProvider {...methods}>
       {columns.map((item, colIndex) => (
         <td key={colIndex} className={item.className}>
           {item.tdRender(
@@ -371,7 +369,7 @@ export const InputTableRow = React.memo(function InputTableRow({
           )}
         </td>
       ))}
-    </>
+    </FormProvider>
   );
 });
 

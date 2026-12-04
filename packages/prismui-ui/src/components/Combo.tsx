@@ -76,10 +76,11 @@ import {
   useFormContext,
   UseFormReturn,
   get,
-  useFormState
+  useFormState,
+  useWatch,
+  FormProvider
 } from 'react-hook-form';
-import useSubForm from '../hooks/use-sub-form';
-import {validateFormValue} from '../hooks/use-validation-resolver';
+import useSubForm, {useArrayValidation} from '../hooks/use-sub-form';
 import Button from './Button';
 import FormField, {FormFieldProps} from './FormField';
 import {Icon} from './icons';
@@ -160,6 +161,7 @@ export function Combo({
   maxLength
 }: ComboProps) {
   const subForms = React.useRef<Record<any, UseFormReturn>>({});
+  const rowIds = React.useRef<string[]>([]);
   const subFormRef = React.useCallback(
     (subform: UseFormReturn | null, index: number, rowId?: string) => {
       const key = rowId ?? index;
@@ -185,32 +187,20 @@ export function Combo({
     finalRules.maxLength = maxLength;
   }
 
-  finalRules.validate = React.useCallback(
-    async (items: Array<any>, values: any) => {
-      const map = subForms.current;
-
-      const error = await validateFormValue(rules?.validate, items, values, __);
-      if (error) return error.msg;
-
-      for (const methods of Object.values(map)) {
-        let valid = false;
-        await methods.handleSubmit(() => {
-          valid = true;
-        })();
-
-        if (!valid) {
-          return __('validateFailed');
-        }
-      }
-    },
-    [rules?.validate, __]
+  finalRules.validate = useArrayValidation(
+    subForms,
+    rowIds,
+    rules?.validate,
+    __
   );
-  const {fields, append, update, remove} = useFieldArray({
+  const {fields, append, remove} = useFieldArray({
     control,
     name: name,
     shouldUnregister: true,
     rules: finalRules
   });
+  rowIds.current = fields.map(field => field.id);
+  const items = useWatch({control, name});
 
   const {getValues, setValue} = useFormContext();
 
@@ -240,7 +230,8 @@ export function Combo({
                 control={control}
                 update={lightUpdate}
                 index={index}
-                value={get(getValues(), `${name}.${index}`)}
+                value={items?.[index]}
+                getValue={() => getValues(`${name}.${index}`)}
                 rowId={field.id}
                 itemRender={itemRender}
                 translate={__}
@@ -286,6 +277,8 @@ export function Combo({
   const {errors} = useFormState({
     control
   });
+  const arrayError = get(errors, name);
+  const message = arrayError?.message || arrayError?.root?.message;
 
   return wrap === false ? (
     renderBody()
@@ -299,8 +292,8 @@ export function Combo({
       description={description}
       mode={mode}
       isRequired={isRequired}
-      hasError={!!errors[name]?.message}
-      errors={errors[name]?.message as any}
+      hasError={!!message}
+      errors={message}
     >
       {renderBody()}
     </FormField>
@@ -309,6 +302,7 @@ export function Combo({
 
 export interface ComboItemProps {
   value: any;
+  getValue?: () => any;
   control: Control<any>;
   itemRender: (
     methods: UseFormReturn,
@@ -324,6 +318,7 @@ export interface ComboItemProps {
 
 export function ComboItem({
   value,
+  getValue,
   itemRender,
   index,
   translate,
@@ -336,8 +331,11 @@ export function ComboItem({
   React.useLayoutEffect(() => {
     indexRef.current = index;
   }, [index]);
-  const methods = useSubForm(value, translate, (data: any) =>
-    update(indexRef.current!, data)
+  const methods = useSubForm(
+    value,
+    translate,
+    (data: any) => update(indexRef.current!, data),
+    getValue
   );
   React.useEffect(() => {
     formRef?.(methods, index, rowId);
@@ -365,7 +363,11 @@ export function ComboItem({
     );
   }
 
-  return <div className={cx('Combo-itemInner')}>{child}</div>;
+  return (
+    <FormProvider {...methods}>
+      <div className={cx('Combo-itemInner')}>{child}</div>
+    </FormProvider>
+  );
 }
 
 export default themeable(localeable(Combo));
