@@ -1200,6 +1200,7 @@ test('Renderer:Wizard step initFetchOn:true', async () => {
 });
 
 test('Renderer:Wizard validate', async () => {
+  const onInited = jest.fn();
   const {getByText, container} = render(
     amisRender(
       {
@@ -1208,6 +1209,11 @@ test('Renderer:Wizard validate', async () => {
         steps: [
           {
             title: 'Step 1',
+            onEvent: {
+              inited: {
+                actions: [{actionType: 'custom', script: onInited}]
+              }
+            },
             controls: [
               {
                 name: 'website',
@@ -1247,7 +1253,7 @@ test('Renderer:Wizard validate', async () => {
   );
 
   await waitFor(() => {
-    expect(getByText('下一步')).toBeInTheDocument();
+    expect(onInited).toHaveBeenCalledTimes(1);
   });
   fireEvent.click(getByText('下一步'));
 
