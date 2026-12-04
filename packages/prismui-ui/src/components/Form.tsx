@@ -4,7 +4,10 @@
 import React from 'react';
 import {themeable, ThemeProps} from 'prismui-core';
 import {useForm, UseFormReturn, FormProvider} from 'react-hook-form';
-import {useValidationResolver} from '../hooks/use-validation-resolver';
+import {
+  getFormErrorMessage,
+  useValidationResolver
+} from '../hooks/use-validation-resolver';
 import {localeable, LocaleProps} from 'prismui-core';
 import debounce from 'lodash/debounce';
 import {isObjectShallowModified} from 'prismui-core';
@@ -56,11 +59,19 @@ export function Form(props: FormProps) {
     };
   }, [props.onSubmit, onChange, defaultValues]);
   const submit = React.useMemo(
-    () =>
-      methods.handleSubmit(async values => {
-        await latestCallbacks.current.onSubmit?.(values);
-      }),
-    [methods.handleSubmit]
+    () => async (event?: React.BaseSyntheticEvent) => {
+      try {
+        await methods.handleSubmit(async values => {
+          await latestCallbacks.current.onSubmit?.(values);
+        })(event);
+      } catch (error) {
+        methods.setError('root.submit', {
+          type: 'submit',
+          message: getFormErrorMessage(error, props.translate('saveFailed'))
+        });
+      }
+    },
+    [methods.handleSubmit, methods.setError, props.translate]
   );
   const debouncedSubmit = React.useMemo(
     () => debounce(submit, 250, {leading: false, trailing: true}),

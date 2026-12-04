@@ -13,9 +13,11 @@ import {
   UseFieldArrayProps,
   useFormContext,
   UseFormReturn,
+  get,
   useFormState
 } from 'react-hook-form';
 import useSubForm from '../hooks/use-sub-form';
+import {validateFormValue} from '../hooks/use-validation-resolver';
 import Button from './Button';
 import FormField, {FormFieldProps} from './FormField';
 import {Icon} from './icons';
@@ -146,19 +148,15 @@ export function InputTable({
   }
 
   finalRules.validate = React.useCallback(
-    async (items: Array<any>) => {
+    async (items: Array<any>, values: any) => {
       const map = subForms.current;
 
-      if (typeof rules?.validate === 'function') {
-        const result = await rules.validate(items, undefined as any);
-        if (result) {
-          return result;
-        }
-      }
+      const error = await validateFormValue(rules?.validate, items, values, __);
+      if (error) return error.msg;
 
-      for (let key of Object.keys(map)) {
+      for (const methods of Object.values(map)) {
         let valid = false;
-        await map[key].handleSubmit(() => {
+        await methods.handleSubmit(() => {
           valid = true;
         })();
 
@@ -167,7 +165,7 @@ export function InputTable({
         }
       }
     },
-    [subForms]
+    [rules?.validate, __]
   );
 
   const {fields, append, update, remove} = useFieldArray({
@@ -184,20 +182,15 @@ export function InputTable({
     control
   });
 
-  const {trigger, setValue} = useFormContext();
+  const {getValues, setValue} = useFormContext();
 
   // useFieldArray 的 update 会更新行 id，导致重新渲染
   // 正在编辑中的元素失去焦点，所以自己写一个
   const lightUpdate = React.useCallback(
     (index: number, value: any) => {
-      // const arr = control._getFieldArray(name);
-      // arr[index] = {...value};
-      // control._updateFieldArray(name, arr);
-      // trigger(name);
-      // control._subjects.watch.next({});
       setValue(`${name}.${index}`, value);
     },
-    [control]
+    [name, setValue]
   );
 
   function renderBody() {
@@ -247,7 +240,8 @@ export function InputTable({
                         control={control}
                         update={lightUpdate}
                         index={index}
-                        value={field}
+                        value={get(getValues(), `${name}.${index}`)}
+                        rowId={field.id}
                         columns={columns}
                         translate={__}
                         classnames={cx}
@@ -323,6 +317,7 @@ export function InputTable({
 
 export interface InputTableRowProps {
   value: any;
+  rowId?: string;
   control: Control<any>;
   columns: Array<{
     tdRender: tdRenderFunc;
@@ -338,6 +333,7 @@ export interface InputTableRowProps {
 
 export const InputTableRow = React.memo(function InputTableRow({
   value,
+  rowId = value.id,
   columns,
   index,
   translate,
@@ -347,7 +343,7 @@ export const InputTableRow = React.memo(function InputTableRow({
   popOverContainer
 }: InputTableRowProps) {
   const indexRef = React.useRef(index);
-  React.useEffect(() => {
+  React.useLayoutEffect(() => {
     indexRef.current = index;
   }, [index]);
 
@@ -355,11 +351,11 @@ export const InputTableRow = React.memo(function InputTableRow({
     update(indexRef.current!, data)
   );
   React.useEffect(() => {
-    formRef?.(methods, value.id);
+    formRef?.(methods, rowId);
     return () => {
-      formRef?.(null, value.id);
+      formRef?.(null, rowId);
     };
-  }, [methods, value.id]);
+  }, [methods, rowId, formRef]);
 
   return (
     <>

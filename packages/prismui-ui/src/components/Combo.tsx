@@ -75,9 +75,11 @@ import {
   UseFieldArrayProps,
   useFormContext,
   UseFormReturn,
+  get,
   useFormState
 } from 'react-hook-form';
 import useSubForm from '../hooks/use-sub-form';
+import {validateFormValue} from '../hooks/use-validation-resolver';
 import Button from './Button';
 import FormField, {FormFieldProps} from './FormField';
 import {Icon} from './icons';
@@ -156,11 +158,12 @@ export function Combo({
 }: ComboProps) {
   const subForms = React.useRef<Record<any, UseFormReturn>>({});
   const subFormRef = React.useCallback(
-    (subform: UseFormReturn | null, index: number) => {
+    (subform: UseFormReturn | null, index: number, rowId?: string) => {
+      const key = rowId ?? index;
       if (subform) {
-        subForms.current[index] = subform;
+        subForms.current[key] = subform;
       } else {
-        delete subForms.current[index];
+        delete subForms.current[key];
       }
     },
     [subForms]
@@ -180,19 +183,15 @@ export function Combo({
   }
 
   finalRules.validate = React.useCallback(
-    async (items: Array<any>) => {
+    async (items: Array<any>, values: any) => {
       const map = subForms.current;
 
-      if (typeof rules?.validate === 'function') {
-        const result = await rules.validate(items, undefined as any);
-        if (result) {
-          return result;
-        }
-      }
+      const error = await validateFormValue(rules?.validate, items, values, __);
+      if (error) return error.msg;
 
-      for (let key of Object.keys(map)) {
+      for (const methods of Object.values(map)) {
         let valid = false;
-        await map[key].handleSubmit(() => {
+        await methods.handleSubmit(() => {
           valid = true;
         })();
 
@@ -201,7 +200,7 @@ export function Combo({
         }
       }
     },
-    [subForms]
+    [rules?.validate, __]
   );
   const {fields, append, update, remove} = useFieldArray({
     control,
@@ -210,20 +209,15 @@ export function Combo({
     rules: finalRules
   });
 
-  const {trigger, setValue} = useFormContext();
+  const {getValues, setValue} = useFormContext();
 
   // useFieldArray 的 update 会更新行 id，导致重新渲染
   // 正在编辑中的元素失去焦点，所以自己写一个
   const lightUpdate = React.useCallback(
     (index: number, value: any) => {
-      // const arr = control._getFieldArray(name);
-      // arr[index] = {...value};
-      // control._updateFieldArray(name, arr);
-      // trigger(name);
-      // control._subjects.watch.next({});
       setValue(`${name}.${index}`, value);
     },
-    [control]
+    [name, setValue]
   );
 
   function renderBody() {
@@ -243,7 +237,8 @@ export function Combo({
                 control={control}
                 update={lightUpdate}
                 index={index}
-                value={field}
+                value={get(getValues(), `${name}.${index}`)}
+                rowId={field.id}
                 itemRender={itemRender}
                 translate={__}
                 classnames={cx}
@@ -317,7 +312,8 @@ export interface ComboItemProps {
   index: number;
   translate: TranslateFn;
   classnames: ClassNamesFn;
-  formRef: (form: UseFormReturn | null, index: number) => void;
+  formRef: (form: UseFormReturn | null, index: number, rowId?: string) => void;
+  rowId?: string;
 }
 
 export function ComboItem({
@@ -327,21 +323,22 @@ export function ComboItem({
   translate,
   update,
   classnames: cx,
-  formRef
+  formRef,
+  rowId
 }: ComboItemProps) {
   const indexRef = React.useRef(index);
-  React.useEffect(() => {
+  React.useLayoutEffect(() => {
     indexRef.current = index;
   }, [index]);
   const methods = useSubForm(value, translate, (data: any) =>
     update(indexRef.current!, data)
   );
   React.useEffect(() => {
-    formRef?.(methods, index);
+    formRef?.(methods, index, rowId);
     return () => {
-      formRef?.(null, index);
+      formRef?.(null, index, rowId);
     };
-  }, [methods]);
+  }, [methods, index, rowId, formRef]);
 
   let child: any = itemRender(methods, index);
   if (child?.type === React.Fragment) {
