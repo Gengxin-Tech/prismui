@@ -1,11 +1,5 @@
 // Jest Snapshot v1, https://goo.gl/fbAQLP
 
-exports[`options:autoFill 1`] = `<div />`;
-
-exports[`options:autoFill 2`] = `<div />`;
-
-exports[`options:autoFill-merge 1`] = `<div />`;
-
 exports[`options:linkage 1`] = `
 <div>
   <form
@@ -73,6 +67,7 @@ exports[`options:linkage 1`] = `
     <div
       class="__PRISMUI_COMPONENT_CLASS_PREFIX__Form-item __PRISMUI_COMPONENT_CLASS_PREFIX__Form-item--normal"
       data-amis-name="b"
+      data-prismui-theme="cxd"
       data-role="form-item"
     >
       <label
@@ -200,6 +195,7 @@ exports[`options:linkage 2`] = `
     <div
       class="__PRISMUI_COMPONENT_CLASS_PREFIX__Form-item __PRISMUI_COMPONENT_CLASS_PREFIX__Form-item--normal"
       data-amis-name="b"
+      data-prismui-theme="cxd"
       data-role="form-item"
     >
       <label
@@ -328,6 +324,7 @@ exports[`options:linkage 3`] = `
     <div
       class="__PRISMUI_COMPONENT_CLASS_PREFIX__Form-item __PRISMUI_COMPONENT_CLASS_PREFIX__Form-item--normal"
       data-amis-name="b"
+      data-prismui-theme="cxd"
       data-role="form-item"
     >
       <label
@@ -437,6 +434,7 @@ exports[`options:linkage 4`] = `
     <div
       class="__PRISMUI_COMPONENT_CLASS_PREFIX__Form-item __PRISMUI_COMPONENT_CLASS_PREFIX__Form-item--normal"
       data-amis-name="b"
+      data-prismui-theme="cxd"
       data-role="form-item"
     >
       <label

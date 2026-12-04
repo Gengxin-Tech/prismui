@@ -58,6 +58,7 @@ exports[`Form:initData 1`] = `
     </div>
     <button
       class="__PRISMUI_COMPONENT_CLASS_PREFIX__Button __PRISMUI_COMPONENT_CLASS_PREFIX__Button--default __PRISMUI_COMPONENT_CLASS_PREFIX__Button--size-default"
+      data-prismui-theme="cxd"
       type="submit"
     >
       <span>
@@ -79,6 +80,7 @@ exports[`Form:initData:remote 1`] = `
 <div>
   <div
     class="__PRISMUI_COMPONENT_CLASS_PREFIX__Panel __PRISMUI_COMPONENT_CLASS_PREFIX__Panel--default __PRISMUI_COMPONENT_CLASS_PREFIX__Panel--form"
+    data-prismui-theme="cxd"
     data-role="container"
   >
     <div

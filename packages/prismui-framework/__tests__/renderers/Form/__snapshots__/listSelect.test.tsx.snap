@@ -4,6 +4,7 @@ exports[`Renderer:listSelect with image option & listClassName 1`] = `
 <div>
   <div
     class="__PRISMUI_COMPONENT_CLASS_PREFIX__Panel __PRISMUI_COMPONENT_CLASS_PREFIX__Panel--default __PRISMUI_COMPONENT_CLASS_PREFIX__Panel--form"
+    data-prismui-theme="cxd"
     data-role="container"
   >
     <div
@@ -119,6 +120,7 @@ exports[`Renderer:listSelect with multiple & clearable 1`] = `
 <div>
   <div
     class="__PRISMUI_COMPONENT_CLASS_PREFIX__Panel __PRISMUI_COMPONENT_CLASS_PREFIX__Panel--default __PRISMUI_COMPONENT_CLASS_PREFIX__Panel--form"
+    data-prismui-theme="cxd"
     data-role="container"
   >
     <div
@@ -150,6 +152,7 @@ exports[`Renderer:listSelect with multiple & clearable 1`] = `
         <div
           class="__PRISMUI_COMPONENT_CLASS_PREFIX__Form-item __PRISMUI_COMPONENT_CLASS_PREFIX__Form-item--normal"
           data-amis-name="select"
+          data-prismui-theme="cxd"
           data-role="form-item"
         >
           <label

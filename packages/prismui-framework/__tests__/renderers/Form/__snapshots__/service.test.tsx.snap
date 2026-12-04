@@ -4,6 +4,7 @@ exports[`Renderer:service 1`] = `
 <div>
   <div
     class="__PRISMUI_COMPONENT_CLASS_PREFIX__Panel __PRISMUI_COMPONENT_CLASS_PREFIX__Panel--default __PRISMUI_COMPONENT_CLASS_PREFIX__Panel--form"
+    data-prismui-theme="cxd"
     data-role="container"
   >
     <div
@@ -211,6 +212,7 @@ exports[`form:service:remoteData 1`] = `
     </div>
     <div
       class="__PRISMUI_COMPONENT_CLASS_PREFIX__Form-item __PRISMUI_COMPONENT_CLASS_PREFIX__Form-item--normal"
+      data-prismui-theme="cxd"
       data-role="form-item"
     >
       <button
@@ -288,6 +290,7 @@ exports[`form:service:remoteSchmea+data 1`] = `
     </div>
     <div
       class="__PRISMUI_COMPONENT_CLASS_PREFIX__Form-item __PRISMUI_COMPONENT_CLASS_PREFIX__Form-item--normal"
+      data-prismui-theme="cxd"
       data-role="form-item"
     >
       <button
@@ -342,6 +345,7 @@ exports[`form:service:super-remoteData 1`] = `
     </div>
     <div
       class="__PRISMUI_COMPONENT_CLASS_PREFIX__Form-item __PRISMUI_COMPONENT_CLASS_PREFIX__Form-item--normal"
+      data-prismui-theme="cxd"
       data-role="form-item"
     >
       <button
