@@ -16,6 +16,8 @@ import Form from 'prismui-ui/lib/components/Form';
 import InputJSONSchema from 'prismui-ui/lib/components/json-schema';
 import {MainStore} from 'prismui-editor-core/lib/store/editor';
 import {EditorManager} from 'prismui-editor-core/lib/manager';
+import {EditorDNDManager} from 'prismui-editor-core/dnd';
+import {EditorDNDManager as LegacyEditorDNDManager} from 'prismui-editor-core/lib/dnd';
 
 const results: string[] = [];
 const host = document.body.appendChild(document.createElement('main'));
@@ -51,6 +53,10 @@ async function update(callback: () => Promise<void>) {
 (globalThis as any).IS_REACT_ACT_ENVIRONMENT = true;
 
 async function run() {
+  await check(
+    () => Object.is(EditorDNDManager, LegacyEditorDNDManager),
+    'Editor aliases share the installed ESM entry'
+  );
   const model = observable({label: 'first'});
   class Parent extends React.Component<any> {
     helper() {
@@ -215,6 +221,84 @@ async function run() {
   await check(
     () => submitted.join(',') === 'newest,manual',
     'Dynamic autoSubmit and imperative submission'
+  );
+
+  let finish!: () => void;
+  const waiting = new Promise<void>(resolve => {
+    finish = resolve;
+  });
+  let completed = false;
+  let formState: any;
+  const stateChild = (value: any) => {
+    formState = value.formState;
+    return <span>{formState.isSubmitting ? 'Submitting' : 'Ready'}</span>;
+  };
+  await show(
+    <Form key="async-form" ref={ref} onSubmit={() => waiting}>
+      {stateChild}
+    </Form>
+  );
+  let submission!: Promise<any>;
+  await update(async () => {
+    submission = ref.current.submit();
+    submission.then(() => {
+      completed = true;
+    });
+  });
+  await check(
+    () => host.textContent === 'Submitting' && !completed,
+    'Imperative submit waits for the asynchronous callback'
+  );
+  await update(async () => {
+    finish();
+    await submission;
+  });
+  await check(
+    () => completed && !formState.isSubmitting,
+    'Asynchronous submission completes with settled form state'
+  );
+  const failure = new Error('Consumer submission failed');
+  await show(
+    <Form key="async-form" ref={ref} onSubmit={() => Promise.reject(failure)}>
+      {stateChild}
+    </Form>
+  );
+  let rejected: unknown;
+  await update(async () => {
+    try {
+      await ref.current.submit();
+    } catch (error) {
+      rejected = error;
+    }
+  });
+  await check(
+    () => rejected === failure && !formState.isSubmitting,
+    'Submission rejection reaches the imperative caller'
+  );
+  let invalidResult: unknown;
+  await show(
+    <Form key="validator-form" ref={ref} value={{name: 'invalid'}}>
+      {value => {
+        formState = value.formState;
+        void formState.isSubmitting;
+        value.register('name', {
+          validate: async () => {
+            throw new Error('Invalid consumer field');
+          }
+        });
+        return <span>{formState.errors.name?.message as string}</span>;
+      }}
+    </Form>
+  );
+  await update(async () => {
+    invalidResult = await ref.current.submit();
+  });
+  await check(
+    () =>
+      invalidResult === false &&
+      !formState.isSubmitting &&
+      host.textContent === 'Invalid consumer field',
+    'Rejected field validation becomes a settled field error'
   );
 
   const changes: string[] = [];

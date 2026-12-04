@@ -114,6 +114,12 @@ async function verify() {
     typeof require('prismui-framework/lib/renderers/Table2').TableRenderer,
     'function'
   );
+  for (const name of ['dnd', 'layout', 'locale', 'icons']) {
+    const short = `prismui-editor-core/${name}`;
+    const long = `prismui-editor-core/lib/${name}`;
+    assert.equal(require.resolve(short), require.resolve(long));
+    assert.strictEqual(require(short), require(long));
+  }
 
   const React = require('react');
   const {createRoot} = require('react-dom/client');
@@ -150,6 +156,33 @@ async function verify() {
   assert.equal(addedChildren, 0);
   stopObservingChildren();
   destroy(parent);
+  const {UniqueGroup} = require('prismui-core/lib/store/combo');
+  const unique = UniqueGroup.create({name: 'installed', itemsRef: childIds});
+  let removedUnique = 0;
+  let addedUnique = 0;
+  const stopUnique = observe(unique.itemsRef, change => {
+    if (change.type === 'splice') {
+      removedUnique += change.removedCount;
+      addedUnique += change.addedCount;
+    }
+  });
+  childIds.forEach(id => unique.removeItem({id}));
+  assert.equal(unique.itemsRef.length, 0);
+  assert.equal(removedUnique, childIds.length);
+  assert.equal(addedUnique, 0);
+  stopUnique();
+  destroy(unique);
+  const {
+    addStore,
+    getStoreById,
+    removeStore
+  } = require('prismui-core/lib/store/manager');
+  const managed = addStore(
+    StoreNode.create({id: 'installed-managed', storeType: 'test'})
+  );
+  removeStore(managed);
+  removeStore(managed);
+  assert.equal(getStoreById('installed-managed'), undefined);
   const {
     TableBodyBase
   } = require('prismui-framework/lib/renderers/Table/TableBody');
@@ -268,7 +301,7 @@ async function verify() {
   React.act(() => nativeRoot.unmount());
   dom.window.close();
   console.log(
-    'Installed tarballs: parser, i18n, child disposal, renderer exports, super.render and observable updates passed.'
+    'Installed tarballs: parser, i18n, child and unique disposal, manager cleanup, editor aliases, renderer exports, super.render and observable updates passed.'
   );
 }
 verify().catch(error => {

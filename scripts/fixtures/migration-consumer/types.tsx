@@ -23,6 +23,32 @@ import {
 } from 'prismui-framework/lib/renderers/CRUD';
 import {TableRendererBase} from 'prismui-framework/lib/renderers/Table';
 import {TableBodyBase} from 'prismui-framework/lib/renderers/Table/TableBody';
+import {Form, FormHandle, FormRef} from 'prismui-ui';
+import type * as ShortDnd from 'prismui-editor-core/dnd';
+import type * as LongDnd from 'prismui-editor-core/lib/dnd';
+import type * as ShortLayout from 'prismui-editor-core/layout';
+import type * as LongLayout from 'prismui-editor-core/lib/layout';
+import type * as ShortLocale from 'prismui-editor-core/locale';
+import type * as LongLocale from 'prismui-editor-core/lib/locale';
+import type * as ShortIcons from 'prismui-editor-core/icons';
+import type * as LongIcons from 'prismui-editor-core/lib/icons';
+
+export type EditorAliases = [
+  typeof ShortDnd,
+  typeof ShortLayout,
+  typeof ShortLocale,
+  typeof ShortIcons,
+  typeof LongDnd,
+  typeof LongLayout,
+  typeof LongLocale,
+  typeof LongIcons
+];
+const formRef = React.createRef<FormHandle>();
+const legacyFormRef: FormRef = {current: undefined};
+const uiForm = <Form ref={formRef} onSubmit={async () => {}} />;
+const legacyUiForm = <Form ref={legacyFormRef} onSubmit={() => 1} />;
+const submission: Promise<unknown> | undefined = formRef.current?.submit();
+const validation: Promise<string> | undefined = formRef.current?.validate();
 
 class CustomDialog extends DialogRendererBase {}
 class CustomDrawer extends DrawerRendererBase {}
@@ -78,5 +104,9 @@ export {
   payload,
   response,
   columns,
-  message
+  message,
+  uiForm,
+  legacyUiForm,
+  submission,
+  validation
 };

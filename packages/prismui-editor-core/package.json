@@ -5,11 +5,50 @@
   "main": "lib/index.js",
   "module": "esm/index.js",
   "types": "lib/index.d.ts",
+  "typesVersions": {
+    "*": {
+      "dnd": [
+        "lib/dnd/index.d.ts"
+      ],
+      "layout": [
+        "lib/layout/index.d.ts"
+      ],
+      "locale": [
+        "lib/locale/index.d.ts"
+      ],
+      "icons": [
+        "lib/icons/index.d.ts"
+      ],
+      "*": [
+        "*"
+      ]
+    }
+  },
   "exports": {
     ".": {
       "types": "./lib/index.d.ts",
       "require": "./lib/index.js",
       "import": "./esm/index.js"
+    },
+    "./dnd": {
+      "types": "./lib/dnd/index.d.ts",
+      "require": "./lib/dnd/index.js",
+      "import": "./esm/dnd/index.js"
+    },
+    "./layout": {
+      "types": "./lib/layout/index.d.ts",
+      "require": "./lib/layout/index.js",
+      "import": "./esm/layout/index.js"
+    },
+    "./locale": {
+      "types": "./lib/locale/index.d.ts",
+      "require": "./lib/locale/index.js",
+      "import": "./esm/locale/index.js"
+    },
+    "./icons": {
+      "types": "./lib/icons/index.d.ts",
+      "require": "./lib/icons/index.js",
+      "import": "./esm/icons/index.js"
     },
     "./lib/dnd": {
       "types": "./lib/dnd/index.d.ts",

@@ -113,7 +113,13 @@ writeFileSync(
   path.join(consumer, 'tsconfig.json'),
   JSON.stringify({compilerOptions: {}})
 );
-for (const file of ['types.tsx', 'runtime.cjs', 'browser.tsx']) {
+for (const file of [
+  'types.tsx',
+  'editor-imports.mts',
+  'runtime.cjs',
+  'imports.mjs',
+  'browser.tsx'
+]) {
   copyFileSync(
     path.join(repo, 'scripts/fixtures/migration-consumer', file),
     path.join(consumer, file)
@@ -139,6 +145,7 @@ for (const artifact of artifacts) {
   );
 }
 run(process.execPath, ['runtime.cjs'], consumer);
+run(process.execPath, ['imports.mjs'], consumer);
 for (const [module, resolution] of [
   ['commonjs', 'node'],
   ['Node16', 'Node16']
@@ -159,7 +166,8 @@ for (const [module, resolution] of [
       module,
       '--moduleResolution',
       resolution,
-      'types.tsx'
+      'types.tsx',
+      ...(module === 'Node16' ? ['editor-imports.mts'] : [])
     ],
     consumer
   );
