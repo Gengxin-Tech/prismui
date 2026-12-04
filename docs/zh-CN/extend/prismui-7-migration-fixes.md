@@ -289,3 +289,26 @@ MST 固定版本后的同机卸载复测如下，两个版本都使用已经修�
 | 7,200 | 13.22 秒 | 16.06 秒 | 7,200 / 0 |
 
 耗时受机器负载影响，稳定性断言使用实际数组移除与添加次数。完整日志、浏览器结果、模块来源、基准 JSON 和本轮源码补丁保存在 `output/release-readiness-fixes/`。
+
+## 发布候选的表单与异步生命周期修复
+
+本轮修复 `b86f3da3b` 后续审查确认的 9 项问题，并覆盖同类的树节点、provider 和初始化衔接问题。版本继续使用 `7.0.1`。修复沿用现有组件和 Store API，独立消费检查增加 RootRenderer、日期派生插件、Markdown 的公开深路径。
+
+| 范围 | 修复后的行为 |
+| --- | --- |
+| UI Form 的异步校验 | 一次提交先捕获数据与字段规则，父数组规则、子行和嵌套子数组使用同一份快照。校验等待期间的编辑进入后续提交。日期递归复制，File 等浏览器对象保留引用 |
+| Combo、InputTable 的数据同步 | 父级 setValue、reset 和行替换同步到子表单。子行按实际变更路径写回父级当前行，保留未渲染的嵌套属性，数组整体替换，保留 null 等显式值。批量子表单 reset 保留未注册的业务元数据 |
+| 数组错误展示 | 按完整字段路径读取错误，同时展示 RHF submit 的 message 与 trigger 的 root.message。已移除或已编辑行的旧快照校验结果停止回写行内错误 |
+| autoSubmit | 原生提交同步阻止默认导航，点击或 Enter 立即提交并取消尚未执行的自动提交计时器。watch 自动提交继续使用 debounce，命令式提交保留 Promise 错误合同 |
+| 请求发起与回调 | 取消函数、beforeSend、onSuccess、onFailed 等外部回调之后复核请求归属，过期操作停止继续发起请求、通知或修改新操作的 loading |
+| 远程选项与字段校验 | WithRemoteConfig、FormItem 的整组选项、validateApi、autoFill 各自跟踪请求归属。最新调用接纳结果，值或验证配置变化后旧校验失效。逻辑 dispose 即取消活动请求，物理销毁负责幂等清理 |
+| 树节点懒加载 | 兄弟节点可以并发，同节点新调用替代旧调用。根选项替换使旧节点请求失效，完成时重新定位当前节点。左侧关联选项与路径展开复用同一加载逻辑，保留只有 label 的既有选项用法 |
+| renderer 完成链 | Service、Form 及选项 renderer 将请求归属延续到完成事件、provider、初始化钩子、反馈、跳转、reload 和轮询。最新有效响应继续完成初始化，空 schema 数据保留正常完成事件 |
+| provider 与 WebSocket | 按事件登记 provider 调用，旧 setData 失效。异步返回的过期清理函数立即执行一次，替换或卸载先使调用失效再清理。WebSocket 保留关闭句柄，旧连接回调失效。Service reload 的 data/schema provider 事件与对应 API 一致 |
+| 公开声明 | RootRenderer 显式返回消费方 React.ReactNode，日期插件 scaffold 使用 Schema 合同。Markdown 在声明构建出口明确 ESM 类型解析模式，源文件继续兼容现有 SWC 与 Prettier |
+
+请求跟踪的内部状态通过 options 传递到 renderer，在调用环境 fetcher 前移除内部标识。HTTP 请求发出后继续遵循现有服务端接口合同。新增的失效检查覆盖尚未发出的旧操作及客户端后续处理。
+
+修复提交按表单数据、请求 Store、renderer/provider、初始化兼容和公开声明组织。回退可依次 revert 本节对应提交，恢复此前的候选制品与消费方锁文件。本轮沿用现有数据结构。
+
+本轮回归、构建与独立消费证据保存在 `output/release-candidate-audit/`。
