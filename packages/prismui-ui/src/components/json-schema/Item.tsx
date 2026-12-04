@@ -18,31 +18,28 @@ export function InputJSONSchemaItem(props: InputJSONSchemaItemProps, ref: any) {
   });
 
   const schema = props.schema;
-  const formua = props.formula;
+  const formula = props.formula;
+  const inputSettings = React.useMemo(() => {
+    const settings = {type: 'text' as const, ...formula?.inputSettings};
+    if (schema.type === 'number' || schema.type === 'integer') {
+      settings.type = 'number';
+    } else if (schema.type === 'boolean') {
+      settings.type = 'boolean';
+    }
+    return settings;
+  }, [formula?.inputSettings, schema.type]);
   if (schema.type === 'object') {
     return <InputJSONSchemaObject {...props} ref={childRef} />;
   } else if (schema.type === 'array') {
     return <InputJSONSchemaArray {...props} />;
   } else if (props.renderValue) {
     return props.renderValue(props.value, props.onChange, schema, props);
-  } else if (formua) {
-    const inputSettings = React.useMemo(() => {
-      const inputSettings: any = {
-        ...formua.inputSettings
-      };
-
-      if (schema.type === 'number' || schema.type === 'integer') {
-        inputSettings.type = 'number';
-      } else if (schema.type === 'boolean') {
-        inputSettings.type = 'boolean';
-      }
-      return inputSettings;
-    }, [formua.inputSettings, schema.type]);
+  } else if (formula) {
     return (
       <FormulaPicker
         mode="input-group"
         mixedMode={true}
-        {...formua}
+        {...formula}
         inputSettings={inputSettings}
         value={props.value ?? schema.default}
         onChange={props.onChange}

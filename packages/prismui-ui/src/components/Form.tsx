@@ -2,7 +2,7 @@
  * @file 给组件用的，渲染器里面不要用这个
  */
 import React from 'react';
-import {noop, themeable, ThemeProps} from 'prismui-core';
+import {themeable, ThemeProps} from 'prismui-core';
 import {useForm, UseFormReturn, FormProvider} from 'react-hook-form';
 import {useValidationResolver} from '../hooks/use-validation-resolver';
 import {localeable, LocaleProps} from 'prismui-core';
@@ -39,26 +39,39 @@ export function Form(props: FormProps) {
     defaultValues: defaultValues,
     resolver: useValidationResolver(props.translate, props.onValidate)
   });
-  let onSubmit = React.useRef<(data: any) => void>(
-    methods.handleSubmit(props.onSubmit || noop)
+  const latestCallbacks = React.useRef({
+    onSubmit: props.onSubmit,
+    onChange,
+    defaultValues
+  });
+  React.useLayoutEffect(() => {
+    latestCallbacks.current = {
+      onSubmit: props.onSubmit,
+      onChange,
+      defaultValues
+    };
+  }, [props.onSubmit, onChange, defaultValues]);
+  const submit = React.useMemo(
+    () =>
+      methods.handleSubmit(values =>
+        latestCallbacks.current.onSubmit?.(values)
+      ),
+    [methods.handleSubmit]
   );
-  if (autoSubmit) {
-    onSubmit = React.useRef(
-      debounce(methods.handleSubmit(props.onSubmit || noop), 250, {
-        leading: false,
-        trailing: true
-      })
-    );
-
-    React.useEffect(() => {
-      const subscriber = methods.watch(onSubmit.current);
-      return () => {
-        subscriber.unsubscribe();
-        // debounce 后需要销毁
-        (onSubmit.current as any)?.cancel?.();
-      };
-    }, []);
-  }
+  const debouncedSubmit = React.useMemo(
+    () => debounce(submit, 250, {leading: false, trailing: true}),
+    [submit]
+  );
+  const onSubmit = autoSubmit ? debouncedSubmit : submit;
+  React.useEffect(() => {
+    if (!autoSubmit) return;
+    const subscriber = methods.watch(() => debouncedSubmit());
+    return () => {
+      subscriber.unsubscribe();
+      debouncedSubmit.cancel();
+    };
+  }, [autoSubmit, methods.watch, debouncedSubmit]);
+  React.useEffect(() => () => debouncedSubmit.cancel(), [debouncedSubmit]);
   React.useEffect(() => {
     if (value && isObjectShallowModified(value, methods.getValues(), false)) {
       Object.keys(value).forEach(key => {
@@ -66,14 +79,17 @@ export function Form(props: FormProps) {
       });
     }
   }, [value]);
-  if (onChange) {
-    React.useEffect(() => {
-      const subscriber = methods.watch((value, info) => {
-        onChange({...defaultValues, ...value});
+  const hasChangeHandler = Boolean(onChange);
+  React.useEffect(() => {
+    if (hasChangeHandler) {
+      const subscriber = methods.watch(value => {
+        const {onChange, defaultValues} = latestCallbacks.current;
+        onChange?.({...defaultValues, ...value});
       });
       return () => subscriber.unsubscribe();
-    }, [onChange]);
-  }
+    }
+    return undefined;
+  }, [hasChangeHandler, methods.watch]);
 
   React.useImperativeHandle(
     props.forwardRef,
@@ -83,7 +99,7 @@ export function Form(props: FormProps) {
           new Promise<any>(resolve => {
             methods.handleSubmit(
               values => {
-                props.onSubmit?.(values);
+                latestCallbacks.current.onSubmit?.(values);
                 resolve(values);
               },
               e => resolve(e.customValidate?.message || false)
@@ -104,21 +120,17 @@ export function Form(props: FormProps) {
           })
       };
     },
-    []
+    [methods.handleSubmit, props.translate]
   );
 
   return (
     <FormProvider {...methods}>
-      <form
-        className={cx('Form', className)}
-        onSubmit={onSubmit.current}
-        noValidate
-      >
+      <form className={cx('Form', className)} onSubmit={onSubmit} noValidate>
         {/* 实现回车自动提交 */}
         <input type="submit" style={{display: 'none'}} />
         {props.children?.({
           ...methods,
-          onSubmit: onSubmit.current
+          onSubmit
         })}
       </form>
     </FormProvider>

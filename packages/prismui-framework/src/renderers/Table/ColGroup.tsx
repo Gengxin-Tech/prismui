@@ -14,7 +14,7 @@ export function ColGroup({
   columns: Array<IColumn>;
   store: ITableStore;
 }) {
-  const domRef = React.createRef<HTMLTableColElement>();
+  const domRef = React.useRef<HTMLTableColElement>(null);
 
   React.useEffect(() => {
     const table = domRef.current!.parentElement!;
@@ -50,7 +50,7 @@ export function ColGroup({
     return () => {
       observer.disconnect();
     };
-  }, [columns.length]);
+  }, [columns.length, store]);
 
   // 解决 chrome 91 以下版本的设置 colgroup>col 的 width 属性无效的问题
   // 低版本同时设置 thead>th
@@ -58,8 +58,8 @@ export function ColGroup({
   // Before Chrome 91, min-width was ignored on COL elements. 91 no longer ignores it.
   //
   // 同时 safari 也存在类似问题，设置 colgroup>col 的 width 属性无效
-  if (isSafari || (typeof chromeVersion === 'number' && chromeVersion < 91)) {
-    React.useEffect(() => {
+  React.useEffect(() => {
+    if (isSafari || (typeof chromeVersion === 'number' && chromeVersion < 91)) {
       if (domRef.current) {
         const ths = [].slice.call(
           domRef.current.parentElement!.querySelectorAll(
@@ -95,8 +95,15 @@ export function ColGroup({
           th.style.cssText = style;
         });
       }
-    }, columns.map(column => column.width).concat(store.columnWidthReady as any));
-  }
+    }
+  }, [
+    JSON.stringify(
+      columns.map(column => [column.index, column.width, column.pristine.width])
+    ),
+    store.columnWidthReady,
+    store.tableLayout,
+    store
+  ]);
 
   return (
     <colgroup ref={domRef}>

@@ -63,10 +63,6 @@ export default function Cell({
   testIdBuilder,
   offset
 }: CellProps) {
-  if (column.name && item.rowSpans[column.name] === 0) {
-    return null;
-  }
-
   const [style, stickyClassName]: any = React.useMemo(() => {
     const style = {...column.pristine.style};
     const [stickyStyle, stickyClassName] = store.getStickyStyles(
@@ -74,13 +70,13 @@ export default function Cell({
       store.filteredColumns
     );
     return [Object.assign(style, stickyStyle), stickyClassName];
-  }, [store.filteredColumns.length]);
+  }, [column.pristine, column.fixed, store.filteredColumns]);
 
   const onCheckboxChange = React.useCallback(
     (value: boolean, shiftKey?: boolean) => {
       onCheck?.(item, value, shiftKey);
     },
-    []
+    [onCheck, item]
   );
 
   let [prefix, affix, addtionalClassName] = React.useMemo(() => {
@@ -161,16 +157,25 @@ export default function Cell({
   // 根据条件缓存 data，避免孩子重复渲染
   const hasCustomTrackExpression =
     typeof column.pristine.trackExpression !== 'undefined';
-  const trackExpression = hasCustomTrackExpression
-    ? column.pristine.trackExpression
-    : React.useMemo(() => buildTrackExpression(column.pristine), []);
+  const trackExpression = React.useMemo(
+    () =>
+      hasCustomTrackExpression
+        ? column.pristine.trackExpression
+        : buildTrackExpression(column.pristine),
+    [column.pristine]
+  );
   const data = React.useMemo(
     () => item.locals,
     [
+      column.pristine,
       hasCustomTrackExpression ? '' : JSON.stringify(item.locals),
       evalTrackExpression(trackExpression, item.locals)
     ]
   );
+
+  if (column.name && item.rowSpans[column.name] === 0) {
+    return null;
+  }
 
   const finalCanAccessSuperData =
     column.pristine.canAccessSuperData ?? canAccessSuperData;

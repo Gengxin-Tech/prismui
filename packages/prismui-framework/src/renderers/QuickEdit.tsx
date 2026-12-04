@@ -768,17 +768,13 @@ export function InlineFormItem(
     canAccessSuperData
   } = props;
 
-  canAccessSuperData &&
-    React.useEffect(() => {
-      const value = getPropValue(props);
-
-      if (
-        value &&
-        value !== getPropValue({...props, canAccessSuperData: false})
-      ) {
-        onChange(value);
-      }
-    }, []);
+  const value = getPropValue(props);
+  const localValue = getPropValue({...props, canAccessSuperData: false});
+  React.useEffect(() => {
+    if (canAccessSuperData && value && value !== localValue) {
+      onChange(value);
+    }
+  }, [canAccessSuperData, value, localValue, onChange]);
 
   return render('inline-form-item', schema, {
     mode: 'normal',
