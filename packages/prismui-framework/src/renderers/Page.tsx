@@ -10,6 +10,7 @@ import {
   Renderer,
   RendererProps,
   filterTarget,
+  getThemeScopeProps,
   setReactRef,
   setThemeClassName
 } from 'prismui-core';
@@ -1065,6 +1066,7 @@ export default class Page extends React.Component<PageProps> {
     return (
       <div
         ref={this.setRootRef}
+        {...getThemeScopeProps(this.props.theme)}
         className={cx(
           `Page`,
           hasAside ? `Page--withSidebar` : '',

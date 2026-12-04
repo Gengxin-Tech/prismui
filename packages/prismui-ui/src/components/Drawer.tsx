@@ -15,7 +15,6 @@ import Portal from 'react-overlays/Portal';
 import {Icon} from './icons';
 import {current, addModal, removeModal} from './ModalManager';
 import {
-  applyThemeScope,
   ClassNamesFn,
   getThemeScope,
   getStableClassName,
@@ -93,6 +92,7 @@ export class Drawer extends React.Component<DrawerProps, DrawerState> {
   }
 
   componentDidUpdate(prevProps: DrawerProps) {
+    this.syncPortalThemeScope();
     if (prevProps.contentDomRef !== this.props.contentDomRef) {
       setReactRef(prevProps.contentDomRef, null);
       setReactRef(this.props.contentDomRef, this.contentDom);
@@ -177,11 +177,23 @@ export class Drawer extends React.Component<DrawerProps, DrawerState> {
     }, 200);
   };
 
+  syncPortalThemeScope() {
+    getScopedContainerWithFullscreen(
+      this.props.container,
+      getThemeScope(this.props.theme),
+      scope => (this.portalThemeScope = scope)
+    )();
+    const scope = this.portalThemeScope;
+    if (this.modalDom && scope) {
+      this.modalDom.setAttribute(scope.attribute, scope.value);
+    }
+  }
+
   modalRef = (ref: any) => {
     this.modalNodeRef.current = ref;
     this.modalDom = ref;
     if (ref) {
-      applyThemeScope(ref as HTMLElement, this.portalThemeScope);
+      this.syncPortalThemeScope();
       addModal(this);
       (ref as HTMLElement).classList.add(
         getStableClassName(this.props.classnames, `Modal--${current()}th`)

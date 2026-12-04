@@ -6,7 +6,6 @@
 
 import React from 'react';
 import {
-  applyThemeScope,
   getThemeScope,
   resolveOverlayContainer,
   setReactRef,
@@ -65,6 +64,7 @@ export class PopUp extends React.PureComponent<PopUpPorps> {
     onConfirm: () => {}
   };
   componentDidUpdate(prevProps: PopUpPorps) {
+    this.syncPortalThemeScope();
     if (prevProps.forwardedRef !== this.props.forwardedRef) {
       setReactRef(prevProps.forwardedRef, null);
       setReactRef(this.props.forwardedRef, this.popupRef.current);
@@ -111,11 +111,20 @@ export class PopUp extends React.PureComponent<PopUpPorps> {
 
   popupRef: React.MutableRefObject<HTMLDivElement | null> = {current: null};
 
+  syncPortalThemeScope() {
+    this.getScopedContainer();
+    const node = this.popupRef.current;
+    const scope = this.portalThemeScope;
+    if (node && scope) {
+      node.setAttribute(scope.attribute, scope.value);
+    }
+  }
+
   setPopupRef = (ref: HTMLDivElement | null) => {
     this.popupRef.current = ref;
     setReactRef(this.props.forwardedRef, ref);
     if (ref) {
-      applyThemeScope(ref, this.portalThemeScope);
+      this.syncPortalThemeScope();
     }
   };
 
