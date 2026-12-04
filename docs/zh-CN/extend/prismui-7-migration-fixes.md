@@ -1,0 +1,194 @@
+---
+title: PrismUI 7.0 迁移修复与验证
+---
+
+本次修复以 `8e1c39295756aa50bf209aab96be177143e0f8db` 为基点，覆盖 Ouroboros 迁移中确认的 PrismUI 构建、扩展、主题、编辑器和表格问题。当前 tarball 仍标记为 `7.0.0`，供本地消费验证；正式发布需要选择尚未发布的新版本号。
+
+## 修复范围
+
+| 问题                                  | 修复位置                                                                   | 约束与验证                                                                                                                 |
+| ------------------------------------- | -------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------- |
+| 辅助包声明的入口未进入 tarball        | `prismui-postcss`、`prismui-i18n-runtime` 的 `build.mjs` 和 `package.json` | `prepack` 实际构建；检查运行和类型入口；PostCSS 在无 Node 全局对象的 VM 中解析 CSS；两包分别重复打包并比对 integrity       |
+| React 19 下继承已观察的 renderer      | framework 的 Dialog、Drawer、Service、InputTable、TableBody                | 导出未装饰基类，保留原注册组件及观察行为；CRUD、Table 复用已有基类；验证覆盖 `render`、`super.render()` 和 observable 更新 |
+| Table 目录深路径被映射到不存在的文件  | framework `package.json`                                                   | 为 `lib/renderers/Table` 明确声明 CJS、ESM 和类型入口                                                                      |
+| Page 与 portal 更新后的主题作用域失配 | framework Page；UI Modal、Drawer、PopUp                                    | Page 的真实根 DOM 带主题属性；portal 首次挂载及更新时同步自己的节点，按既有容器与全屏解析规则读取主题，不改写宿主节点      |
+| 子编辑器上下文冻结或进入快照          | editor-core `store/editor.ts`                                              | `subEditorContext` 使用 volatile，保留活跃 host Store 与回调；关闭时清除；序列化快照不包含它                               |
+| 暗色组件图标透明路径被填充            | editor-core `scss/editor.scss`                                             | 移除覆盖全部 `path` 的填色规则，继续由 SVG 容器继承主题色；Chrome 验证普通和激活状态下透明路径均为 `none`                  |
+| Monarch 字符集合中的非法范围          | editor `SingleThemeCssCode.tsx`                                            | 连字符放在集合开头；读取实际语言配置并编译规则，覆盖运算符和普通字符                                                       |
+| 扩展声明比实际合同更窄                | core `env.tsx`；framework CRUD、Table                                      | `blockRouting` 回调允许省略目标及异步返回；CRUD 高度默认值允许子类设为 `undefined`；合并单元格返回类型包含 `null`          |
+| 宽表冗余样式与滚动读取                | core Table Store；framework Table                                          | 按消费者输出宽度变量；普通表格滚动跳过几何读取；验证独立表头同步、固定列边缘状态及内置列宽度依赖                           |
+
+继承基类的路径与注册方式见[自定义 React 组件](./custom-react.md#继承内置-rendererreact-19)。业务适配层中的数字格式、缺省模板、条件类名和原生选区问题，以及 React DOM 开发态诊断补丁，不包含在本次 PrismUI 修复中。
+
+## 同类问题修复
+
+沿编辑器状态、注册入口、动态配置、发布入口和错误分发继续检查后，补齐以下六类修复。
+
+| 问题                                             | 修复位置                                                              | 修复后的行为                                                                                                                                                                             |
+| ------------------------------------------------ | --------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 编辑器临时上下文持有活跃节点和回调               | editor-core `store/editor.ts`                                         | `scaffoldForm`、`popOverForm`、`modalForm` 与 `subEditorContext` 均使用浅观察的 volatile 状态，替换上下文时通知观察者，关闭和销毁时释放引用，快照只记录可持久化状态                      |
+| 注册 renderer 改写原始类，失败的覆盖污染现有注册 | core `factory.tsx`、`renderers/Item.tsx`、`utils/observeComponent.ts` | 每次为带 Store 的类创建独立观察子类，保留原始继承关系、方法、getter 和 observable 更新。同一原始类可多次注册，覆盖操作在包装成功后提交                                                   |
+| 动态配置改变 Hook 顺序或沿用旧回调               | framework Table Cell、ColGroup、QuickEdit，UI Form、JSON Schema Item  | Hook 固定调用，列 schema 更新时重算追踪表达式和样式。Form 的提交与变更订阅读取当前已提交的回调，待执行的自动提交可沿用新回调，关闭自动提交或卸载时取消排队任务                           |
+| 声明和资源虽已发布，`exports` 却无法解析         | core、framework、UI、Office、editor-core 的 manifest 和 Rollup 配置   | 补齐 `types` 条件、带扩展名的 JS 路径、目录 `index` 入口及 CSS/SCSS 路径。editor-core 保留模块目录，公开的目录 barrel 作为显式构建入口                                                   |
+| 平面、嵌套和未匹配字段的错误合同不同             | core `types.ts`、Form renderer、FormStore、FormItemStore              | 统一公开 `FormErrorMessage`、`FormErrorValue`、`FormErrors`，通过 ID、name 或嵌套路径分发时保留消息和 `rule`，未匹配字段逐条进入表单摘要。清错、重置和清空均移除摘要错误并恢复相应有效性 |
+| 错误分发删除调用方对象的键，冻结对象会中途抛错   | core FormStore `setFormItemErrors`                                    | 只读取错误对象和只读消息数组，允许冻结对象复用，表单摘要由本次未匹配的消息重新生成                                                                                                       |
+
+表单错误支持单条字符串、单条 `{msg, rule?}` 或二者组成的只读数组。例如，以下对象可以多次传给 `form.setErrors(errors, 'external')`。
+
+```ts
+const errors = Object.freeze({
+  'name': '名称已存在',
+  'profiles[0].email': Object.freeze([
+    {msg: '邮箱必填', rule: 'required'},
+    {msg: '邮箱重复', rule: 'unique'}
+  ]),
+  'removedField': {msg: '该字段已被移除'}
+});
+```
+
+字段错误继续使用原有替换和 tag 语义。未匹配消息的摘要在每次 `setErrors` 后替换，传入空对象会清除摘要。`clearErrors()`、Store 的 `reset()` 和 `clear()` 同时清除字段错误与摘要。
+
+观察包装通过 `Reflect.construct` 调用原始构造函数，并为包装函数建立独立的静态与实例继承链。发布包的 ES5 输出因此可以接收消费方保留原生语法的 React 类。安装消费测试直接使用原生 `class` 注册父类、子类和重复类型，覆盖构造、`super.render()`、getter 及 observable 更新。
+
+目录入口覆盖 core 的 `store`、`utils`、`actions`，framework 的 `Table`、`Table2`，UI 的 `components`、`hooks`、`utils` 及其组件目录，editor-core 的 `dnd`、`layout`、`locale`、`icons`。这些入口使用既有 `包名/lib/目录` 形式，分别解析到 CJS、ESM 和声明文件。UI 的主题 CSS 与 helper CSS、UI 和 editor-core 的 SCSS，以及 Office 的 `dist` 资源使用各自已发布的实际文件。
+
+## 表格不变量与性能证据
+
+`TableStore.buildStyles(style)` 默认仍输出全部列宽，兼容已有调用者。Table renderer 在 `affixHeader && !autoFillHeight` 时需要独立表头的全部宽度，其余模式只输出固定列和 `__checkme`、`__dragme`、`__expandme` 的宽度。这些变量仍被 `getStickyStyles` 的偏移计算使用。已有普通列的 `<col>` 宽度设置保持原路径。
+
+自定义 Table 如果额外消费普通列的宽度变量，应显式调用 `store.buildStyles(style)` 保留全部变量。
+
+| 场景                                 | 原路径                          | 修复路径                                    |
+| ------------------------------------ | ------------------------------- | ------------------------------------------- |
+| 10 / 100 / 1000 个普通列，无独立表头 | 10 / 100 / 1000 个列宽 CSS 变量 | 0 / 0 / 0 个列宽 CSS 变量，保留表头高度变量 |
+| 有固定列或内置粘性列                 | 输出全部列宽                    | 保留所有粘性偏移所依赖的列宽                |
+| 独立吸顶表头                         | 输出全部列宽                    | 输出全部列宽，并同步水平滚动                |
+| 无固定列、无独立表头的滚动           | 读取 `scrollLeft`               | 在读取滚动与尺寸属性前返回                  |
+
+这里验证的是样式输出数量与几何读取次数，不将其换算为特定机器上的 FPS 或总耗时收益。固定列仍读取尺寸，以维护左右边缘的阴影状态。
+
+### 宽表卸载子 Store 的数组协调开销
+
+Ouroboros 第四轮的 `numeric-121.cpuprofile` 采样时长为 20.53 秒，其中 `disposeModel` 包含 10.61 秒，`removeChildId` 包含 10.01 秒，后者内部的 MST `reconcileArrayChildren` 包含 6.73 秒。这些时间存在调用包含关系。触发场景为只读虚拟表体先测量全部 121×30 个 `static-number` 单元格，再卸载离屏行。
+
+`prismui-core/src/store/node.ts` 原先对每次子节点释放执行 `childrenIds.filter` 和 `childrenIds.replace`，反复删除和重新添加存活的兄弟 ID。修复后使用 MST 支持的局部 `splice`，并继续查找同名 ID，以保留移除全部重复项的行为。最后仍执行原有的延迟处置检查，覆盖未找到 ID 时已标记处置且为空的父节点。
+
+以下微基准使用 Node 24.22.3、MST 7.4.0，正序逐个移除 ID，计时排除节点初始化。观测器在两个版本中均统计实际的数组变更数量。
+
+| 子 ID 数量 | 原实现耗时 | 修复后耗时 | 原实现删除 / 添加次数   | 修复后删除 / 添加次数 |
+| ---------- | ---------- | ---------- | ----------------------- | --------------------- |
+| 3,630      | 16.36 秒   | 4.12 秒    | 6,590,265 / 6,586,635   | 3,630 / 0             |
+| 7,200      | 68.99 秒   | 16.00 秒   | 25,923,600 / 25,916,400 | 7,200 / 0             |
+
+该基准测量 StoreNode 的批量 ID 删除，平台整页耗时还包含渲染、测量和实际模型销毁。有序数组仍需查找和更新后缀索引，正序清空的整体成本仍会随兄弟节点数量增长。3,630 项修复后 CPU profile 中，`removeChildId` 调用链的 `reconcileArrayChildren` 采样降至 0 毫秒，保留数组索引维护等成本。
+
+13 项新增回归覆盖首、中、尾删除后的顺序，局部 patch，重复 ID 和重复删除，空列表与未找到 ID，父先卸载和子先卸载，祖先关系清理，父节点只销毁一次，以及 Dialog、Drawer 的即时销毁规则。批量回归同时覆盖直接删除和经 Store manager 释放已注册子节点，使用删除与添加次数确定工作量，测试不依赖机器耗时阈值。独立安装消费用例也检查 256 项删除只发生 256 次移除、0 次添加。
+
+原始基准结果、修复后结果、CPU profile、基准脚本和独立源码补丁位于 `output/store-node-disposal/`。在仓库根目录执行以下命令可重跑当前编译产物的基准。
+
+```bash
+node output/store-node-disposal/benchmark.cjs 3630 forward
+node output/store-node-disposal/benchmark.cjs 7200 forward
+```
+
+本轮重新构建 core 的 CJS、ESM 与 framework 的 SDK，10 个 tarball 的清单、SHA-256 和独立消费目录记录在 `output/store-node-disposal/packages/artifacts.json`。独立安装中的 CommonJS 行为检查及传统 Node、Node16 两种严格声明检查通过。平台端的整页回归由迁移工作区接入这组制品后执行。
+
+## 复验
+
+本轮环境为 Node 24.22.3、npm 12.2.2、React / React DOM 19.3.1、MobX 6.16.1、mobx-react 9.2.2、MST 7.4.0、TypeScript 5.9.3。仓库根目录完整 Jest 以 `--ci --maxWorkers=2` 执行，291 个测试套件、1936 项测试、649 个快照全部通过，无跳过用例，未启用快照更新。发布入口检查的 5 项测试、独立 PostCSS 测试、类型检查、格式检查和修改文件的 stylelint 通过。正式构建仍有循环依赖、Sass 弃用、编辑器 i18n 语料缺失等警告。
+
+在仓库根目录安装依赖后执行：
+
+```bash
+npm run release:prismui:build
+npm run typecheck
+node node_modules/jest/bin/jest.js --ci --maxWorkers=2
+node --test scripts/__tests__/package-entries.test.mjs
+npm test --workspace prismui-postcss
+npm run release:prismui:pack -- --skip-registry
+node scripts/verify-migration-packages.mjs
+```
+
+最后一个命令真正打包 10 个运行与编辑器包，逐一核对入口，然后在仓库外的系统临时目录安装这些 tarball，隔离仓库的源码别名与依赖解析回退。运行检查加载安装后的包，通过 JSDOM 提供 UI 导入所需的 DOM 环境，验证目录、带扩展名的 JS、样式入口、基类继承和 observable 更新。CommonJS 用例同步导入 Root 所需的 renderer，再执行 schema 渲染。声明检查分别使用传统 Node 解析和尊重 `exports` 的 Node16 解析，并启用 TypeScript strict。两种声明检查沿用本仓库的 `skipLibCheck`，检查范围涵盖消费方及其直接使用的公开声明。默认安装使用 npm 离线缓存，缺少依赖缓存时需要先补齐对应依赖。
+
+产物在 `output/migration-packages/`，`artifacts.json` 记录基点、工作区是否有未提交修改、工具链版本、独立消费目录和每个 tarball 的 SHA-256。`prismui-postcss` 与 `prismui-i18n-runtime` 的两次打包 integrity 必须一致。发布脚本的 pack 和 publish 检查同时支持 npm 11 的数组输出与 npm 12 按包名组织的对象输出，具体入口缺失或通配目标未匹配到任何文件时停止。
+
+安装后的 `browser.tsx` 使用 Chromium 158 的发布模式完成 11 项检查，覆盖原生 renderer 类继承、动态 Table 配置、Form 嵌套字段、结构化错误和冻结输入、清错有效性、排队自动提交、命令式提交、受控值与最新回调、JSON Schema 类型切换以及编辑器活跃节点引用。浏览器 bundle 的 1163 个 PrismUI 模块全部来自独立安装目录。`browser-results.json` 记录结果，`browser-bundle-inputs.json` 记录模块来源。该用例检查组件行为，CSS/SCSS 资源另由打包入口检查验证。
+
+### 开发态仍可复现的 React DOM 诊断异常
+
+React DOM 19.3.1 的开发态性能诊断会重新读取旧 props 中的 getter。切换 Table 列 schema 时，`logComponentRender` 调用 `addObjectDiffToProperties` 比较前后 props，并读取已销毁的 MST Column 的 `label`。此时组件已经使用新节点完成 DOM 更新，随后发生的历史属性读取仍会抛出异常。
+
+最小用例只依赖 React 和一个会在资源释放后抛错的普通 getter，也能复现。MST 替换节点的用例在 `client` 和 `profiling` 两个开发入口均复现。关闭 User Timing 诊断的对照用例正常更新，直接读取已销毁节点继续抛错，确认异常由诊断遍历触发。单纯卸载已删除节点的对照用例通过。
+
+React DOM 在模块加载时检查 `console.timeStamp` 和 `performance.measure`，两者存在即启用该诊断，无需打开 DevTools。默认 JSDOM 环境缺少对应能力，原 Jest 运行未覆盖这条路径。最小复现给 JSDOM 提供 Node 的 User Timing 环境后可稳定触发。
+
+该异常还可能覆盖应用本身的错误。用例中的 layout effect 先释放资源再抛出应用异常，React 的 `logComponentEffect` 随后通过 `addObjectToProperties` 读取失效 getter，最终暴露了诊断异常。检查因此同时覆盖属性差异和属性枚举两个函数。
+
+| 验证场景                                     | 原始 React DOM 19.3.1 | 隔离诊断保护      |
+| -------------------------------------------- | --------------------- | ----------------- |
+| 更新后诊断读取旧 getter 或 MST 节点          | 抛出诊断异常          | 正常显示新值      |
+| `profiling` 入口读取旧 MST 节点              | 抛出诊断异常          | 正常显示新值      |
+| layout effect 抛错，同时 props 含失效 getter | 诊断异常覆盖应用异常  | 保留原应用异常    |
+| 组件渲染主动读取失效 MST 节点                | 抛错                  | 继续抛错          |
+| 业务代码直接读取失效 MST 节点                | 抛错                  | 继续抛错          |
+| 完整开发态浏览器用例                         | Table 更新阶段失败    | 11 项行为检查通过 |
+
+隔离补丁仅在 `addObjectToProperties` 和 `addObjectDiffToProperties` 内捕获诊断读取异常，添加 `Props inspection unavailable` 属性并继续提交。回退文案使用常量，避免再次访问异常对象的 getter。14 项最小复现与保护对照通过，实际渲染、effect 和失效节点访问的错误仍按原路径传播。
+
+Table 的节点管理会增加触发频率。`Column.id` 当前是普通字符串，MST 的 identifier 为 `null`。`updateColumns` 虽复用 id 字符串，随后 `self.columns.replace` 仍创建新 Column 并销毁旧实例。该行为已通过更新前后相同 id、不同实例且旧实例失效的检查确认。列节点身份复用可以作为 Store 生命周期改进继续处理，通用的诊断读取保护需要覆盖 React DOM 的两个开发入口。
+
+Ouroboros 已有补丁覆盖了相同的两个入口，其版本为 React DOM 19.2.8。对当前 19.3.1 执行 `git apply --check` 失败，因此已生成适配 19.3.1 的补丁并通过应用检查。补丁目前为隔离验证产物，正式依赖仍有此缺陷。
+
+复现脚本、14 项对照结果、浏览器结果与 `react-dom-19.3.1.patch` 保存在 `output/react-props-diagnostics/`。在仓库根目录运行以下命令可复核未保护行为和隔离保护行为，保护通过内存加载完成。
+
+```bash
+node output/react-props-diagnostics/run.cjs
+```
+
+定向行为测试入口：
+
+```bash
+node node_modules/jest/bin/jest.js --runInBand \
+  packages/prismui-core/__tests__/store/table.test.ts \
+  packages/prismui-core/__tests__/store/node.test.ts \
+  packages/prismui-framework/__tests__/renderers/RendererInheritance.test.tsx \
+  packages/prismui-framework/__tests__/renderers/PageThemeScope.test.tsx \
+  packages/prismui-framework/__tests__/renderers/Table/scrollGeometry.test.tsx \
+  packages/prismui-ui/__tests__/PortalThemeUpdates.test.tsx \
+  packages/prismui-editor-core/__tests__/store-lifecycle.test.ts \
+  packages/prismui-editor/__tests__/SingleThemeCssLanguage.test.ts \
+  packages/prismui-core/__tests__/renderer-registration.test.tsx \
+  packages/prismui-framework/__tests__/renderers/Form/error-contract.test.tsx \
+  packages/prismui-framework/__tests__/renderers/Table/dynamicColumns.test.tsx \
+  packages/prismui-framework/__tests__/renderers/Table/ColGroup.test.tsx \
+  packages/prismui-ui/__tests__/FormUpdates.test.tsx \
+  packages/prismui-ui/__tests__/JSONSchemaUpdates.test.tsx \
+  packages/prismui-framework/__tests__/renderers/Table.test.tsx
+```
+
+完整 Jest 复验中发现的既有失败按以下根因修正，未修改公式或 Office Viewer 的运行逻辑：
+
+| 根因                                                              | 修正与回归验证                                                                               |
+| ----------------------------------------------------------------- | -------------------------------------------------------------------------------------------- |
+| 公式 namespace 用例对相同输入同时要求减法结果和带连字符键的值     | 保留减法断言，键名读取使用 lexer 已支持的连字符转义；同步、异步两套用例均验证                |
+| Office 测试把 Node Buffer 的整个底层分配当作文档                  | 复制文件的有效字节后传入 ArrayBuffer，避免额外字节引发 ZIP 解压错误；修正两个测试辅助函数    |
+| Office 快照调用未等待渲染结束                                     | 所有相关异步用例等待 `snapShotTest`，使渲染异常和快照断言都归属当前测试                      |
+| 全局组件快照规范化器裁掉 Office 文本空格                          | 对不含组件前缀的快照保留原文，并补充 DOM 文本空格回归测试；Office 原有 33 个快照保持不变     |
+| InputTable 校验用例在表格就绪前提交，并误认为修正输入后会自动提交 | 等待输入框就绪，断言无效提交被阻止、展示校验错误，随后显式提交并核对完整行数据               |
+| Tooltip 用例打开 Dialog 后残留空的 body 属性                      | 在用例清理时移除残留属性，保留原有 Tooltip 快照                                              |
+| SearchBox 用例用空 fetcher 和固定延时判断请求结束                 | 提供有效异步响应，等待原有请求次数及 Spinner 退出后再截图；保留请求参数和快照断言            |
+| 延时辅助函数额外设置短超时，且混用真实与 Jest 假定时器            | 使用原始定时器并保留 Testing Library 的异步刷新语义；移除多余超时，新增假定时器回归测试      |
+| 链式选择器调试 JSON 视图的 React ID 随渲染顺序变化                | 快照辅助函数将内部 ID 按出现顺序稳定化，保留不同 ID 的区分；原有请求、选项和级数断言保持不变 |
+
+其余快照差异逐项核对：主题属性对应真实主题作用域，Table 样式对应按需列宽输出，Nav ID 对应依赖在测试环境使用的固定 ID，五个 Select 快照补全已由选项与提交断言覆盖的下拉内容。同时清理七个已无快照调用的旧条目，保留对应测试的行为断言。最终复验不启用快照更新。
+
+结构映射已检查，修改沿用现有 renderer、Store 和组件目录。自动架构边界检查因仓库未提供该工具识别的层次声明而无法执行，依赖方向按现有包关系人工核对。
+
+## Ouroboros 消费方式
+
+由迁移工作区维护者复制本次验证过的 tarball 到项目 vendor 目录，将对应 `prismui-*` 依赖改为这些文件引用并更新锁文件。消费整组对应版本，确保框架、UI、core、编辑器和辅助包引用同一套本地制品。公开发布新版本后，可统一切换到该版本。
+
+自定义 renderer 改为继承上述未装饰基类，保留原有的 Store、隔离作用域和注册选项。新的包已包含这里列出的源码修复，消费方应移除 `source-fixes.patch` 对应的重复补丁步骤；消费方自有适配与独立的 React DOM 补丁由原迁移任务继续判断。迁移后仍需重跑 Web、VS Code 和 JCEF104 的业务验收。
+
+回退时恢复消费方原有依赖引用、锁文件和补丁流程。本次没有持久化数据迁移，也未向 npm registry 发布包。
