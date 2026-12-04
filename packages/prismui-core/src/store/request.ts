@@ -51,10 +51,10 @@ export function createRequestTracker(store: IStoreNode) {
   }
 
   function finish(request: StoreRequest) {
-    if (!isCurrent(request)) return false;
+    if (pending.get(request.channel) !== request) return false;
     pending.delete(request.channel);
     delete request.cancel;
-    return true;
+    return isAlive(store) && !store.disposed;
   }
 
   addDisposer(store, () => {

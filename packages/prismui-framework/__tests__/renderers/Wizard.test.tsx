@@ -181,6 +181,7 @@ test('Renderer:Wizard initApi default', async () => {
 
   await waitFor(() => {
     expect(getByText('名称')).toBeInTheDocument();
+    expect(container.querySelector('[data-testid="spinner"]')).toBeNull();
   });
   expect(container).toMatchSnapshot();
   expect(fetcher).toHaveBeenCalled();

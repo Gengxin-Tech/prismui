@@ -97,6 +97,7 @@ exports[`Renderer:Form 2`] = `
     "a": "123",
   },
   "config": {
+    "cancelExecutor": [Function],
     "errorMessage": "saveFailed",
     "method": "post",
     "onFailed": [Function],
