@@ -55,6 +55,20 @@ it('ignores remote validation for a superseded value', async () => {
   expect(store.validating).toBe(false);
 });
 
+it('accepts validation after an equivalent API object is supplied again', async () => {
+  const {store, requests} = setup();
+  store.config({validateApi: {url: '/validate'}});
+  const pending = store.validate({field: 'first'});
+  store.config({validateApi: {url: '/validate'}});
+  requests[0].resolve({
+    ok: false,
+    status: 422,
+    errors: 'Current value invalid'
+  });
+  await expect(pending).resolves.toBe(false);
+  expect(store.errors).toEqual(['Current value invalid']);
+});
+
 it('cancels options on destruction and settles late results', async () => {
   const {store, requests, canceled} = setup();
   const pending = store.loadOptions('/options', {});

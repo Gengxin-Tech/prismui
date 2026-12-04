@@ -393,7 +393,7 @@ export const FormItemStore = StoreNode.named('FormItemStore')
       selectFirst?: boolean;
       autoFill?: any;
       clearValueOnHidden?: boolean;
-      validateApi?: boolean;
+      validateApi?: Api | boolean;
       minLength?: number;
       maxLength?: number;
       validateOnChange?: boolean;
@@ -524,7 +524,7 @@ export const FormItemStore = StoreNode.named('FormItemStore')
       const current = () =>
         requests.isCurrent(request) &&
         isEqual(value, self.tmpValue) &&
-        api === self.validateApi;
+        isEqual(api, self.validateApi);
       try {
         self.validating = true;
         clearError();

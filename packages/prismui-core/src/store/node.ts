@@ -66,6 +66,10 @@ export const StoreNode = types
         disposeListeners.clear();
         listeners.forEach(listener => listener());
       }
+      if (!isAlive(self)) {
+        callback?.();
+        return;
+      }
 
       if (/(?:dialog|drawer)$/.test(self.path)) {
         destroy(self);

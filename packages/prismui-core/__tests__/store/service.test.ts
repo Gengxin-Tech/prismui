@@ -281,3 +281,15 @@ it('settles a submit destroyed during an awaited validation hook', async () => {
   await expect(pending).resolves.toBeUndefined();
   expect(submit).not.toHaveBeenCalled();
 });
+
+it('tolerates physical destruction from a logical-disposal cancellation callback', async () => {
+  const {store, requests, enableCancel, canceled} = setup();
+  enableCancel();
+  store.addChildId('waiting-child');
+  const pending = store.fetchData('/pending', {});
+  canceled.mockImplementation(() => destroy(store));
+  expect(() => store.dispose()).not.toThrow();
+  requests[0].resolve({ok: true, data: {late: true}});
+  await expect(pending).resolves.toBeUndefined();
+  expect(canceled).toHaveBeenCalledTimes(1);
+});
