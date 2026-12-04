@@ -3,7 +3,13 @@ import extend from 'lodash/extend';
 import cloneDeep from 'lodash/cloneDeep';
 import {Renderer, RendererProps, filterTarget} from 'prismui-core';
 import {ServiceStore, IServiceStore} from 'prismui-core';
-import {Api, RendererData, ActionObject} from 'prismui-core';
+import {
+  Api,
+  RendererData,
+  ActionObject,
+  fetchOptions,
+  trackRequest
+} from 'prismui-core';
 import {filter, evalExpression} from 'prismui-core';
 import {ScopedContext, IScopedContext} from 'prismui-core';
 import {
@@ -173,6 +179,8 @@ export default class Service extends React.Component<ServiceProps> {
 
   /* 待销毁provider函数集 */
   dataProviderUnsubscribe?: Partial<Record<ProviderEventType, Function>>;
+  private providerRuns: Partial<Record<ProviderEventType, object>> = {};
+  private wsVersion = 0;
 
   static defaultProps: Partial<ServiceProps> = {
     messages: {
@@ -204,7 +212,7 @@ export default class Service extends React.Component<ServiceProps> {
     this.mounted = true;
     const rendererEvent = await dispatchEvent('init', data, this);
 
-    if (rendererEvent?.prevented) {
+    if (!this.isActive() || rendererEvent?.prevented) {
       return;
     }
 
@@ -217,6 +225,7 @@ export default class Service extends React.Component<ServiceProps> {
     const {fetchSuccess, fetchFailed} = props.messages!;
 
     if (props.dataProvider !== prevProps.dataProvider) {
+      this.runDataProviderUnsubscribe();
       /* 重新构建provider函数 */
       this.dataProviders = this.initDataProviders(props.dataProvider);
 
@@ -229,15 +238,10 @@ export default class Service extends React.Component<ServiceProps> {
       isApiOutdated(prevProps.api, props.api, prevProps.data, props.data) &&
       isEffectiveApi(props.api, store.data)
     ) {
-      store
-        .fetchData(props.api as Api, store.data, {
-          successMessage: fetchSuccess,
-          errorMessage: fetchFailed
-        })
-        .then(res => {
-          this.runDataProvider('onApiFetched');
-          this.afterDataFetch(res);
-        });
+      this.fetchRemote('fetchData', props.api as Api, {
+        successMessage: fetchSuccess,
+        errorMessage: fetchFailed
+      });
     }
 
     if (
@@ -249,15 +253,10 @@ export default class Service extends React.Component<ServiceProps> {
       ) &&
       isEffectiveApi(props.schemaApi, store.data)
     ) {
-      store
-        .fetchSchema(props.schemaApi as Api, store.data, {
-          successMessage: fetchSuccess,
-          errorMessage: fetchFailed
-        })
-        .then(res => {
-          this.runDataProvider('onSchemaApiFetched');
-          this.afterSchemaFetch(res);
-        });
+      this.fetchRemote('fetchSchema', props.schemaApi as Api, {
+        successMessage: fetchSuccess,
+        errorMessage: fetchFailed
+      });
     }
 
     if (props.ws && prevProps.ws !== props.ws) {
@@ -274,6 +273,7 @@ export default class Service extends React.Component<ServiceProps> {
 
   componentWillUnmount() {
     this.mounted = false;
+    ++this.wsVersion;
     this.runDataProviderUnsubscribe();
     clearTimeout(this.timer);
     if (this.socket && this.socket.close) {
@@ -298,12 +298,10 @@ export default class Service extends React.Component<ServiceProps> {
       store.updateData(args);
       clearTimeout(this.timer);
       if (isEffectiveApi(schemaApi, store.data)) {
-        store
-          .fetchSchema(schemaApi, store.data, {
-            successMessage: fetchSuccess,
-            errorMessage: fetchFailed
-          })
-          .then(this.afterSchemaFetch);
+        this.fetchRemote('fetchSchema', schemaApi, {
+          successMessage: fetchSuccess,
+          errorMessage: fetchFailed
+        });
       }
 
       if (dataProvider) {
@@ -327,27 +325,17 @@ export default class Service extends React.Component<ServiceProps> {
     } = this.props;
 
     if (isEffectiveApi(schemaApi, store.data, initFetchSchema)) {
-      store
-        .fetchSchema(schemaApi, store.data, {
-          successMessage: fetchSuccess,
-          errorMessage: fetchFailed
-        })
-        .then(res => {
-          this.runDataProvider('onSchemaApiFetched');
-          this.afterSchemaFetch(res);
-        });
+      this.fetchRemote('fetchSchema', schemaApi, {
+        successMessage: fetchSuccess,
+        errorMessage: fetchFailed
+      });
     }
 
     if (isEffectiveApi(api, store.data, initFetch, initFetchOn)) {
-      store
-        .fetchInitData(api, store.data, {
-          successMessage: fetchSuccess,
-          errorMessage: fetchFailed
-        })
-        .then(res => {
-          this.runDataProvider('onApiFetched');
-          this.afterDataFetch(res);
-        });
+      this.fetchRemote('fetchInitData', api, {
+        successMessage: fetchSuccess,
+        errorMessage: fetchFailed
+      });
     }
 
     if (ws) {
@@ -356,6 +344,45 @@ export default class Service extends React.Component<ServiceProps> {
 
     if (dataProvider) {
       this.runDataProvider('inited');
+    }
+  }
+
+  private isActive(store = this.props.store) {
+    return (
+      this.mounted &&
+      store === this.props.store &&
+      isAlive(store) &&
+      !store.disposed
+    );
+  }
+
+  private async fetchRemote(
+    method: 'fetchData' | 'fetchInitData' | 'fetchSchema',
+    api: Api,
+    options: fetchOptions
+  ) {
+    const {store} = this.props;
+    if (!this.isActive(store)) return false;
+    const operation = trackRequest(options);
+    const current = () => this.isActive(store) && operation.isCurrent();
+    try {
+      const result = await store[method](api, store.data, operation.options);
+      if (!current()) return false;
+      await this.runDataProvider(
+        method === 'fetchSchema' ? 'onSchemaApiFetched' : 'onApiFetched',
+        current
+      );
+      if (!current()) return false;
+      if (method === 'fetchSchema')
+        await this.afterSchemaFetch(result, current);
+      else await this.afterDataFetch(result, current);
+      return current();
+    } catch (error) {
+      if (current()) {
+        console.error(error);
+        this.props.env.notify('error', error?.message || String(error));
+      }
+      return false;
     }
   }
 
@@ -424,27 +451,49 @@ export default class Service extends React.Component<ServiceProps> {
    *
    * @param {ProviderEventType} event 触发provider函数执行的事件，默认初始时执行
    */
-  async runDataProvider(event: ProviderEventType) {
-    this.runDataProviderUnsubscribe(event);
+  async runDataProvider(event: ProviderEventType, isOwner = () => true) {
+    if (!this.isActive() || !isOwner()) return;
+    const token = {};
+    this.providerRuns[event] = token;
+    const previous = this.dataProviderUnsubscribe?.[event];
+    if (this.dataProviderUnsubscribe)
+      delete this.dataProviderUnsubscribe[event];
+    this.releaseProvider(previous);
     /** 这里的store应该是更新data后的，不需要再merge api的数据了 */
     const {store} = this.props;
     const dataProviders = this.dataProviders;
+    const current = () =>
+      this.isActive(store) && this.providerRuns[event] === token && isOwner();
+    if (!current()) return;
 
     if (dataProviders && ~eventTypes.indexOf(event)) {
       const fn = dataProviders[event] as any;
 
       if (fn && typeof fn === 'function') {
-        const unsubscribe = await fn(
-          store.data,
-          this.dataProviderSetData,
-          this.props.env
-        );
-        if (typeof unsubscribe === 'function') {
-          if (!this.dataProviderUnsubscribe) {
-            this.dataProviderUnsubscribe = {};
-          }
+        try {
+          const unsubscribe = await fn(
+            store.data,
+            (data: any) => {
+              if (current()) this.dataProviderSetData(data);
+            },
+            this.props.env
+          );
+          if (typeof unsubscribe === 'function') {
+            if (!current()) {
+              this.releaseProvider(unsubscribe);
+              return;
+            }
+            if (!this.dataProviderUnsubscribe) {
+              this.dataProviderUnsubscribe = {};
+            }
 
-          this.dataProviderUnsubscribe[event] = unsubscribe;
+            this.dataProviderUnsubscribe[event] = unsubscribe;
+          }
+        } catch (error) {
+          if (current()) {
+            console.error(error);
+            this.props.env.notify('error', error?.message || String(error));
+          }
         }
       }
     }
@@ -456,42 +505,28 @@ export default class Service extends React.Component<ServiceProps> {
    * @param {ProviderEventType} event 事件名称，不传参数即执行所有销毁函数
    */
   runDataProviderUnsubscribe(event?: ProviderEventType) {
-    const dataProviderUnsubscribe = this.dataProviderUnsubscribe;
+    const events = event ? [event] : eventTypes;
+    const callbacks = events.map(name => {
+      delete this.providerRuns[name];
+      const callback = this.dataProviderUnsubscribe?.[name];
+      if (this.dataProviderUnsubscribe)
+        delete this.dataProviderUnsubscribe[name];
+      return callback;
+    });
+    callbacks.forEach(callback => this.releaseProvider(callback));
+  }
 
-    if (!dataProviderUnsubscribe) {
-      return;
-    }
-
-    if (event) {
-      const disposedFn = dataProviderUnsubscribe[event];
-
-      try {
-        if (disposedFn && typeof disposedFn === 'function') {
-          disposedFn();
-        }
-      } catch (error) {
-        console.error(error);
-      }
-    } else {
-      Object.keys(dataProviderUnsubscribe)?.forEach(
-        (event: ProviderEventType) => {
-          const disposedFn = dataProviderUnsubscribe[event];
-
-          try {
-            if (disposedFn && typeof disposedFn === 'function') {
-              disposedFn();
-            }
-          } catch (error) {
-            console.error(error);
-          }
-        }
-      );
+  private releaseProvider(callback?: Function) {
+    try {
+      callback?.();
+    } catch (error) {
+      console.error(error);
     }
   }
 
   // 外部函数回调更新数据
   dataProviderSetData(data: any) {
-    if (!this.mounted) {
+    if (!this.isActive()) {
       return;
     }
     const {store} = this.props;
@@ -503,44 +538,58 @@ export default class Service extends React.Component<ServiceProps> {
   fetchWSData(ws: string | Api, data: any) {
     const {env, store} = this.props;
     const wsApi = buildApi(ws, data);
+    const version = ++this.wsVersion;
+    const current = () => this.isActive(store) && version === this.wsVersion;
 
-    env.wsFetcher(
+    return env.wsFetcher(
       wsApi,
-      (data: any) => {
-        let returndata = data;
-        if ('status' in data && 'data' in data) {
-          returndata = data.data;
-          if (data.status !== 0) {
-            store.updateMessage(wsApi?.messages?.failed ?? data.msg, true);
-            env.notify('error', wsApi?.messages?.failed ?? data.msg);
-            return;
+      async (data: any) => {
+        if (!current()) return;
+        try {
+          let returndata = data;
+          if ('status' in data && 'data' in data) {
+            returndata = data.data;
+            if (data.status !== 0) {
+              store.updateMessage(wsApi?.messages?.failed ?? data.msg, true);
+              env.notify('error', wsApi?.messages?.failed ?? data.msg);
+              return;
+            }
           }
-        }
-        store.updateData(returndata, undefined, false, wsApi.concatDataFields);
-        store.setHasRemoteData();
+          store.updateData(
+            returndata,
+            undefined,
+            false,
+            wsApi.concatDataFields
+          );
+          store.setHasRemoteData();
 
-        this.runDataProvider('onWsFetched');
-        // 因为 WebSocket 只会获取纯数据，所以没有 msg 之类的
-        this.afterDataFetch({ok: true, data: returndata});
+          await this.runDataProvider('onWsFetched', current);
+          if (!current()) return;
+          // 因为 WebSocket 只会获取纯数据，所以没有 msg 之类的
+          await this.afterDataFetch({ok: true, data: returndata}, current);
+        } catch (error) {
+          if (current()) env.notify('error', error?.message || String(error));
+        }
       },
       (error: any) => {
+        if (!current()) return;
         store.updateMessage(error, true);
         env.notify('error', error);
       }
     );
   }
 
-  afterDataFetch(result: any) {
+  async afterDataFetch(result: any, current = () => this.isActive()) {
     // todo 应该统一这块
     // 初始化接口返回的是整个 response，
     // 保存 ajax 请求的时候返回时数据部分。
     const data = result?.hasOwnProperty('ok') ? result.data ?? {} : result;
     const {onBulkChange, dispatchEvent, store, formStore} = this.props;
-    if (!isAlive(store)) {
+    if (!current()) {
       return;
     }
 
-    dispatchEvent?.(
+    await dispatchEvent?.(
       'fetchInited',
       createObject(this.props.data, {
         ...data,
@@ -551,6 +600,7 @@ export default class Service extends React.Component<ServiceProps> {
         responseMsg: store.msg
       })
     );
+    if (!current()) return;
 
     if (!isEmpty(data) && onBulkChange && formStore) {
       onBulkChange(data, false, {
@@ -558,13 +608,14 @@ export default class Service extends React.Component<ServiceProps> {
       });
     }
 
-    result?.ok && this.initInterval(data);
+    current() && result?.ok && this.initInterval(data);
   }
 
-  afterSchemaFetch(schema: any) {
+  async afterSchemaFetch(schema: any, current = () => this.isActive()) {
     const {onBulkChange, formStore, dispatchEvent, store} = this.props;
+    if (!current()) return;
 
-    dispatchEvent?.('fetchSchemaInited', {
+    await dispatchEvent?.('fetchSchemaInited', {
       ...schema,
       __response: {msg: store.msg, error: store.error}, // 保留，兼容历史
       responseData: schema,
@@ -572,12 +623,13 @@ export default class Service extends React.Component<ServiceProps> {
         schema?.status === undefined ? (store.error ? 1 : 0) : schema?.status,
       responseMsg: store.msg
     });
+    if (!current()) return;
 
     if (formStore && schema?.data && onBulkChange) {
       onBulkChange && onBulkChange(schema.data);
     }
 
-    this.initInterval(schema);
+    if (current()) this.initInterval(schema);
   }
 
   initInterval(value: any) {
@@ -621,29 +673,31 @@ export default class Service extends React.Component<ServiceProps> {
     clearTimeout(this.timer);
 
     if (isEffectiveApi(schemaApi, store.data)) {
-      const res = await store.fetchSchema(schemaApi, store.data, {
-        successMessage: fetchSuccess,
-        errorMessage: fetchFailed
-      });
-      await this.runDataProvider('onApiFetched');
-      this.afterSchemaFetch(res);
+      if (
+        !(await this.fetchRemote('fetchSchema', schemaApi, {
+          successMessage: fetchSuccess,
+          errorMessage: fetchFailed
+        }))
+      )
+        return;
     }
 
     if (isEffectiveApi(api, store.data)) {
-      const res = await store.fetchData(api, store.data, {
-        silent,
-        successMessage: fetchSuccess,
-        errorMessage: fetchFailed
-      });
-      await this.runDataProvider('onSchemaApiFetched');
-      this.afterDataFetch(res);
+      if (
+        !(await this.fetchRemote('fetchData', api, {
+          silent,
+          successMessage: fetchSuccess,
+          errorMessage: fetchFailed
+        }))
+      )
+        return;
     }
 
     if (dataProvider) {
       await this.runDataProvider('inited');
     }
 
-    return store.data;
+    if (this.isActive(store)) return store.data;
   }
 
   silentReload(target?: string, query?: any) {
@@ -743,21 +797,27 @@ export default class Service extends React.Component<ServiceProps> {
 
     if (api && action.actionType === 'ajax') {
       store.setCurrentAction(action, this.props.resolveDefinitions);
+      const operation = trackRequest({
+        successMessage: __(action.messages && action.messages.success),
+        errorMessage: __(action.messages && action.messages.failed)
+      });
+      const current = () => this.isActive(store) && operation.isCurrent();
       return store
-        .saveRemote(action.api as string, data, {
-          successMessage: __(action.messages && action.messages.success),
-          errorMessage: __(action.messages && action.messages.failed)
-        })
+        .saveRemote(action.api as string, data, operation.options)
         .then(async (payload: any) => {
-          this.afterDataFetch(payload);
+          if (!current()) return;
+          await this.afterDataFetch(payload, current);
+          if (!current()) return;
 
           if (action.feedback && isVisible(action.feedback, store.data)) {
             await this.openFeedback(action.feedback, store.data);
+            if (!current()) return;
           }
 
           const redirect =
             action.redirect && filter(action.redirect, store.data);
           redirect && env.jumpTo(redirect, action, store.data);
+          if (!current()) return;
           action.reload &&
             this.reloadTarget(
               filterTarget(action.reload, store.data),

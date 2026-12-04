@@ -120,13 +120,14 @@ export const Store = types
         motivation?: any,
         preserveRequests = false
       ) {
+        const generation = preserveRequests ? rootGeneration : ++rootGeneration;
         if (!preserveRequests) {
-          ++rootGeneration;
           requests.invalidate('config');
+          if (generation !== rootGeneration) return;
           requests.invalidateMatching('node:');
+          if (generation !== rootGeneration) return;
           self.fetching = false;
         }
-        const generation = rootGeneration;
         if (config.normalizeConfig) {
           options =
             config.normalizeConfig(

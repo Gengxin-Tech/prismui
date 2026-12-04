@@ -675,9 +675,11 @@ export const FormItemStore = StoreNode.named('FormItemStore')
         return;
       }
       if (!preserveRequests) {
-        ++optionsGeneration;
+        const generation = ++optionsGeneration;
         requests.invalidate('options');
+        if (generation !== optionsGeneration) return;
         requests.invalidateMatching('node:');
+        if (generation !== optionsGeneration) return;
         self.loading = false;
       }
       options = filterTree(options, item => item);

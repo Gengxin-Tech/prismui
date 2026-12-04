@@ -1,6 +1,6 @@
 import {destroy, getEnv, isAlive} from 'mobx-state-tree';
 import {ServiceStore} from '../../src/store/service';
-import {FormStore} from '../../src/store/form';
+import {FormStore, IFormStore} from '../../src/store/form';
 import {CRUDStore} from '../../src/store/crud';
 
 function deferred() {
@@ -269,4 +269,15 @@ it('cancels on logical disposal while waiting for child stores', async () => {
   requests[0].resolve({ok: true, data: {late: true}});
   await pending;
   expect(store.data.late).toBeUndefined();
+});
+
+it('settles a submit destroyed during an awaited validation hook', async () => {
+  const store = setup(FormStore).store as IFormStore;
+  const gate = deferred();
+  const submit = jest.fn();
+  const pending = store.submit(submit, [() => gate.promise]);
+  destroy(store);
+  gate.resolve(undefined);
+  await expect(pending).resolves.toBeUndefined();
+  expect(submit).not.toHaveBeenCalled();
 });

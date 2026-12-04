@@ -95,9 +95,15 @@ export function createRequestTracker(
   }
 
   function invalidateMatching(prefix: string) {
-    Array.from(latest.keys())
-      .filter(channel => channel.startsWith(prefix))
-      .forEach(invalidate);
+    const channels = Array.from(latest.keys()).filter(channel =>
+      channel.startsWith(prefix)
+    );
+    const requests = channels.map(channel => pending.get(channel));
+    channels.forEach(channel => {
+      pending.delete(channel);
+      latest.delete(channel);
+    });
+    requests.forEach(cancel);
   }
 
   function stop(resetState = true) {

@@ -176,7 +176,9 @@ export const FormStore = ServiceStore.named('FormStore')
     };
   })
   .actions(self => {
-    const requests = createRequestTracker(self);
+    const requests = createRequestTracker(self, () => {
+      self.submiting = false;
+    });
     function setValues(
       values: object,
       tag?: object,
@@ -611,6 +613,9 @@ export const FormStore = ServiceStore.named('FormStore')
       validateErrCb?: () => void,
       throwErrors?: boolean
     ) {
+      if (!isAlive(self) || self.disposed) return;
+      const request = requests.start('submit');
+      if (!requests.isCurrent(request)) return;
       self.submited = true;
       self.submiting = true;
 
@@ -622,6 +627,7 @@ export const FormStore = ServiceStore.named('FormStore')
           failedMessage,
           validateErrCb
         );
+        if (!requests.isCurrent(request)) return;
 
         if (fn) {
           const diff = difference(self.data, self.pristine);
@@ -635,12 +641,13 @@ export const FormStore = ServiceStore.named('FormStore')
               self.data
             )
           );
+          if (!requests.isCurrent(request)) return;
           return result ?? self.data;
         }
 
         return self.data;
       } finally {
-        self.submiting = false;
+        if (requests.finish(request)) self.submiting = false;
       }
     });
 
@@ -657,110 +664,123 @@ export const FormStore = ServiceStore.named('FormStore')
       failedMessage?: string,
       validateErrCb?: () => void
     ) {
-      self.validated = true;
-      const items = self.items.concat();
-      for (let i = 0, len = items.length; i < len; i++) {
-        let item = items[i] as IFormItemStore;
-
-        // 先清除组合校验的错误
-        item.clearError('rules');
-
-        /* 日期类校验存在表单项联动的情况，需要在提交前重置校验状态，避免变量更新后联动校验结果未更新 */
-        if (
-          item.validated &&
-          isObject(item.rules) &&
-          toPairs(item.rules)
-            .filter(([key, value]) => /^is(Date)?Time/.test(key))
-            .some(([key, value]) =>
-              Array.isArray(value)
-                ? value.some(item => isPureVariable(item))
-                : isPureVariable(value)
-            )
-        ) {
-          item.resetValidationStatus();
-        }
-
-        /**
-         * 1. 验证过，或者是 unique 的表单项，或者强制验证，或者有远端校验api
-         * 2. 如果Schema的默认值为表达式，则需要基于联动计算结果重新校验
-         */
-        if (
-          !item.validated ||
-          item.rules.equals ||
-          item.rules.equalsField ||
-          item.unique ||
-          forceValidate ||
-          !!item.validateApi ||
-          item.isValueSchemaExp
-        ) {
-          yield item.validate(self.data);
-        }
-      }
-
+      if (!isAlive(self) || self.disposed) return false;
+      const request = requests.start('validate');
+      if (!requests.isCurrent(request)) return false;
       try {
-        if (hooks && hooks.length) {
-          for (let i = 0, len = hooks.length; i < len; i++) {
-            const msg = yield hooks[i](self.data);
+        self.validated = true;
+        const items = self.items.concat();
+        for (let i = 0, len = items.length; i < len; i++) {
+          let item = items[i] as IFormItemStore;
+          if (!requests.isCurrent(request)) return false;
+          if (!isAlive(item) || item.disposed) continue;
 
-            if (typeof msg == 'string' && msg) {
-              throw new Error(msg);
-            } else if (msg === false) {
-              // 不提示直接不通过校验
-              throw new ValidateError(
-                failedMessage || self.__('Form.validateFailed'),
-                self.errors
-              );
+          // 先清除组合校验的错误
+          item.clearError('rules');
+
+          /* 日期类校验存在表单项联动的情况，需要在提交前重置校验状态，避免变量更新后联动校验结果未更新 */
+          if (
+            item.validated &&
+            isObject(item.rules) &&
+            toPairs(item.rules)
+              .filter(([key, value]) => /^is(Date)?Time/.test(key))
+              .some(([key, value]) =>
+                Array.isArray(value)
+                  ? value.some(item => isPureVariable(item))
+                  : isPureVariable(value)
+              )
+          ) {
+            item.resetValidationStatus();
+          }
+
+          /**
+           * 1. 验证过，或者是 unique 的表单项，或者强制验证，或者有远端校验api
+           * 2. 如果Schema的默认值为表达式，则需要基于联动计算结果重新校验
+           */
+          if (
+            !item.validated ||
+            item.rules.equals ||
+            item.rules.equalsField ||
+            item.unique ||
+            forceValidate ||
+            !!item.validateApi ||
+            item.isValueSchemaExp
+          ) {
+            yield item.validate(self.data);
+            if (!requests.isCurrent(request)) return false;
+          }
+        }
+
+        try {
+          if (hooks && hooks.length) {
+            for (let i = 0, len = hooks.length; i < len; i++) {
+              const msg = yield hooks[i](self.data);
+              if (!requests.isCurrent(request)) return false;
+
+              if (typeof msg == 'string' && msg) {
+                throw new Error(msg);
+              } else if (msg === false) {
+                // 不提示直接不通过校验
+                throw new ValidateError(
+                  failedMessage || self.__('Form.validateFailed'),
+                  self.errors
+                );
+              }
             }
           }
-        }
-      } catch (e) {
-        if (throwErrors) {
-          throw e;
-        } else {
-          toastValidateError(e.message);
-        }
-
-        return false;
-      }
-
-      if (!self.valid) {
-        // 如果不是valid，而且有包含不是remote的报错的表单项时，不可提交
-        if (
-          self.items.some(item =>
-            item.errorData.some(e => e.tag !== 'remote')
-          ) ||
-          self.restError.length
-        ) {
-          let msg = failedMessage ?? self.__('Form.validateFailed');
-          let dispatcher: any = validateErrCb && validateErrCb();
-          if (dispatcher?.then) {
-            dispatcher = yield dispatcher;
+        } catch (e) {
+          if (!requests.isCurrent(request)) return false;
+          if (throwErrors) {
+            throw e;
+          } else {
+            toastValidateError(e.message);
           }
-          if (!dispatcher?.prevented) {
-            const validateError = new ValidateError(
-              failedMessage || self.__('Form.validateFailed'),
-              self.errors,
-              {
-                items: self.items,
-                msg: {
-                  customMsg: failedMessage,
-                  defaultMsg: self.__('Form.validateFailed')
+
+          return false;
+        }
+
+        if (!self.valid) {
+          // 如果不是valid，而且有包含不是remote的报错的表单项时，不可提交
+          if (
+            self.items.some(item =>
+              item.errorData.some(e => e.tag !== 'remote')
+            ) ||
+            self.restError.length
+          ) {
+            let msg = failedMessage ?? self.__('Form.validateFailed');
+            let dispatcher: any = validateErrCb && validateErrCb();
+            if (dispatcher?.then) {
+              dispatcher = yield dispatcher;
+            }
+            if (!requests.isCurrent(request)) return false;
+            if (!dispatcher?.prevented) {
+              const validateError = new ValidateError(
+                failedMessage || self.__('Form.validateFailed'),
+                self.errors,
+                {
+                  items: self.items,
+                  msg: {
+                    customMsg: failedMessage,
+                    defaultMsg: self.__('Form.validateFailed')
+                  }
                 }
-              }
+              );
+              msg && toastValidateError(msg, validateError);
+            }
+          }
+
+          if (throwErrors) {
+            throw new ValidateError(
+              failedMessage || self.__('Form.validateFailed'),
+              self.errors
             );
-            msg && toastValidateError(msg, validateError);
           }
         }
 
-        if (throwErrors) {
-          throw new ValidateError(
-            failedMessage || self.__('Form.validateFailed'),
-            self.errors
-          );
-        }
+        return self.valid;
+      } finally {
+        requests.finish(request);
       }
-
-      return self.valid;
     });
 
     const validateFields: (
@@ -768,6 +788,7 @@ export const FormStore = ServiceStore.named('FormStore')
     ) => Promise<boolean> = flow(function* validateFields(
       fields: Array<string | {name: string; rules: {[propName: string]: any}}>
     ) {
+      if (!isAlive(self) || self.disposed) return false;
       const items = self.items.concat();
       const normalizedfields = fields.map(field =>
         typeof field === 'string' ? {name: field, rules: {}} : field
@@ -776,6 +797,8 @@ export const FormStore = ServiceStore.named('FormStore')
 
       for (let i = 0, len = items.length; i < len; i++) {
         let item = items[i] as IFormItemStore;
+        if (!isAlive(self) || self.disposed) return false;
+        if (!isAlive(item) || item.disposed) continue;
         const field = find(normalizedfields, field => field.name === item.name);
 
         if (field) {

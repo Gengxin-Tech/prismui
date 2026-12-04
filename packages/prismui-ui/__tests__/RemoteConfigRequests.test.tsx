@@ -57,3 +57,24 @@ it('does not apply config after adaptor reentry', async () => {
   expect(afterLoad).not.toHaveBeenCalled();
   destroy(store);
 });
+
+it('retains a request started during root replacement cancellation', async () => {
+  const store = Store.create();
+  store.setComponent({props: {}});
+  const requests: Array<(value: any) => void> = [];
+  let nested!: Promise<any>;
+  const env: any = {fetcher: (api: string, _: any, options: any) => new Promise(resolve => {
+    requests.push(resolve);
+    if (api === '/old') options.cancelExecutor(() => {nested = store.load(env, '/current', {});});
+  })};
+  const old = store.load(env, '/old', {});
+  store.setConfig({value: 'stale'}, {});
+  expect(store.fetching).toBe(true);
+  expect(store.config).toBeUndefined();
+  requests[1]({ok: true, data: {value: 'current'}});
+  await nested;
+  requests[0]({ok: true, data: {value: 'old'}});
+  await old;
+  expect(store.config).toEqual({value: 'current'});
+  destroy(store);
+});

@@ -1,6 +1,7 @@
 import React from 'react';
 import {Renderer, RendererProps} from '../factory';
 import {FormStore, IFormStore} from '../store/form';
+import {trackRequest} from '../store/request';
 import {
   Api,
   SchemaNode,
@@ -685,8 +686,11 @@ export default class Form extends React.Component<FormProps, object> {
     }
 
     if (isEffectiveApi(initApi, store.data, initFetch, initFetchOn)) {
+      const operation = trackRequest();
+      const current = () => this.isActive(store) && operation.isCurrent();
       store
         .fetchInitData(initApi as any, store.data, {
+          ...operation.options,
           successMessage: fetchSuccess,
           errorMessage: fetchFailed,
           onSuccess: (json: Payload, data: any) => {
@@ -702,23 +706,28 @@ export default class Form extends React.Component<FormProps, object> {
             }
 
             return until(
-              () => store.checkRemote(initAsyncApi, store.data),
-              (ret: any) => ret && ret[initFinishedField || 'finished'],
+              () =>
+                current()
+                  ? store.checkRemote(initAsyncApi, store.data)
+                  : Promise.resolve(),
+              (ret: any) =>
+                !current() || (ret && ret[initFinishedField || 'finished']),
               cancel => (this.asyncCancel = cancel),
               initCheckInterval
             );
           }
         })
-        .then(this.initInterval)
-        .then(() =>
-          this.props.dispatchEvent(
+        .then(async result => {
+          if (!current()) return;
+          this.initInterval(result);
+          await this.props.dispatchEvent(
             'initApiFinished',
             injectObjectChain(store.data, {
               __trigger: 'init'
             })
-          )
-        )
-        .then(this.onInit);
+          );
+          if (current()) await this.onInit(undefined, current);
+        });
     } else {
       setTimeout(this.onInit.bind(this), 4);
     }
@@ -742,17 +751,21 @@ export default class Form extends React.Component<FormProps, object> {
       )
     ) {
       const {fetchSuccess, fetchFailed} = props;
+      const operation = trackRequest({
+        successMessage: fetchSuccess,
+        errorMessage: fetchFailed
+      });
+      const current = () => this.isActive(store) && operation.isCurrent();
 
       store[store.hasRemoteData ? 'fetchData' : 'fetchInitData'](
         props.initApi as Api,
         store.data,
-        {
-          successMessage: fetchSuccess,
-          errorMessage: fetchFailed
-        }
-      )
-        .then(this.initInterval)
-        .then(this.dispatchInited);
+        operation.options
+      ).then(async result => {
+        if (!current()) return;
+        this.initInterval(result);
+        await this.dispatchInited(result, current);
+      });
     }
   }
 
@@ -787,10 +800,19 @@ export default class Form extends React.Component<FormProps, object> {
       .filter(item => item.rule && typeof item.rule === 'string');
   }
 
-  async dispatchInited(value: any) {
+  private isActive(store = this.props.store) {
+    return (
+      this.mounted &&
+      store === this.props.store &&
+      isAlive(store) &&
+      !store.disposed
+    );
+  }
+
+  async dispatchInited(value: any, current = () => this.isActive()) {
     const {data, store, dispatchEvent} = this.props;
 
-    if (!isAlive(store) || store.fetching) {
+    if (!current() || store.fetching) {
       return value;
     }
 
@@ -826,10 +848,10 @@ export default class Form extends React.Component<FormProps, object> {
     }
   }
 
-  async onInit() {
+  async onInit(_: any = undefined, current = () => this.isActive()) {
     const {onInit, store, persistData, submitOnInit, dispatchEvent} =
       this.props;
-    if (!isAlive(store)) {
+    if (!current()) {
       return;
     }
 
@@ -843,6 +865,7 @@ export default class Form extends React.Component<FormProps, object> {
     // 等待 formInited 属性下发成功
     // 因为 hooks 里面可以能有读取 props 的操作
     await new Promise<void>(resolve => this.forceUpdate(resolve));
+    if (!current()) return;
     const hooks = this.hooks['init'] || [];
     const groupedHooks = groupBy(hooks, item =>
       (item as any).__enforce === 'prev'
@@ -853,17 +876,19 @@ export default class Form extends React.Component<FormProps, object> {
     );
 
     await Promise.all((groupedHooks.prev || []).map(hook => hook(data)));
+    if (!current()) return;
     //  有可能在前面的步骤中删除了钩子，所以需要重新验证一下
     await Promise.all(
       (groupedHooks.normal || []).map(
         hook => hooks.includes(hook) && hook(data)
       )
     );
+    if (!current()) return;
     await Promise.all(
       (groupedHooks.post || []).map(hook => hooks.includes(hook) && hook(data))
     );
 
-    if (!isAlive(store)) {
+    if (!current()) {
       return;
     }
 
@@ -884,11 +909,12 @@ export default class Form extends React.Component<FormProps, object> {
     }
 
     onInit && onInit(data, this.props);
+    if (!current()) return;
 
     // 派发初始化事件
-    const dispatch = await this.dispatchInited({data});
+    const dispatch = await this.dispatchInited({data}, current);
 
-    if (dispatch?.prevented) {
+    if (!current() || dispatch?.prevented) {
       return;
     }
 
@@ -927,9 +953,12 @@ export default class Form extends React.Component<FormProps, object> {
       });
 
     let result: Payload | undefined = undefined;
+    const operation = trackRequest();
+    const current = () => this.isActive(store) && operation.isCurrent();
 
     if (isEffectiveApi(initApi, store.data)) {
       result = await store.fetchInitData(initApi, store.data, {
+        ...operation.options,
         successMessage: fetchSuccess,
         errorMessage: fetchFailed,
         silent,
@@ -944,12 +973,17 @@ export default class Form extends React.Component<FormProps, object> {
           }
 
           return until(
-            () => store.checkRemote(initAsyncApi, store.data),
-            (ret: any) => ret && ret[initFinishedField || 'finished'],
+            () =>
+              current()
+                ? store.checkRemote(initAsyncApi, store.data)
+                : Promise.resolve(),
+            (ret: any) =>
+              !current() || (ret && ret[initFinishedField || 'finished']),
             cancel => (this.asyncCancel = cancel)
           );
         }
       });
+      if (!current()) return;
 
       if (result?.ok) {
         this.initInterval(result);
@@ -960,13 +994,19 @@ export default class Form extends React.Component<FormProps, object> {
             __trigger: 'reload'
           })
         );
+        if (!current()) return;
       }
     } else {
       store.reset(undefined, false);
     }
 
     // 派发初始化接口请求完成事件
-    this.dispatchInited(result);
+    if (!this.isActive(store)) return;
+    await this.dispatchInited(
+      result,
+      isEffectiveApi(initApi, store.data) ? current : () => this.isActive(store)
+    );
+    if (!this.isActive(store)) return;
     return store.data;
   }
 
@@ -1405,9 +1445,10 @@ export default class Form extends React.Component<FormProps, object> {
     ) {
       // 配了submit事件的表示将提交逻辑全部托管给事件
       const {dispatchEvent, onEvent} = this.props;
+      let current = () => this.isActive(store);
       const submitEvent = onEvent?.submit?.actions?.length;
       const dispatcher = await dispatchEvent('submit', this.props.data);
-      if (dispatcher?.prevented || submitEvent) {
+      if (!current() || dispatcher?.prevented || submitEvent) {
         return;
       }
 
@@ -1421,15 +1462,20 @@ export default class Form extends React.Component<FormProps, object> {
 
       return this.submit(
         async values => {
+          if (!current()) return false;
           if (onSubmit) {
             const result = await onSubmit(values, action);
-            if (result === false) {
+            if (!current() || result === false) {
               return Promise.resolve(false);
             }
           }
 
           // 走到这里代表校验成功了
-          dispatchEvent('validateSucc', createObject(this.props.data, values));
+          await dispatchEvent(
+            'validateSucc',
+            createObject(this.props.data, values)
+          );
+          if (!current()) return false;
 
           if (target) {
             this.submitToTarget(filterTarget(target, values), values);
@@ -1475,8 +1521,11 @@ export default class Form extends React.Component<FormProps, object> {
                 [finishedField || 'finished']: false
               });
 
+            const operation = trackRequest();
+            current = () => this.isActive(store) && operation.isCurrent();
             return store
               .saveRemote(action.api || (api as Api), values, {
+                ...operation.options,
                 successMessage:
                   typeof saveSuccess === 'string'
                     ? filter(saveSuccess, store.data)
@@ -1492,6 +1541,7 @@ export default class Form extends React.Component<FormProps, object> {
                     'submitSucc',
                     createObject(this.props.data, {result})
                   );
+                  if (!current()) return;
                   if (
                     !isEffectiveApi(finnalAsyncApi, store.data) ||
                     store.data[finishedField || 'finished']
@@ -1502,13 +1552,19 @@ export default class Form extends React.Component<FormProps, object> {
                     };
                   }
                   const cbResult = until(
-                    () => store.checkRemote(finnalAsyncApi as Api, store.data),
-                    (ret: any) => ret && ret[finishedField || 'finished'],
+                    () =>
+                      current()
+                        ? store.checkRemote(finnalAsyncApi as Api, store.data)
+                        : Promise.resolve(),
+                    (ret: any) =>
+                      !current() || (ret && ret[finishedField || 'finished']),
                     cancel => (this.asyncCancel = cancel),
                     checkInterval
                   ).then((value: any) => {
                     // 派发asyncApiFinished事件
-                    dispatchEvent('asyncApiFinished', store.data);
+                    if (current())
+                      return dispatchEvent('asyncApiFinished', store.data);
+                    return undefined;
                   });
                   return {
                     cbResult,
@@ -1526,7 +1582,9 @@ export default class Form extends React.Component<FormProps, object> {
                 }
               })
               .then(async response => {
+                if (!current()) return false;
                 onSaved && onSaved(values, response);
+                if (!current()) return false;
                 const feedback = action.feedback || this.props.feedback;
 
                 // submit 也支持 feedback
@@ -1535,6 +1593,7 @@ export default class Form extends React.Component<FormProps, object> {
                     feedback,
                     store.data
                   );
+                  if (!current()) return false;
 
                   // 如果 feedback 配置了，取消就跳过原有逻辑。
                   if (feedback.skipRestOnCancel && !confirmed) {
@@ -1564,6 +1623,7 @@ export default class Form extends React.Component<FormProps, object> {
         true
       )
         .then(values => {
+          if (!current()) return false;
           // 有可能 onSubmit return false 了，那么后面的就不应该再执行了。
           if (values === false) {
             return store.data;
@@ -1572,10 +1632,12 @@ export default class Form extends React.Component<FormProps, object> {
           if (onFinished && onFinished(values, action, store) === false) {
             return values;
           }
+          if (!current()) return false;
 
           resetAfterSubmit && store.reset(this.handleReset(action));
           clearAfterSubmit && store.clear(this.handleReset(action));
           clearPersistDataAfterSubmit && store.clearLocalPersistData();
+          if (!current()) return false;
 
           if (action.redirect || redirect) {
             const finalRedirect = filter(
@@ -1590,10 +1652,11 @@ export default class Form extends React.Component<FormProps, object> {
             );
           }
 
-          action.close && this.closeTarget(action.close);
+          current() && action.close && this.closeTarget(action.close);
           return values;
         })
         .catch(reason => {
+          if (!current()) return;
           onFailed && onFailed(reason, store.errors);
 
           if (throwErrors) {
@@ -1644,9 +1707,12 @@ export default class Form extends React.Component<FormProps, object> {
       let successMsg =
         (action.messages && action.messages.success) || saveSuccess;
       let failMsg = (action.messages && action.messages.failed) || saveFailed;
+      const operation = trackRequest();
+      const current = () => this.isActive(store) && operation.isCurrent();
 
       return store
         .saveRemote(action.api as Api, data, {
+          ...operation.options,
           successMessage: __(
             typeof successMsg === 'string'
               ? filter(successMsg, store.data)
@@ -1659,6 +1725,7 @@ export default class Form extends React.Component<FormProps, object> {
           )
         })
         .then(async response => {
+          if (!current()) return;
           response &&
             onChange &&
             onChange(
@@ -1668,24 +1735,28 @@ export default class Form extends React.Component<FormProps, object> {
             );
           if (store.validated) {
             await this.validate(true);
+            if (!current()) return;
           }
 
           if (action.feedback && isVisible(action.feedback, store.data)) {
             await this.openFeedback(action.feedback, store.data);
+            if (!current()) return;
           }
 
           const redirect =
             action.redirect && filter(action.redirect, store.data);
           redirect && env.jumpTo(redirect, action, store.data);
+          if (!current()) return;
 
           action.reload &&
             this.reloadTarget(
               filterTarget(action.reload, store.data),
               store.data
             );
-          action.close && this.closeTarget(action.close);
+          current() && action.close && this.closeTarget(action.close);
         })
         .catch(e => {
+          if (!current()) return;
           onFailed && onFailed(e, store.errors);
           if (throwErrors || action.countDown) {
             throw e;
