@@ -10,7 +10,9 @@ import {
   ApiObject,
   DataChangeReason,
   fetchOptions,
-  Payload
+  Payload,
+  FormErrors,
+  FormErrorMessage
 } from '../types';
 import {ServerError} from '../utils/errors';
 import {
@@ -500,35 +502,41 @@ export const FormStore = ServiceStore.named('FormStore')
       }
     });
 
-    function setFormItemErrors(
-      errors: {[propName: string]: string},
-      tag = 'remote'
-    ) {
+    function setFormItemErrors(errors: FormErrors, tag = 'remote') {
+      const unmatched: string[] = [];
       Object.keys(errors).forEach((key: string) => {
+        const messages = errors[key];
         const item = self.getItemById(key);
         const items = self.getItemsByName(key);
 
         if (item) {
-          item.setError(errors[key], tag);
-          delete errors[key];
+          item.setError(messages, tag);
         } else if (items.length) {
           // 通过 name 直接找到的
-          items.forEach(item => item.setError(errors[key], tag));
-          delete errors[key];
+          items.forEach(item => item.setError(messages, tag));
         } else {
           // 尝试通过path寻找
           const items = getItemsByPath(key);
 
           if (Array.isArray(items) && items.length) {
-            items.forEach(item => item.setError(`${errors[key]}`, tag));
-            delete errors[key];
+            items.forEach(item => item.setError(messages, tag));
+          } else {
+            const values: ReadonlyArray<FormErrorMessage> = Array.isArray(
+              messages
+            )
+              ? messages
+              : [messages as FormErrorMessage];
+            unmatched.push(
+              ...values.map(message =>
+                typeof message === 'string' ? message : message.msg
+              )
+            );
           }
         }
       });
 
       // 没有映射上的error信息加在msg后显示出来
-      !isEmpty(errors) &&
-        setRestError(Object.keys(errors).map(key => String(errors[key])));
+      setRestError(unmatched);
     }
 
     const getItemsByPath = (key: string) => {
@@ -757,6 +765,7 @@ export const FormStore = ServiceStore.named('FormStore')
     function clearErrors() {
       const items = self.items.concat();
       items.forEach(item => item.reset());
+      clearRestError();
     }
 
     function setPristine(data: object) {
@@ -773,6 +782,7 @@ export const FormStore = ServiceStore.named('FormStore')
       self.validated = false;
       self.submited = false;
       self.items.forEach(item => item.reset());
+      clearRestError();
       cb && cb(self.data);
     }
 
@@ -790,6 +800,7 @@ export const FormStore = ServiceStore.named('FormStore')
       self.validated = false;
       self.submited = false;
       self.items.forEach(item => item.reset());
+      clearRestError();
       cb && cb(self.data);
     }
 

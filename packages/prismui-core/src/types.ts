@@ -84,15 +84,19 @@ export interface ApiObject extends BaseApiObject {
 export type ApiString = string;
 export type Api = ApiString | ApiObject;
 
+export type FormErrorMessage =
+  | string
+  | {readonly msg: string; readonly rule?: string};
+export type FormErrorValue = FormErrorMessage | ReadonlyArray<FormErrorMessage>;
+export type FormErrors = Readonly<Record<string, FormErrorValue>>;
+
 export interface fetcherResult {
   data?: {
     data: object;
     status: number;
     msg: string;
     msgTimeout?: number;
-    errors?: {
-      [propName: string]: string;
-    };
+    errors?: FormErrors;
     type?: string;
     [propName: string]: any; // 为了兼容其他返回格式
   };
@@ -119,9 +123,7 @@ export interface Payload {
   msgTimeout?: number;
   data: any;
   status: number;
-  errors?: {
-    [propName: string]: string;
-  };
+  errors?: FormErrors;
 }
 
 export interface Schema extends AMISSchemaBase {

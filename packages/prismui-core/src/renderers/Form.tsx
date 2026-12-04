@@ -11,7 +11,8 @@ import {
   BaseApiObject,
   SchemaExpression,
   SchemaClassName,
-  DataChangeReason
+  DataChangeReason,
+  FormErrors
 } from '../types';
 import {filter, evalExpression} from '../utils/tpl';
 import getExprProperties from '../utils/filter-schema';
@@ -1025,7 +1026,7 @@ export default class Form extends React.Component<FormProps, object> {
     return result;
   }
 
-  setErrors(errors: {[propName: string]: string}, tag = 'remote') {
+  setErrors(errors: FormErrors, tag = 'remote') {
     const {store} = this.props;
     store.setFormItemErrors(errors, tag);
   }

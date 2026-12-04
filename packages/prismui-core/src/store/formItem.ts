@@ -10,7 +10,7 @@ import isEqualWith from 'lodash/isEqualWith';
 import uniqWith from 'lodash/uniqWith';
 import {FormStore, IFormStore} from './form';
 import {str2rules, validate as doValidate} from '../utils/validations';
-import {Api, Payload, fetchOptions, ApiObject} from '../types';
+import {Api, Payload, fetchOptions, ApiObject, FormErrorValue} from '../types';
 import {ComboStore, IComboStore, IUniqueGroup} from './combo';
 import {evalExpression} from '../utils/tpl';
 import {resolveVariableAndFilter} from '../utils/tpl-builtin';
@@ -584,30 +584,13 @@ export const FormItemStore = StoreNode.named('FormItemStore')
       return self.valid;
     });
 
-    function setError(msg: string | Array<string>, tag: string = 'builtin') {
+    function setError(msg: FormErrorValue, tag: string = 'builtin') {
       clearError();
       addError(msg, tag);
     }
 
-    function addError(
-      msg:
-        | string
-        | Array<
-            | string
-            | {
-                msg: string;
-                rule: string;
-              }
-          >,
-      tag: string = 'builtin'
-    ) {
-      const msgs: Array<
-        | string
-        | {
-            msg: string;
-            rule: string;
-          }
-      > = Array.isArray(msg) ? msg : [msg];
+    function addError(msg: FormErrorValue, tag: string = 'builtin') {
+      const msgs = Array.isArray(msg) ? msg : [msg];
       msgs.forEach(item =>
         self.errorData.push({
           msg: typeof item === 'string' ? item : item.msg,

@@ -1,0 +1,110 @@
+import {act, cleanup, render, waitFor} from '@testing-library/react';
+import {clearStoresCache, render as renderSchema} from '../../../src';
+import {makeEnv} from '../../helper';
+
+afterEach(() => {
+  cleanup();
+  clearStoresCache();
+});
+
+async function createForm(multiple = false) {
+  let scope: any;
+  const view = render(
+    renderSchema(
+      {
+        type: 'form',
+        name: 'errorsForm',
+        body: [
+          {type: 'input-text', name: 'name', id: 'name-id'},
+          {
+            type: 'combo',
+            name: 'profiles',
+            multiple,
+            value: multiple ? [{email: ''}] : {email: ''},
+            items: [{type: 'input-text', name: 'email'}]
+          }
+        ]
+      },
+      {scopeRef: (ref: any) => (scope = ref)},
+      makeEnv()
+    )
+  );
+  await waitFor(() =>
+    expect(view.container.querySelector('[name="email"]')).toBeInTheDocument()
+  );
+  return {view, form: scope.getComponentByName('errorsForm')};
+}
+
+it.each([false, true])(
+  'preserves structured errors for nested fields, multiple=%s',
+  async multiple => {
+    const {view, form} = await createForm(multiple);
+    const path = multiple ? 'profiles[0].email' : 'profiles.email';
+    act(() =>
+      form.setErrors(
+        {
+          [path]: [
+            {msg: 'Required email', rule: 'required'},
+            {msg: 'Duplicate email', rule: 'unique'}
+          ]
+        },
+        'external'
+      )
+    );
+    expect(view.getByText('Required email')).toBeInTheDocument();
+    expect(view.getByText('Duplicate email')).toBeInTheDocument();
+    expect(
+      view.container.querySelector('.has-error--required.has-error--unique')
+    ).toBeInTheDocument();
+    const combo = form.props.store.getItemsByName('profiles')[0].getSubStore();
+    const item = combo.getItemsByName(multiple ? '0' : 'email')[0];
+    const email = multiple ? item.getItemsByName('email')[0] : item;
+    expect(email.errorData.map((error: any) => error.tag)).toEqual([
+      'external',
+      'external'
+    ]);
+  }
+);
+
+it('accepts reusable frozen error maps and readonly messages by id and name', async () => {
+  const {form, view} = await createForm();
+  const errors = Object.freeze({
+    'name-id': Object.freeze(['Invalid name', 'Duplicate name'])
+  });
+  act(() => form.setErrors(errors));
+  expect(view.getByText('Invalid name')).toBeInTheDocument();
+  act(() => {
+    form.clearErrors();
+    form.setErrors(errors);
+  });
+  expect(view.getByText('Duplicate name')).toBeInTheDocument();
+  expect(errors['name-id']).toEqual(['Invalid name', 'Duplicate name']);
+});
+
+it.each(['clearErrors', 'reset', 'clear'])(
+  '%s clears unknown field errors and restores validity',
+  async method => {
+    const {form} = await createForm();
+    const errors = {
+      missing: [
+        {msg: 'Unknown required', rule: 'required'},
+        'Unknown duplicate'
+      ]
+    };
+    act(() => form.setErrors(errors));
+    expect(Array.from(form.props.store.restError)).toEqual([
+      'Unknown required',
+      'Unknown duplicate'
+    ]);
+    act(() => form.props.store[method]());
+    expect(Array.from(form.props.store.restError)).toEqual([]);
+    expect(form.props.store.valid).toBe(true);
+    expect(errors.missing).toHaveLength(2);
+  }
+);
+
+it('routes a removed combo row to the form summary', async () => {
+  const {form} = await createForm(true);
+  act(() => form.setErrors({'profiles[9].email': 'Removed row'}));
+  expect(Array.from(form.props.store.restError)).toEqual(['Removed row']);
+});
