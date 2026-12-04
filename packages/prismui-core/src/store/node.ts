@@ -45,8 +45,11 @@ export const StoreNode = types
     }
 
     function removeChildId(id: string) {
-      const childrenIds = self.childrenIds.filter(item => item !== id);
-      self.childrenIds.replace(childrenIds);
+      let index = self.childrenIds.indexOf(id);
+      while (index !== -1) {
+        self.childrenIds.splice(index, 1);
+        index = self.childrenIds.indexOf(id, index);
+      }
 
       self.disposed && dispose();
     }
