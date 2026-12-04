@@ -1,4 +1,5 @@
-import {createFilter, type Plugin} from 'vite';
+import {createFilter} from '@rollup/pluginutils';
+import type {Plugin} from 'vite';
 import fs from 'fs';
 import path from 'path';
 
@@ -89,7 +90,7 @@ export default function vitePluginAmisR({
     // 添加 resolveId 方法来标记处理过的文件
     async resolveId(source: string, importer: string | undefined) {
       const [filepath, q] = source.split('?');
-      if (!filter(filepath) || !q.includes(query)) return null;
+      if (!filter(filepath) || !q?.includes(query)) return null;
 
       const resolved = await this.resolve(filepath, importer, {
         skipSelf: true

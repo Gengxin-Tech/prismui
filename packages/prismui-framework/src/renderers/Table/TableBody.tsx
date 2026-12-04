@@ -20,7 +20,7 @@ export interface TableBodyProps extends LocaleProps {
   classnames: ClassNamesFn;
   columns: Array<IColumn>;
   rows: Array<IRow>;
-  render: (region: string, node: SchemaNode, props?: any) => JSX.Element;
+  render: (region: string, node: SchemaNode, props?: any) => React.JSX.Element;
   renderCell: (
     region: string,
     column: IColumn,

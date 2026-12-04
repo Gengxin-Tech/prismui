@@ -110,6 +110,13 @@ export const Store = types
 
 export type IStore = Instance<typeof Store>;
 
+export interface RemoteConfigComponent<Props> extends React.Component<Props> {
+  ref: any;
+  store?: IStore;
+  refFn: (ref: any) => void;
+  getWrappedInstance(): any;
+}
+
 export interface OutterProps {
   env?: RendererEnv;
   data: any;
@@ -197,9 +204,9 @@ export function withRemoteConfig<P = any>(
       React.ComponentProps<T> & RemoteOptionsProps<P>
     >
   >(ComposedComponent: T) {
-    type FinalOutterProps = JSX.LibraryManagedAttributes<
+    type FinalOutterProps = React.JSX.LibraryManagedAttributes<
       T,
-      Omit<React.ComponentProps<T>, keyof RemoteOptionsProps<P>>
+      Omit<React.ComponentProps<T>, keyof RemoteOptionsProps>
     > &
       OutterProps;
 
@@ -436,7 +443,7 @@ export function withRemoteConfig<P = any>(
 
             return (
               <ComposedComponent
-                {...(rest as JSX.LibraryManagedAttributes<
+                {...(rest as React.JSX.LibraryManagedAttributes<
                   T,
                   React.ComponentProps<T>
                 >)}
@@ -455,8 +462,10 @@ export function withRemoteConfig<P = any>(
       ComposedComponent
     );
 
-    return result as typeof result & {
-      ComposedComponent: T;
-    };
+    return result as unknown as React.ComponentClass<FinalOutterProps> &
+      hoistNonReactStatic.NonReactStatics<T> & {
+        new (props: FinalOutterProps): RemoteConfigComponent<FinalOutterProps>;
+        ComposedComponent: T;
+      };
   };
 }

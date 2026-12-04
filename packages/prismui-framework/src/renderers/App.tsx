@@ -166,7 +166,7 @@ export interface AMISAppSchema extends AMISSchemaBase, SpinnerExtraProps {
 export interface AppProps
   extends RendererProps,
     Omit<AMISAppSchema, 'type' | 'className'> {
-  children?: JSX.Element | ((props?: any) => JSX.Element);
+  children?: React.JSX.Element | ((props?: any) => React.JSX.Element);
   store: IAppStore;
 }
 

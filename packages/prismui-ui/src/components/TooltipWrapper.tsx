@@ -67,7 +67,7 @@ export interface TooltipObject {
   /**
    * 浮层内容可通过JSX渲染
    */
-  children?: () => JSX.Element;
+  children?: () => React.JSX.Element;
   /**
    * 挂载容器元素
    */

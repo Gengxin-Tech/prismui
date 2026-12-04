@@ -1,6 +1,6 @@
 {
   "name": "prismui-office-viewer",
-  "version": "7.0.0",
+  "version": "7.0.1",
   "description": "PrismUI office document viewer",
   "main": "lib/index.js",
   "module": "esm/index.js",
@@ -80,7 +80,7 @@
     "@rollup/plugin-typescript": "^8.3.4",
     "@swc/jest": "^0.2.34",
     "@testing-library/jest-dom": "^5.17.0",
-    "@types/node": "^14.0.24",
+    "@types/node": "^20.19.43",
     "@types/jest": "^28.1.0",
     "@types/prettier": "^2.7.3",
     "jest": "^29.0.3",

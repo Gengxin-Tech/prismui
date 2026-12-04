@@ -33,11 +33,11 @@ export interface TableContentProps extends LocaleProps {
   }>;
   rows: Array<IRow>;
   placeholder?: string | SchemaTpl;
-  render: (region: string, node: SchemaNode, props?: any) => JSX.Element;
+  render: (region: string, node: SchemaNode, props?: any) => React.JSX.Element;
   onMouseMove?: (event: React.MouseEvent) => void;
   onScroll: (event: React.UIEvent) => void;
   tableRef: (table?: HTMLTableElement | null) => void;
-  renderHeadCell: (column: IColumn, props?: any) => JSX.Element;
+  renderHeadCell: (column: IColumn, props?: any) => React.JSX.Element;
   renderCell: (
     region: string,
     column: IColumn,

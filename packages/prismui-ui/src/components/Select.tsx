@@ -343,8 +343,8 @@ export interface SelectProps
       inputValue?: string;
       searchable?: boolean;
     }
-  ) => JSX.Element;
-  renderValueLabel?: (item: Option) => JSX.Element;
+  ) => React.JSX.Element;
+  renderValueLabel?: (item: Option) => React.JSX.Element;
   searchable?: boolean;
   options: Array<Option>;
   value: any;

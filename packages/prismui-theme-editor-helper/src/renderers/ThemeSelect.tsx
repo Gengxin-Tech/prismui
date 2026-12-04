@@ -29,7 +29,7 @@ interface ThemeSelectProps {
   state?: string;
   itemName?: string;
   menuTpl?: string;
-  menuLabelRender?: (option: Option) => JSX.Element;
+  menuLabelRender?: (option: Option) => React.JSX.Element;
   placeholder?: string;
   editorValueToken?: string | {[key: string]: string};
 }

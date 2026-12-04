@@ -1033,7 +1033,7 @@ export default class TextControl extends React.PureComponent<
     this.setState({revealPassword: !this.state.revealPassword});
   }
 
-  renderNormal(): JSX.Element {
+  renderNormal(): React.JSX.Element {
     const {
       classPrefix: ns,
       classnames: cx,
@@ -1169,7 +1169,7 @@ export default class TextControl extends React.PureComponent<
     );
   }
 
-  renderBody(body: JSX.Element) {
+  renderBody(body: React.JSX.Element) {
     const {
       classnames: cx,
       className,
@@ -1267,7 +1267,7 @@ export default class TextControl extends React.PureComponent<
    */
   @autobind
   @supportStatic()
-  render(): JSX.Element {
+  render(): React.JSX.Element {
     const {
       options,
       source,

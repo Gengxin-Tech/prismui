@@ -40,7 +40,7 @@ export type MenuDivider = '|';
 
 interface ContextMenuState {
   isOpened: boolean;
-  menus: Array<MenuItem | MenuDivider> | (() => JSX.Element);
+  menus: Array<MenuItem | MenuDivider> | (() => React.JSX.Element);
   x: number;
   y: number;
   cursorX: number;

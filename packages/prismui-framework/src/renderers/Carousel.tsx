@@ -196,8 +196,8 @@ const SCROLL_THRESHOLD = 20;
 export class Carousel extends React.Component<CarouselProps, CarouselState> {
   wrapperRef: React.RefObject<HTMLDivElement | null> = React.createRef();
   transitionRefs: Record<number, React.RefObject<HTMLDivElement | null>> = {};
-  intervalTimeout: NodeJS.Timer | number;
-  durationTimeout: NodeJS.Timer | number;
+  intervalTimeout: ReturnType<typeof setTimeout> | number;
+  durationTimeout: ReturnType<typeof setTimeout> | number;
 
   static defaultProps: Pick<
     CarouselProps,
@@ -646,7 +646,7 @@ export class Carousel extends React.Component<CarouselProps, CarouselState> {
     } = this.props;
     const {options, current, nextAnimation} = this.state;
 
-    let body: JSX.Element | null = null;
+    let body: React.JSX.Element | null = null;
     let carouselStyles: {
       [propName: string]: string;
     } = style ? {...style} : {};

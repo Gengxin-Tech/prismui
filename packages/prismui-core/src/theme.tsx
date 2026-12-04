@@ -354,7 +354,7 @@ export function themeable<
     themeKey?: string;
   }
 >(ComposedComponent: T, methods?: Array<string>) {
-  type OuterProps = JSX.LibraryManagedAttributes<
+  type OuterProps = React.JSX.LibraryManagedAttributes<
     T,
     Omit<React.ComponentProps<T>, keyof ThemeProps>
   > &
@@ -410,7 +410,7 @@ export function themeable<
         const body = (
           <ComposedComponent
             {...config.getComponentConfig(ComposedComponent.themeKey)}
-            {...(this.props as JSX.LibraryManagedAttributes<
+            {...(this.props as React.JSX.LibraryManagedAttributes<
               T,
               React.ComponentProps<T>
             >)}

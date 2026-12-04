@@ -57,7 +57,7 @@ export interface OptionSource {
   label: string;
   value: SourceType;
   test?: (value: Omit<OptionControlState, 'source'>) => boolean;
-  render?: (props: OptionSourceControlProps) => JSX.Element;
+  render?: (props: OptionSourceControlProps) => React.JSX.Element;
   component?: React.ComponentType<OptionSourceControlProps>;
 }
 

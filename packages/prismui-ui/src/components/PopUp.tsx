@@ -37,7 +37,7 @@ export interface PopUpPorps extends ThemeProps, LocaleProps {
   onConfirm?: (value: any) => void;
   showClose?: boolean;
   placement?: 'left' | 'center' | 'right';
-  header?: JSX.Element;
+  header?: React.JSX.Element;
   children?: React.ReactNode | Array<React.ReactNode>;
   onExited?: () => void;
   onEntered?: () => void;

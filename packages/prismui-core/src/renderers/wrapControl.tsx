@@ -97,7 +97,7 @@ export interface ControlProps {
 export function wrapControl<
   T extends React.ComponentType<React.ComponentProps<T> & ControlProps>
 >(config: Omit<FormItemConfig, 'component'>, ComposedComponent: T) {
-  type OuterProps = JSX.LibraryManagedAttributes<
+  type OuterProps = React.JSX.LibraryManagedAttributes<
     T,
     Omit<React.ComponentProps<T>, keyof ControlProps>
   > &
@@ -1047,7 +1047,7 @@ export function wrapControl<
 
             return (
               <ComposedComponent
-                {...(this.props as JSX.LibraryManagedAttributes<
+                {...(this.props as React.JSX.LibraryManagedAttributes<
                   T,
                   React.ComponentProps<T>
                 >)}

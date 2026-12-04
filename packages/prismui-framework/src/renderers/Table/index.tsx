@@ -2117,8 +2117,8 @@ export default class Table<
       );
     }
 
-    const prefix: Array<JSX.Element> = [];
-    const affix: Array<JSX.Element> = [];
+    const prefix: Array<React.JSX.Element> = [];
+    const affix: Array<React.JSX.Element> = [];
 
     if (column.isPrimary && store.isNested) {
       (store.footable &&

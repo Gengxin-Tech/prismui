@@ -35,7 +35,7 @@ export interface FormProps extends ThemeProps, LocaleProps {
     methods: UseFormReturn & {
       onSubmit: (event?: React.BaseSyntheticEvent) => void | Promise<void>;
     }
-  ) => JSX.Element | null;
+  ) => React.JSX.Element | null;
   className?: string;
 }
 
@@ -156,7 +156,7 @@ export function Form(props: FormProps) {
 
 const ThemedForm = themeable(localeable(Form));
 type ThemedFormProps = Omit<
-  JSX.LibraryManagedAttributes<
+  React.JSX.LibraryManagedAttributes<
     typeof ThemedForm,
     React.ComponentProps<typeof ThemedForm>
   >,

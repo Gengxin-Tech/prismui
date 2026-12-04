@@ -115,7 +115,7 @@ export const LocaleContext = React.createContext('');
 export function localeable<
   T extends React.ComponentType<React.ComponentProps<T> & LocaleProps>
 >(ComposedComponent: T, methods?: Array<string>) {
-  type OuterProps = JSX.LibraryManagedAttributes<
+  type OuterProps = React.JSX.LibraryManagedAttributes<
     T,
     Omit<React.ComponentProps<T>, keyof LocaleProps>
   > & {
@@ -173,7 +173,7 @@ export function localeable<
 
         const body = (
           <ComposedComponent
-            {...(this.props as JSX.LibraryManagedAttributes<
+            {...(this.props as React.JSX.LibraryManagedAttributes<
               T,
               React.ComponentProps<T>
             > as any)}

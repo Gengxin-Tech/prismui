@@ -344,7 +344,7 @@ export type renderSchemaFn = (
   callback?: (values: PlainObject) => void,
   scopeRef?: (value: any) => void,
   theme?: string
-) => JSX.Element;
+) => React.JSX.Element;
 let renderSchemaFn: renderSchemaFn;
 export function setRenderSchemaFn(fn: renderSchemaFn) {
   renderSchemaFn = fn;

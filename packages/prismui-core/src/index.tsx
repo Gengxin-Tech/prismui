@@ -6,6 +6,8 @@
  * LICENSE file in the root directory of this source tree.
  */
 
+import './types/compat';
+
 import {
   Renderer,
   getRendererByName,
@@ -324,7 +326,7 @@ export function render(
   {key, ...props}: RootRenderProps = {},
   options: RenderOptions = {},
   pathPrefix: string = ''
-): JSX.Element {
+): React.JSX.Element {
   return (
     <AMISSchema
       {...props}

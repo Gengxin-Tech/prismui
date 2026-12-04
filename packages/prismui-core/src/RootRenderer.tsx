@@ -653,7 +653,7 @@ export class RootRenderer extends React.Component<RootRendererProps> {
         context: store.context,
         onAction: this.handleAction,
         dispatchEvent: this.dispatchEvent
-      }) as JSX.Element
+      }) as React.JSX.Element
     );
 
     return (

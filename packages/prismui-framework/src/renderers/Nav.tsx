@@ -851,7 +851,7 @@ export class Navigation extends React.Component<
     );
   }
 
-  render(): JSX.Element {
+  render(): React.JSX.Element {
     const {
       className,
       style,

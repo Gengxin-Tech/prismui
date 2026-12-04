@@ -18,7 +18,7 @@ export interface ConfirmBoxProps extends LocaleProps, ThemeProps {
   showTitle?: boolean;
   showFooter?: boolean;
   children?:
-    | JSX.Element
+    | React.JSX.Element
     | ((methods: {
         loading?: boolean;
         bodyRef: React.MutableRefObject<
@@ -29,7 +29,7 @@ export interface ConfirmBoxProps extends LocaleProps, ThemeProps {
         >;
         popOverContainer: () => HTMLElement | null | undefined;
         onConfirm: () => void;
-      }) => JSX.Element);
+      }) => React.JSX.Element);
   popOverContainer?: any;
   size?: 'xs' | 'sm' | 'md' | 'lg' | 'xl' | 'full';
   position?: 'top' | 'right' | 'bottom' | 'left';

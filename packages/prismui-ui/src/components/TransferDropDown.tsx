@@ -18,7 +18,7 @@ export interface TransferDropDownProps extends TransferProps {
   multiple?: boolean;
   borderMode?: 'full' | 'half' | 'none';
   popOverContainer?: any;
-  itemRender: (value: any) => JSX.Element | string;
+  itemRender: (value: any) => React.JSX.Element | string;
   maxTagCount?: number;
   overflowTagPopover?: TooltipObject;
   overlayAlign?: OverlayAlignType;

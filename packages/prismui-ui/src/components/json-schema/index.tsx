@@ -21,13 +21,13 @@ export interface InputJSONSchemaItemProps extends ThemeProps, LocaleProps {
     onChange: (value: any) => void,
     schema: any,
     props: any
-  ) => JSX.Element;
+  ) => React.JSX.Element;
   renderKey?: (
     value: any,
     onChange: (value: any) => void,
     schema: any,
     props: any
-  ) => JSX.Element;
+  ) => React.JSX.Element;
   collapsable?: boolean;
   placeholder?: string;
   required?: boolean;

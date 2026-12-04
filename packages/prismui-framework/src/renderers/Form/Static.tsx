@@ -223,7 +223,7 @@ export class StaticFieldRenderer extends TableCell {
     }
 
     if (contentsOnly) {
-      return body as JSX.Element;
+      return body as React.JSX.Element;
     }
 
     Component = Component || 'div';

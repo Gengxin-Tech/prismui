@@ -89,7 +89,10 @@ export interface ComboProps<T = any>
     LocaleProps,
     Omit<FormFieldProps, 'children' | 'errors' | 'hasError' | 'className'>,
     UseFieldArrayProps {
-  itemRender: (methods: UseFormReturn, index: number) => JSX.Element | null;
+  itemRender: (
+    methods: UseFormReturn,
+    index: number
+  ) => React.JSX.Element | null;
   control: Control<any>;
   fieldClassName?: string;
 
@@ -307,7 +310,10 @@ export function Combo({
 export interface ComboItemProps {
   value: any;
   control: Control<any>;
-  itemRender: (methods: UseFormReturn, index: number) => JSX.Element | null;
+  itemRender: (
+    methods: UseFormReturn,
+    index: number
+  ) => React.JSX.Element | null;
   update: (index: number, data: Record<string, any>) => void;
   index: number;
   translate: TranslateFn;

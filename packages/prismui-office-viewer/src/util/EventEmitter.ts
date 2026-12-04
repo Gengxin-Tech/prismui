@@ -49,7 +49,7 @@ export interface IEventEmitter<
 /** cast type of any event emitter to typed event emitter */
 export function asTypedEventEmitter<
   EventMap extends DefaultEventMap,
-  X extends NodeJS.EventEmitter
+  X extends IEventEmitter
 >(x: X): IEventEmitter<EventMap> {
   return x as any;
 }

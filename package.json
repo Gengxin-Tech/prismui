@@ -86,7 +86,7 @@
     "@types/jest": "^28.1.0",
     "@types/js-yaml": "^4.0.5",
     "@types/marked": "^4.0.7",
-    "@types/node": "^14.0.24",
+    "@types/node": "^20.19.43",
     "@types/prismjs": "^1.26.0",
     "@types/react": "^19.2.18",
     "@types/react-dom": "^19.2.4",
@@ -142,7 +142,7 @@
     "vite-plugin-monaco-editor": "^1.1.0",
     "vite-plugin-svgr": "^2.2.2",
     "zrender": "^5.3.2",
-    "prismui-i18n-runtime": "7.0.0-prerelease.5"
+    "prismui-i18n-runtime": "7.0.1"
   },
   "jest": {
     "verbose": true,

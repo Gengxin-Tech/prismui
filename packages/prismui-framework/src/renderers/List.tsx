@@ -1641,7 +1641,7 @@ export class ListItem extends React.Component<ListItemProps> {
                 </div>
             );
         } else */ if (typeof node === 'string' || typeof node === 'number') {
-      return render(region, node, {key}) as JSX.Element;
+      return render(region, node, {key}) as React.JSX.Element;
     }
 
     const childNode: Schema = node as Schema;
@@ -1650,7 +1650,7 @@ export class ListItem extends React.Component<ListItemProps> {
       return render(region, node, {
         key,
         itemRender: this.itemRender.bind(this)
-      }) as JSX.Element;
+      }) as React.JSX.Element;
     }
 
     return this.renderField(region, childNode, key, this.props);
@@ -1701,7 +1701,7 @@ export class ListItem extends React.Component<ListItemProps> {
               onAction: this.handleAction,
               onQuickChange: this.handleQuickChange
             }
-          ) as JSX.Element
+          ) as React.JSX.Element
         }
       </div>
     );
@@ -1873,7 +1873,7 @@ export class ListItemFieldRenderer extends TableCell {
     }
 
     if (contentsOnly) {
-      return body as JSX.Element;
+      return body as React.JSX.Element;
     }
     Component = Component || 'div';
 

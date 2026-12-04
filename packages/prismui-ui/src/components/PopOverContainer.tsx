@@ -23,11 +23,11 @@ export interface PopOverContainerProps {
     onClick: (e: React.MouseEvent) => void;
     isOpened: boolean;
     ref: any;
-  }) => JSX.Element;
+  }) => React.JSX.Element;
   disabled?: boolean;
   /** 弹出层打开时触发的事件 */
   onOpen?: () => void;
-  popOverRender: (props: {onClose: () => void}) => JSX.Element;
+  popOverRender: (props: {onClose: () => void}) => React.JSX.Element;
   popOverContainer?: any;
   popOverClassName?: string;
   mobileUI?: boolean;

@@ -161,7 +161,7 @@ export interface renderChildProps
     StatusScopedProps {
   env: RendererEnv;
 }
-export type ReactElement = React.ReactNode[] | JSX.Element | null | false;
+export type ReactElement = React.ReactNode[] | React.JSX.Element | null | false;
 
 export function renderChildren(
   prefix: string,

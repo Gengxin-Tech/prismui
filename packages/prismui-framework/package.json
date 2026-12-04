@@ -1,6 +1,6 @@
 {
   "name": "prismui-framework",
-  "version": "7.0.0",
+  "version": "7.0.1",
   "description": "PrismUI UI Schema rendering framework",
   "main": "lib/index.js",
   "module": "esm/index.js",
@@ -58,7 +58,7 @@
     "match-sorter": "^6.3.1",
     "mobx": "^6.16.1",
     "mobx-react": "^9.2.2",
-    "mobx-state-tree": "^7.3.2",
+    "mobx-state-tree": "7.0.2",
     "moment": "^2.19.4",
     "moment-timezone": "^0.5.34",
     "mpegts.js": "^1.6.10",
@@ -73,9 +73,13 @@
     "tslib": "^2.3.1",
     "xlsx": "^0.18.5",
     "mobx-react-lite": "^4.1.1",
-    "prismui-core": "7.0.0",
-    "prismui-ui": "7.0.0",
-    "prismui-office-viewer": "7.0.0"
+    "prismui-core": "7.0.1",
+    "prismui-ui": "7.0.1",
+    "prismui-office-viewer": "7.0.1",
+    "@types/hoist-non-react-statics": "^3.3.7",
+    "@types/lodash": "^4.17.28",
+    "@types/sortablejs": "^1.15.9",
+    "@types/json-schema": "^7.0.15"
   },
   "devDependencies": {
     "@fortawesome/fontawesome-free": "^6.1.1",
@@ -92,13 +96,10 @@
     "@types/echarts": "^4.9.2",
     "@types/file-saver": "^2.0.1",
     "@types/history": "^4.6.0",
-    "@types/hoist-non-react-statics": "^3.3.1",
     "@types/jest": "^28.1.0",
-    "@types/json-schema": "^7.0.11",
-    "@types/lodash": "^4.14.175",
     "@types/markdown-it": "^12.2.1",
     "@types/mkdirp": "^1.0.1",
-    "@types/node": "^14.0.24",
+    "@types/node": "^20.19.43",
     "@types/papaparse": "^5.2.2",
     "@types/prop-types": "^15.5.2",
     "@types/qs": "^6.5.1",
@@ -108,7 +109,6 @@
     "@types/react-onclickoutside": "^6.0.2",
     "@types/react-router-dom": "^5.3.3",
     "@types/react-transition-group": "4.4.3",
-    "@types/sortablejs": "^1.3.32",
     "@types/tinymce": "^4.5.24",
     "axios": "^0.25 || ^1.0",
     "babel-plugin-import": "^1.13.8",
@@ -272,9 +272,9 @@
   "peerDependencies": {
     "react": ">=18.0.0",
     "react-dom": ">=18.0.0",
-    "prismui-core": "7.0.0",
-    "prismui-ui": "7.0.0",
-    "prismui-office-viewer": "7.0.0"
+    "prismui-core": "7.0.1",
+    "prismui-ui": "7.0.1",
+    "prismui-office-viewer": "7.0.1"
   },
   "gitHead": "37d23b4a8eb1c663bc38e8dd9040889ea1526ec4",
   "bugs": {

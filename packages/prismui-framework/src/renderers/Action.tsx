@@ -427,7 +427,7 @@ export class Action extends React.Component<ActionProps, ActionState> {
             onMouseEnter={onMouseEnter}
             onMouseLeave={onMouseLeave}
           >
-            {render('body', body) as JSX.Element}
+            {render('body', body) as React.JSX.Element}
           </div>
         </TooltipWrapper>
       );

@@ -223,7 +223,7 @@ export interface OptionsBasicConfig extends FormItemBasicConfig {
   autoLoadOptionsFromSource?: boolean;
 }
 
-export interface OptionsConfig extends OptionsBasicConfig {
+export interface OptionsConfig extends Omit<OptionsBasicConfig, 'component'> {
   component: React.ComponentType<OptionsControlProps>;
 }
 

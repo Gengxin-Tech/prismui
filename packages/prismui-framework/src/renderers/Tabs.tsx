@@ -237,7 +237,11 @@ export interface TabsProps
   activeKey?: string | number;
   defaultKey?: string | number;
   location?: any;
-  tabRender?: (tab: TabSchema, props: TabsProps, index: number) => JSX.Element;
+  tabRender?: (
+    tab: TabSchema,
+    props: TabsProps,
+    index: number
+  ) => React.JSX.Element;
 }
 
 interface TabSource extends TabSchema {
@@ -263,7 +267,11 @@ export default class Tabs extends React.Component<TabsProps, TabsState> {
     unmountOnExit: false
   };
 
-  renderTab?: (tab: TabSchema, props: TabsProps, index: number) => JSX.Element;
+  renderTab?: (
+    tab: TabSchema,
+    props: TabsProps,
+    index: number
+  ) => React.JSX.Element;
   activeKey: any;
   newTabDefaultId: number = 3;
 
@@ -882,8 +890,8 @@ export default class Tabs extends React.Component<TabsProps, TabsState> {
     }
 
     const {localTabs: tabs, isFromSource} = this.state;
-    let children: Array<JSX.Element | null> = [];
-    let childrenCustomStyle: Array<JSX.Element | null> = [];
+    let children: Array<React.JSX.Element | null> = [];
+    let childrenCustomStyle: Array<React.JSX.Element | null> = [];
 
     // 是否从 source 数据中生成
     if (isFromSource) {

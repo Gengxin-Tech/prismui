@@ -9,7 +9,7 @@ export interface StatusScopedProps {
 }
 
 export interface StatusScopedWrapperProps {
-  children: (props: {statusStore: IStatusStore}) => JSX.Element;
+  children: (props: {statusStore: IStatusStore}) => React.JSX.Element;
 }
 
 export function StatusScopedWrapper({children}: StatusScopedWrapperProps) {
@@ -42,7 +42,7 @@ export function StatusScoped<
   T extends React.ComponentType<React.ComponentProps<T> & StatusScopedProps>
 >(ComposedComponent: T) {
   const wrapped = (
-    props: JSX.LibraryManagedAttributes<
+    props: React.JSX.LibraryManagedAttributes<
       T,
       Omit<React.ComponentProps<T>, keyof StatusScopedProps>
     > & {},

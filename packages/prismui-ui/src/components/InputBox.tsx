@@ -19,11 +19,11 @@ export interface InputBoxProps
   disabled?: boolean;
   hasError?: boolean;
   placeholder?: string;
-  prefix?: JSX.Element;
+  prefix?: React.JSX.Element;
   children?: React.ReactNode | Array<React.ReactNode>;
   borderMode?: 'full' | 'half' | 'none';
   testIdBuilder?: TestIdBuilder;
-  inputRender?: (props: any, ref?: any) => JSX.Element;
+  inputRender?: (props: any, ref?: any) => React.JSX.Element;
   dataName?: string;
   forwardedRef?: React.Ref<HTMLDivElement>;
 }

@@ -496,8 +496,8 @@ export function hackIn(
 }
 
 function getMatchedRegion(
-  component: JSX.Element,
-  dom: JSX.Element,
+  component: React.JSX.Element,
+  dom: React.JSX.Element,
   regions: Array<RegionConfig>
 ): [RegionConfig | undefined, number] {
   let index = -1;
@@ -506,7 +506,7 @@ function getMatchedRegion(
   regions.some((item, i) => {
     /*
      正常直接在覆盖的方法外面包裹一次 Region 即可，但是有时候其实并不是正则的容器，
-     有时候可能时返回的 JSX.Element 里面的 Element。
+     有时候可能时返回的 React.JSX.Element 里面的 Element。
      所以有时候还得配置 matchRegion 这样的属性，来告诉 hack 逻辑应该包裹到哪块。
      还有个 insertPosition 也是相关的配置。
      */
@@ -522,12 +522,12 @@ function getMatchedRegion(
 }
 
 function insertRegion(
-  component: JSX.Element,
-  dom: JSX.Element,
+  component: React.JSX.Element,
+  dom: React.JSX.Element,
   regions: Array<RegionConfig>,
   info: RendererInfo,
   manager: EditorManager
-): JSX.Element {
+): React.JSX.Element {
   // 如果没有开启这些区域的内容修改功能，则跳过插入逻辑
   if (info.memberImmutable === true) {
     return dom;
@@ -649,8 +649,8 @@ function insertRegion(
 }
 
 export function mapReactElement(
-  dom: JSX.Element,
-  iterator: (dom: JSX.Element, index?: number) => JSX.Element,
+  dom: React.JSX.Element,
+  iterator: (dom: React.JSX.Element, index?: number) => React.JSX.Element,
   index?: number
 ) {
   if (!React.isValidElement(dom)) {

@@ -221,7 +221,7 @@ export interface ImageThumbProps
   onEnlarge?: (info: ImageThumbProps) => void;
   index?: number;
   onLoad?: React.EventHandler<any>;
-  overlays?: JSX.Element;
+  overlays?: React.JSX.Element;
   imageControlClassName?: string;
   imageContentClassName?: string;
   titleControlClassName?: string;

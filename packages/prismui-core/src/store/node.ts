@@ -1,3 +1,5 @@
+import '../types/compat';
+
 import {
   types,
   destroy,

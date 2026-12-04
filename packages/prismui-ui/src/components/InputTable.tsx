@@ -31,13 +31,13 @@ export interface tdRenderFunc {
     },
     colIndex: number,
     rowIndex: number
-  ): JSX.Element | null;
+  ): React.JSX.Element | null;
 }
 
 export interface InputTableColumnProps {
   title?: string;
   className?: string;
-  thRender?: () => JSX.Element;
+  thRender?: () => React.JSX.Element;
   tdRender: tdRenderFunc;
 }
 

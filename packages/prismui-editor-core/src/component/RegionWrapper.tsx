@@ -16,7 +16,7 @@ import {RendererProps} from 'prismui-core';
 export interface RegionWrapperProps {
   name: string;
   label: string;
-  placeholder?: string | JSX.Element;
+  placeholder?: string | React.JSX.Element;
   preferTag?: string;
   wrapperResolve?: (dom: HTMLElement, props: RendererProps) => HTMLElement;
   editorStore: EditorStoreType;

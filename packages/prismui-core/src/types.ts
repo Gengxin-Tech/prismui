@@ -127,7 +127,10 @@ export interface Payload {
 }
 
 export interface Schema extends AMISSchemaBase {
-  children?: JSX.Element | ((props: any, schema?: any) => JSX.Element) | null;
+  children?:
+    | React.JSX.Element
+    | ((props: any, schema?: any) => React.JSX.Element)
+    | null;
   component?: React.ElementType & {
     wrapedAsFormItem?: any;
   };
@@ -412,8 +415,8 @@ interface LinkItemProps {
 export interface NavigationObject {
   label: string;
   children?: Array<LinkItem>;
-  prefix?: JSX.Element;
-  affix?: JSX.Element;
+  prefix?: React.JSX.Element;
+  affix?: React.JSX.Element;
   className?: string;
   [propName: string]: any;
 }

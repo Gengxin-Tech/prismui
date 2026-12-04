@@ -24,7 +24,7 @@ export interface CellProps extends ThemeProps {
     region: string,
     node: SchemaNode,
     props?: PlainObject
-  ) => JSX.Element;
+  ) => React.JSX.Element;
   filterItemIndex?: (index: number | string, item: any) => string | number;
   store: ITableStore;
   multiple: boolean;

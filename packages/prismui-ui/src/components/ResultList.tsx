@@ -26,7 +26,7 @@ export interface ResultListProps extends ThemeProps, LocaleProps {
   title?: string;
   searchPlaceholder?: string;
   placeholder: string;
-  itemRender: (option: Option, states: ItemRenderStates) => JSX.Element;
+  itemRender: (option: Option, states: ItemRenderStates) => React.JSX.Element;
   itemClassName?: string;
   searchable?: boolean;
   onSearch?: Function;

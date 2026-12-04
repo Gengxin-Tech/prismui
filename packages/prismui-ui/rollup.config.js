@@ -244,6 +244,22 @@ function getPlugins(format = 'esm') {
       main: true
     }),
     typescript(typeScriptOptions),
+    {
+      name: 'svg-declarations',
+      generateBundle(_options, bundle) {
+        for (const fileName of Object.keys(bundle)) {
+          if (!fileName.endsWith('.svg.js')) continue;
+          this.emitFile({
+            type: 'asset',
+            fileName: fileName.slice(0, -3) + '.d.ts',
+            source: `import type * as React from 'react';
+declare const Icon: React.ComponentType<React.SVGProps<SVGSVGElement>>;
+export default Icon;
+`
+          });
+        }
+      }
+    },
     commonjs({
       sourceMap: false
     }),

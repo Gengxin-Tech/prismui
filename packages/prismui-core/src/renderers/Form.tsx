@@ -2360,7 +2360,7 @@ export default class Form extends React.Component<FormProps, object> {
       forwardedRef
     } = this.props;
 
-    let body: JSX.Element = this.renderBody();
+    let body: React.JSX.Element = this.renderBody();
 
     if (wrapWithPanel) {
       body = render(
@@ -2427,7 +2427,7 @@ export default class Form extends React.Component<FormProps, object> {
           }),
           affixFooter
         }
-      ) as JSX.Element;
+      ) as React.JSX.Element;
     }
 
     if (lazyLoad) {

@@ -173,7 +173,7 @@ export interface TabsProps extends ThemeProps, LocaleProps {
   titleClassName?: ClassName;
   className?: string;
   tabs?: Array<TabProps>;
-  tabRender?: (tab: TabProps, props?: TabsProps) => JSX.Element;
+  tabRender?: (tab: TabProps, props?: TabsProps) => React.JSX.Element;
   toolbar?: React.ReactNode;
   addable?: boolean; // 是否显示增加按钮
   onAdd?: () => void;
@@ -316,11 +316,11 @@ export class Tabs extends React.Component<TabsProps, any> {
         activeKey: this.props.activeKey,
         children: Array.isArray(this.props.children)
           ? this.props.children!.map(item => ({
-              eventKey: (item as JSX.Element)?.props?.eventKey,
+              eventKey: (item as React.JSX.Element)?.props?.eventKey,
               // 这里 title 可能是 React.ReactNode，只对比 string
               title:
-                typeof (item as JSX.Element)?.props?.title === 'string'
-                  ? (item as JSX.Element).props.title
+                typeof (item as React.JSX.Element)?.props?.title === 'string'
+                  ? (item as React.JSX.Element).props.title
                   : ''
             }))
           : []

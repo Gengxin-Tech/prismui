@@ -127,7 +127,7 @@ export class FormPlugin extends BasePlugin {
     {
       key: 'body',
       label: '表单集合',
-      matchRegion: (elem: JSX.Element) => !!elem?.props.noValidate,
+      matchRegion: (elem: React.JSX.Element) => !!elem?.props.noValidate,
       renderMethod: 'renderBody',
       preferTag: '表单项',
       dndMode: (schema: any) => {

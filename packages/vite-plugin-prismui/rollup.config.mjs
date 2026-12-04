@@ -2,6 +2,7 @@ import resolve from '@rollup/plugin-node-resolve';
 import commonjs from '@rollup/plugin-commonjs';
 import typescript from '@rollup/plugin-typescript';
 import path from 'path';
+import fs from 'node:fs';
 
 // 读取 package.json 获取依赖列表
 import {createRequire} from 'module';
@@ -14,7 +15,8 @@ export default {
     {
       dir: 'dist',
       format: 'cjs',
-      entryFileNames: 'index.cjs.js'
+      exports: 'default',
+      entryFileNames: 'index.cjs'
     },
     {
       dir: 'dist',
@@ -35,6 +37,24 @@ export default {
       tsconfig: './tsconfig.json',
       declaration: true,
       declarationDir: 'dist'
-    })
+    }),
+    {
+      name: 'commonjs-declarations',
+      writeBundle(output) {
+        if (output.format === 'cjs') {
+          const declaration = fs.readFileSync(
+            path.join(output.dir, 'index.d.ts'),
+            'utf8'
+          );
+          fs.writeFileSync(
+            path.join(output.dir, 'index.d.cts'),
+            declaration.replace(
+              /from (['"])vite\1;/g,
+              "from 'vite' with {'resolution-mode': 'import'};"
+            )
+          );
+        }
+      }
+    }
   ]
 };

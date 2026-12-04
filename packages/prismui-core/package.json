@@ -1,6 +1,6 @@
 {
   "name": "prismui-core",
-  "version": "7.0.0",
+  "version": "7.0.1",
   "description": "PrismUI core runtime",
   "main": "lib/index.js",
   "module": "esm/index.js",
@@ -47,7 +47,6 @@
     "@rollup/plugin-typescript": "^8.3.4",
     "@testing-library/jest-dom": "^5.17.0",
     "@types/file-saver": "^2.0.1",
-    "@types/hoist-non-react-statics": "^3.3.1",
     "@types/jest": "^28.1.0",
     "@types/react": "^19.2.18",
     "@types/react-dom": "^19.2.4",
@@ -90,7 +89,7 @@
     "match-sorter": "^6.3.1",
     "mobx": "^6.16.1",
     "mobx-react": "^9.2.2",
-    "mobx-state-tree": "^7.3.2",
+    "mobx-state-tree": "7.0.2",
     "moment": "^2.19.4",
     "papaparse": "^5.3.0",
     "path-to-regexp": "6.3.0",
@@ -100,12 +99,16 @@
     "tslib": "^2.3.1",
     "uncontrollable": "7.2.1",
     "react-is": ">=16.8.6",
-    "prismui-formula": "7.0.0"
+    "prismui-formula": "7.0.1",
+    "@types/hoist-non-react-statics": "^3.3.7",
+    "@types/lodash": "^4.17.28",
+    "@types/qs": "^6.15.1",
+    "@types/json-schema": "^7.0.15"
   },
   "peerDependencies": {
     "react": ">=18.0.0",
     "react-dom": ">=18.0.0",
-    "prismui-formula": "7.0.0"
+    "prismui-formula": "7.0.1"
   },
   "jest": {
     "testEnvironment": "jsdom",

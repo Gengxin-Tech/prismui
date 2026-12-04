@@ -17,7 +17,7 @@ export interface ArrayInputProps extends ThemeProps, LocaleProps {
     onChange: (value: any) => void;
     index: number;
     disabled?: boolean;
-  }) => JSX.Element;
+  }) => React.JSX.Element;
   itemInitalValue?: any;
   maxLength?: number;
   minLength?: number;

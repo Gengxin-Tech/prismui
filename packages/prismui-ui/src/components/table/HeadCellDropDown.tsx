@@ -34,7 +34,7 @@ export interface Props extends ThemeProps, LocaleProps {
   layerClassName: string; // 展开层样式
   active: boolean; // 图标是否高亮
   popOverContainer?: () => HTMLElement;
-  filterDropdown: (payload: FilterDropdownProps) => JSX.Element | null; // 菜单内容
+  filterDropdown: (payload: FilterDropdownProps) => React.JSX.Element | null; // 菜单内容
   selectedKeys?: Array<string | number> | string;
   setSelectedKeys?: (keys: Array<string | number> | string) => void;
   classnames: ClassNamesFn;

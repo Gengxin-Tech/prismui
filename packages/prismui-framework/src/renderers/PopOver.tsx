@@ -200,7 +200,7 @@ export const HocPopOver =
 
         const content = render('popover-detail', this.buildSchema(), {
           className: cx(popOver && (popOver as SchemaPopOverObject).className)
-        }) as JSX.Element;
+        }) as React.JSX.Element;
 
         popOverContainer =
           popOverContainer || (() => this.rootRef.current as HTMLElement);

@@ -168,7 +168,7 @@ export class TableCell extends React.Component<TableCellProps> {
     }
 
     if (contentsOnly) {
-      return body as JSX.Element;
+      return body as React.JSX.Element;
     }
 
     return (

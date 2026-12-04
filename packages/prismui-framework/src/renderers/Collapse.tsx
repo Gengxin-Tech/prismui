@@ -119,7 +119,7 @@ export interface CollapseProps
   headingComponent?: any;
 
   // 内容口子
-  children?: JSX.Element | ((props?: any) => JSX.Element);
+  children?: React.JSX.Element | ((props?: any) => React.JSX.Element);
   /** 当Collapse作为Form组件的子元素时，开启该属性后组件样式设置为FieldSet组件的样式，默认开启 */
   enableFieldSetStyle?: boolean;
 }

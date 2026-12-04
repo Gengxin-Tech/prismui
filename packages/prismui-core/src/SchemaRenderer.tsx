@@ -396,7 +396,7 @@ export class SchemaRenderer extends React.Component<SchemaRendererProps, any> {
     this.forceUpdate();
   }
 
-  render(): JSX.Element | null {
+  render(): React.JSX.Element | null {
     let {
       $path: _,
       schema: __,
@@ -414,7 +414,7 @@ export class SchemaRenderer extends React.Component<SchemaRendererProps, any> {
     const theme = this.props.env.theme;
 
     if (Array.isArray(schema)) {
-      return render!($path, schema as any, rest) as JSX.Element;
+      return render!($path, schema as any, rest) as React.JSX.Element;
     }
 
     // 用于全局变量刷新
