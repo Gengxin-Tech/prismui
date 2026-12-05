@@ -202,6 +202,10 @@ export interface AMISFormItemBase extends AMISSchemaBase {
     isRequired?: string;
     isUrl?: string;
     matchRegexp?: string;
+    notMatchRegexp?: string;
+    notEquals?: string;
+    notEqualsField?: string;
+    notIn?: string;
     matchRegexp2?: string;
     matchRegexp3?: string;
     matchRegexp4?: string;
@@ -282,6 +286,14 @@ export interface AMISFormItemBase extends AMISSchemaBase {
          * 内容命中指定正则
          */
         matchRegexp?: string;
+        /** 与指定值不同，比较语义沿用 equals。 */
+        notEquals?: unknown;
+        /** 与指定字段值不同，字段定位沿用 equalsField。 */
+        notEqualsField?: string;
+        /** 排除列表。数组列表使用单参数数组包装。 */
+        notIn?: string | [unknown[]] | [string, string];
+        /** 内容不得匹配指定正则，JS props 可传入 RegExp。 */
+        notMatchRegexp?: string | RegExp;
         /**
          * 内容命中指定正则
          */

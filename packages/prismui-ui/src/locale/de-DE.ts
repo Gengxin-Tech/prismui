@@ -293,6 +293,11 @@ register('de-DE', {
   'Tree.root': 'Stamm',
   'validate.equals': 'Wert muss $1 sein',
   'validate.equalsField': 'Wert muss $1 sein',
+  'validate.notEquals': 'Wert darf nicht $1 sein',
+  'validate.notEqualsField': 'Wert darf nicht dem Feld $1 entsprechen',
+  'validate.notIn': 'Wert darf nicht in der angegebenen Liste vorkommen',
+  'validate.notMatchRegexp':
+    'Wert darf nicht dem angegebenen Muster entsprechen',
   'validate.gt': 'Geben Sie einen Wert ein, der größer ist als $1',
   'validate.isAlpha': 'Geben Sie Buchstaben ein',
   'validate.isAlphanumeric': 'Geben Sie Buchstaben oder Zahlen ein.',

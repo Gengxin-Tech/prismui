@@ -1267,6 +1267,10 @@ PrismUI 会有默认的报错信息，如果你想自定义校验信息，配置
 | `minimum:number`         | 最小值。                                                                                                                                 | `(value: any, minimum:number) => boolean`                                                                       |         |
 | `equals:xxx`             | 当前值必须完全等于 xxx。                                                                                                                 | `(value: any, targetValue: any) => boolean`                                                                     |         |
 | `equalsField:xxx`        | 当前值必须与 xxx 变量值一致。                                                                                                            | `(value: any, field: string) => boolean`                                                                        |         |
+| `notEquals:xxx` | 当前值必须与 xxx 不同，比较语义沿用 equals。 | `(value: any, targetValue: any) => boolean` | |
+| `notEqualsField:xxx` | 当前值必须与指定字段不同，字段定位沿用 equalsField。 | `(value: any, field: string) => boolean` | |
+| `notIn` | 当前值不得出现在指定列表中，保留数组项的类型。 | `(value: any, list: any[] \| string, separator?: string) => boolean` | |
+| `notMatchRegexp` | 当前值不得匹配正则表达式。支持原始模式和 `/pattern/flags` 字符串。 | `(value: any, regexp: string \| RegExp) => boolean` | |
 | `isJson`                 | 是否是合法的 Json 字符串。                                                                                                               | `(value: any) => boolean`                                                                                       |         |
 | `isUrlPath`              | 是 url 路径。                                                                                                                            | `(value: any) => boolean`                                                                                       |         |
 | `isPhoneNumber`          | 是否为合法的手机号码                                                                                                                     | `(value: any) => boolean`                                                                                       |         |
@@ -1288,6 +1292,14 @@ PrismUI 会有默认的报错信息，如果你想自定义校验信息，配置
 | `isTimeSameOrAfter`      | 时间晚于目标时间或和目标时间相同，支持指定粒度，默认到毫秒 `millisecond`                                                                 | `(value: any, targetTime: any, granularity?: string) => boolean`                                                | `2.2.0` |
 | `isTimeBetween`          | 时间处于目标时间范围，支持指定粒度和区间的开闭形式，默认到毫秒 `millisecond`，左右开区间`'()'`                                           | `(value: any, lhs: any, rhs: any, granularity?: string, inclusivity?: '()' \| '[)' \| '(]' \| '[]') => boolean` | `2.2.0` |
 | `isVariableName`         | 是否为合法的变量名，默认规则为 `/^[a-zA-Z_]+[a-zA-Z0-9]*$/` 可以自己指定如 `{isVariableName: /^a.*$/}`                                   | `(value: any) => boolean`                                                                                       | `2.5.0` |
+
+#### 排除值、列表和正则
+
+`notEquals`、`notEqualsField`、`notIn`、`notMatchRegexp` 对可选的空值（空字符串、null、undefined）跳过校验，必填通过 `required` 控制。0 和 false 会参与校验。`notEquals` 的比较沿用 `equals`，`notEqualsField` 按字段名读取当前数据域。
+
+规则的数组配置沿用位置参数约定。排除数组列表时用一层参数数组包装，例如 `{"notIn": [[0, false]]}`。也可用 `{"notIn": "${blockedValues}"}` 引用列表。文本列表如 `{"notIn": "admin, root"}` 会按逗号分隔并去除首尾空白，比较保留类型，数字 0 与文本 "0" 分别处理。自定义分隔符可写为 `{"notIn": ["admin|root", "|"]}`。
+
+比较目标为 false 时使用 `{"notEquals": [false]}`，直接配置 false 仍按既有约定关闭该规则。`notMatchRegexp` 接受字符串模式，JS props 也可传 RegExp。重复校验不会改变传入正则的 lastIndex，非法模式返回校验错误。
 
 #### 验证只允许 http 协议的 url 地址
 

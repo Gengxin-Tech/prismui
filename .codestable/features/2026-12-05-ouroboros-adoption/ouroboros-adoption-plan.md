@@ -294,7 +294,7 @@ PICK、OMIT 属于大写公式名称，来源 Filter 中只有小写 omit。Filt
 | 字符串 validations | str2rules 已解析既有规则字符串 | 复用现有 |
 | 字符串 pipeIn/pipeOut | wrapControl 已通过 callStrFunction 执行 | 保持 pipeIn(value, store, data)、pipeOut(value, oldValue, data)，来源参数差异由适配器处理 |
 
-规则进入 core/utils/validations.ts，名称和多语言消息分别登记。负向规则有通用性，来源实现成熟度仍需通过边界用例确认。字段请求完成归属在接收分支已有修复，规则迁移复用该实现。
+notEquals、notEqualsField、notIn、notMatchRegexp 已进入 core/utils/validations.ts，并接入字段类型、三种内置语言和编辑器规则配置。可选空值跳过，0/false 正常比较。相等判断沿用主干 equals，列表保留类型和既有位置参数约定，正则验证复制状态并拒绝非法模式。规则探针覆盖边界，正式 Form 入口验证提交阻止。Cron 与字符串 schema.validate 继续按各自契约评估。字段请求完成归属沿用接收分支既有实现。
 
 ### 1.6 外部表单错误来源管理
 

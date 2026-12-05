@@ -8,7 +8,7 @@ const isEmpty = (value: any) => value === '';
 const makeRegexp = (reg: string | RegExp) => {
   if (reg instanceof RegExp) {
     return reg;
-  } else if (/^(?:matchRegexp\:)?\/(.+)\/([gimuy]*)$/.test(reg)) {
+  } else if (/^(?:matchRegexp\:)?\/(.+)\/([gimsuy]*)$/.test(reg)) {
     return new RegExp(RegExp.$1, RegExp.$2 || '');
   } else if (typeof reg === 'string') {
     return new RegExp(reg);
@@ -135,6 +135,26 @@ export const validations: {
   matchRegexp: function (values, value, regexp) {
     return !isExisty(value) || isEmpty(value) || makeRegexp(regexp).test(value);
   },
+  notMatchRegexp: function (values, value, regexp) {
+    if (!isExisty(value) || isEmpty(value)) {
+      return true;
+    }
+    if (typeof regexp !== 'string' && !(regexp instanceof RegExp)) {
+      return false;
+    }
+    try {
+      const literal =
+        typeof regexp === 'string'
+          ? /^\/([\s\S]*)\/([a-z]*)$/.exec(regexp)
+          : null;
+      const pattern = literal
+        ? new RegExp(literal[1], literal[2])
+        : makeRegexp(regexp);
+      return !new RegExp(pattern.source, pattern.flags).test(value);
+    } catch (error) {
+      return false;
+    }
+  },
   isUndefined: function (values, value) {
     return value === undefined;
   },
@@ -196,6 +216,24 @@ export const validations: {
   },
   equalsField: function (values, value, field) {
     return value == values[field];
+  },
+  notEquals: function (values, value, target) {
+    return !isExisty(value) || isEmpty(value) || value != target;
+  },
+  notEqualsField: function (values, value, field) {
+    return !isExisty(value) || isEmpty(value) || value != values[field];
+  },
+  notIn: function (values, value, list, separator = ',') {
+    if (!isExisty(value) || isEmpty(value)) {
+      return true;
+    }
+    if (typeof list === 'string') {
+      list = list
+        .split(separator)
+        .map(item => item.trim())
+        .filter(Boolean);
+    }
+    return Array.isArray(list) && !list.includes(value);
   },
   maxLength: function (values, value, length) {
     // 此方法应该判断文本长度，如果传入数据为number，导致 maxLength 和 maximum 表现一致了，默认转成string
@@ -485,6 +523,10 @@ export const validateMessages: {
   isWords: 'validate.isWords',
   isUrlPath: 'validate.isUrlPath',
   matchRegexp: 'validate.matchRegexp',
+  notMatchRegexp: 'validate.notMatchRegexp',
+  notEquals: 'validate.notEquals',
+  notEqualsField: 'validate.notEqualsField',
+  notIn: 'validate.notIn',
   minLength: 'validate.minLength',
   maxLength: 'validate.maxLength',
   minLengthArray: 'validate.array.minLength',
@@ -635,10 +677,13 @@ const splitValidations = function (str: string): Array<string> {
   const placeholder: {[propName: string]: string} = {};
 
   return str
-    .replace(/matchRegexp\d*\s*\:\s*\/.*?\/[igm]*/g, raw => {
-      placeholder[`__${i}`] = raw;
-      return `__${i++}`;
-    })
+    .replace(
+      /(?:matchRegexp|notMatchRegexp)\d*\s*\:\s*\/(?:\\.|[^/])*\/[gimsuy]*/g,
+      raw => {
+        placeholder[`__${i}`] = raw;
+        return `__${i++}`;
+      }
+    )
     .split(/,(?![^{\[]*[}\]])/g)
     .map(str => (/^__\d+$/.test(str) ? placeholder[str] : str.trim()));
 };
@@ -658,7 +703,7 @@ export function str2rules(validations: string | {[propName: string]: any}): {
 
           if (~idx) {
             validateMethod = validation.substring(0, idx);
-            args = /^matchRegexp/.test(validateMethod)
+            args = /^(?:matchRegexp|notMatchRegexp)/.test(validateMethod)
               ? [validation.substring(idx + 1).trim()]
               : validation
                   .substring(idx + 1)

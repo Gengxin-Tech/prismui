@@ -422,6 +422,52 @@ registerValidator(
     ]
   },
   {
+    label: '与指定值不同',
+    name: 'notEquals',
+    group: ValidationGroup.Others,
+    message: '输入的数据不能与 \\$1 相同',
+    tag: {[ValidatorTag.All]: ValidTagMatchType.isMore},
+    schema: [{type: 'input-text', name: 'value', label: '值内容'}]
+  },
+  {
+    label: '与指定字段值不同',
+    name: 'notEqualsField',
+    group: ValidationGroup.Others,
+    message: '输入的数据不能与 \\$1 字段的值相同',
+    tag: {[ValidatorTag.All]: ValidTagMatchType.isMore},
+    schema: [{type: 'input-text', name: 'value', label: '字段名'}]
+  },
+  {
+    label: '不在列表中',
+    name: 'notIn',
+    group: ValidationGroup.Pattern,
+    message: '输入的数据不能在指定列表中',
+    tag: {[ValidatorTag.All]: ValidTagMatchType.isMore},
+    schema: [
+      {
+        type: 'input-text',
+        name: 'value',
+        label: '排除值',
+        description: '以逗号分隔的文本值'
+      }
+    ]
+  },
+  {
+    label: '不匹配正则表达式',
+    name: 'notMatchRegexp',
+    group: ValidationGroup.Regex,
+    message: '输入的数据不能匹配指定正则表达式',
+    tag: {[ValidatorTag.All]: ValidTagMatchType.isMore},
+    schema: [
+      {
+        type: 'input-text',
+        name: 'value',
+        label: '表达式',
+        placeholder: '例如 /^admin$/i'
+      }
+    ]
+  },
+  {
     label: '与指定字段值相同',
     name: 'equalsField',
     group: ValidationGroup.Others,

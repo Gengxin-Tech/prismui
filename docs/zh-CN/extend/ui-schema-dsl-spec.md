@@ -276,6 +276,15 @@ input-table 的行呈现使用拟扩充的 addMode/editMode，表单字段复用
 
 ### 值转换与自定义校验
 
+负向规则已实现，待随版本发布。以下规则复用 validations 位置参数约定，空值由 required 约束。
+
+| 属性 | 类型/取值 | 默认值或约束 | 适用范围 | 级别 | 说明 |
+| --- | --- | --- | --- | --- | --- |
+| `validations.notEquals` | 比较值或单参数数组 | false 关闭规则，比较 false 用 `[false]` | FormItem | Proposed（已实现待发布） | 比较语义沿用 equals，0/false 参与比较 |
+| `validations.notEqualsField` | 字段名 | 无 | FormItem | Proposed（已实现待发布） | 在当前数据域按字段名定位 |
+| `validations.notIn` | 字符串、列表表达式或位置参数数组 | 数组列表使用 `[[...]]` | FormItem | Proposed（已实现待发布） | 文本列表按分隔符拆分，数组保留元素类型 |
+| `validations.notMatchRegexp` | 字符串，JS props 可为 RegExp | 无 | FormItem | Proposed（已实现待发布） | 不匹配正则，重复验证保留输入正则状态，非法模式产生校验错误 |
+
 | 属性 | 类型/取值 | 默认值或约束 | 适用范围 | 级别 | 说明 |
 | --- | --- | --- | --- | --- | --- |
 | `pipeIn` | 函数或函数字符串 | 无 | FormItem 值包装 | Stable | 现有调用参数为 value、formStore、data，保留当前 this 绑定 |
