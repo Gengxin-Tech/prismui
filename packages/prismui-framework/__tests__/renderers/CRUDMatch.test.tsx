@@ -19,6 +19,35 @@ const matchBody =
 const matchFunction = (rows: any[], raw: any[], options: any) =>
   raw.filter(item => item.name === options.query.expectedName);
 
+it.each([undefined, ''])(
+  'uses builtin filtering when the match callback is %s',
+  async matchFunc => {
+    const store = CRUDStore.create({
+      id: 'default-match',
+      storeType: 'CRUDStore'
+    });
+    const crud = new CRUD({
+      ...CRUD.defaultProps,
+      store,
+      pickerMode: true,
+      options: items,
+      columns: [{name: 'name'}],
+      matchFunc,
+      initFetch: false,
+      syncLocation: false
+    } as any);
+    try {
+      crud.handleFilterInit({name: 'beta'});
+      expect(store.items.map(item => item.id)).toEqual([2]);
+      await crud.search();
+      expect(store.items.map(item => item.id)).toEqual([2]);
+    } finally {
+      crud.componentWillUnmount();
+      destroy(store);
+    }
+  }
+);
+
 it.each(['string', 'function'])(
   'uses the %s match callback during picker initialization',
   kind => {

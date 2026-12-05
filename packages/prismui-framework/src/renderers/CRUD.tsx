@@ -592,6 +592,9 @@ export interface CRUDProps
 }
 
 function resolveMatchFunc(matchFunc: CRUDProps['matchFunc']) {
+  if (!matchFunc) {
+    return undefined;
+  }
   return typeof matchFunc === 'string'
     ? (str2function(matchFunc, 'items', 'itemsRaw', 'options') as Exclude<
         CRUDProps['matchFunc'],
