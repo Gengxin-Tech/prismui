@@ -18,9 +18,11 @@ const rows = [
 afterEach(() => clearStoresCache());
 
 function setup(control: any = {}, env: any = {}, initialRows: any[] = rows) {
+  let scope: any;
   const onSubmit = jest.fn().mockReturnValue(false);
   const schema = {
     type: 'form',
+    name: 'inputTableForm',
     data: {rows: initialRows},
     body: [
       {
@@ -50,8 +52,23 @@ function setup(control: any = {}, env: any = {}, initialRows: any[] = rows) {
     ]
   };
   const options = makeEnv(env);
-  const result = render(renderSchema(schema, {onSubmit}, options));
-  return {...result, onSubmit, schema, options};
+  const result = render(
+    renderSchema(
+      schema,
+      {onSubmit, scopeRef: (ref: any) => (scope = ref)},
+      options
+    )
+  );
+  return {
+    ...result,
+    onSubmit,
+    schema,
+    options,
+    getTable: () =>
+      scope
+        .getComponentByName('inputTableForm')
+        .context.getComponentByName('rows')
+  };
 }
 
 async function add() {
@@ -317,4 +334,39 @@ test('parent submit is blocked while the row draft is open', async () => {
   fireEvent.click(screen.getByText('Submit parent'));
   await act(async () => {});
   expect(onSubmit).not.toHaveBeenCalled();
+});
+
+test('a concurrent value change during the asynchronous change event wins over the draft', async () => {
+  let release!: () => void;
+  const pending = new Promise<void>(done => (release = done));
+  let entered = false;
+  const {onSubmit, getTable} = setup({
+    onEvent: {
+      change: {
+        actions: [
+          {
+            actionType: 'custom',
+            args: {
+              script: async () => {
+                if (entered) return;
+                entered = true;
+                await pending;
+              }
+            }
+          }
+        ]
+      }
+    }
+  });
+  const dialog = await edit();
+  await input(dialog, 'Draft');
+  await confirm(dialog);
+  await waitFor(() => expect(entered).toBe(true));
+  const changed = [...getTable().state.items, {id: 3, name: 'Concurrent'}];
+  await act(async () => {
+    await getTable().setData(changed, true);
+  });
+  await act(async () => release());
+  await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+  expect(await submitParent(onSubmit)).toEqual(changed);
 });

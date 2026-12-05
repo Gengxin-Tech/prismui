@@ -1333,6 +1333,10 @@ export default class FormTable<
       const items = spliceTree(origin, target, overlay.isNew ? 0 : 1, item);
       if ((await this.dispatchEvent('change', {value: items})) || !current())
         return false;
+      if (this.state.items !== origin) {
+        this.closeRowOverlay();
+        return false;
+      }
       this.reUseRowId(
         items,
         origin,
