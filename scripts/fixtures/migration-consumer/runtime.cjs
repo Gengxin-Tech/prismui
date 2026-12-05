@@ -144,6 +144,32 @@ async function verify() {
     registerRenderer,
     render: renderSchema
   } = require('prismui-core');
+  const core = require('prismui-core');
+  const rawSchema = {
+    'type': 'tpl',
+    'tpl': 'Base',
+    'mobile': {tpl: 'Mobile'},
+    'en-US': {tpl: 'English'}
+  };
+  assert.equal(
+    core.projectSchema(rawSchema, {locale: 'en-US', device: 'mobile'}).tpl,
+    'English'
+  );
+  assert.equal(rawSchema.tpl, 'Base');
+  const form = core.FormStore.create(
+    {id: 'installed-external-errors', storeType: core.FormStore.name},
+    {
+      translate: key => key
+    }
+  );
+  form.setExternalErrors({late: 'Remote error'}, 'remote');
+  assert.equal(form.valid, false);
+  assert.deepEqual(form.errors.late, ['Remote error']);
+  form.clearExternalErrors('remote');
+  assert.equal(form.valid, true);
+  destroy(form);
+  require('prismui-framework');
+  assert.ok(core.getRendererByName('json-data-editor'));
   const childIds = Array.from(
     {length: 256},
     (_, index) => `installed-child-${index}`

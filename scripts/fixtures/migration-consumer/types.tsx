@@ -189,3 +189,41 @@ export {
   hoistedStatic,
   missingRequired
 };
+
+// New schema contracts must remain available from installed package declarations.
+import type {AMISInputTableSchema} from 'prismui-framework/lib/renderers/Form/InputTable';
+import type {AMISJsonDataEditorSchema} from 'prismui-framework/lib/renderers/Form/JsonDataEditor';
+import {projectSchema} from 'prismui-core';
+
+export const rowEditorSchema: AMISInputTableSchema = {
+  type: 'input-table',
+  name: 'rows',
+  addMode: 'dialog',
+  editMode: 'drawer',
+  addControls: [],
+  editControls: [{type: 'input-text', name: 'name'}],
+  addDialog: {size: 'md', actions: []},
+  editDrawer: {position: 'right'}
+};
+export const jsonEditorSchema: AMISJsonDataEditorSchema = {
+  type: 'json-data-editor',
+  name: 'config',
+  allowValueTypes: ['object', 'array'],
+  jsonSchema: {type: 'object'}
+};
+export function injectRemoteErrors(form: ReturnType<typeof FormStore.create>) {
+  form.setExternalErrors(
+    {'user.name': [{msg: 'Unavailable', rule: 'unique'}]},
+    'remote'
+  );
+  form.clearExternalErrors('remote');
+}
+export const projectedSchema = projectSchema(
+  {
+    'type': 'tpl',
+    'tpl': 'Base',
+    'mobile': {tpl: 'Mobile'},
+    'en-US': {tpl: 'English'}
+  },
+  {locale: 'en-US', device: 'mobile'}
+);
