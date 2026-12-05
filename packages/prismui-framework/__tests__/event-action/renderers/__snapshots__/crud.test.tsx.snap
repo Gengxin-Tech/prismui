@@ -47,7 +47,9 @@ exports[`doAction:crud reload 1`] = `
                       class="__PRISMUI_COMPONENT_CLASS_PREFIX__ColumnToggler"
                     >
                       <button
+                        aria-label="列设置"
                         class="__PRISMUI_COMPONENT_CLASS_PREFIX__Button __PRISMUI_COMPONENT_CLASS_PREFIX__Button--default __PRISMUI_COMPONENT_CLASS_PREFIX__Button--size-sm"
+                        type="button"
                       >
                         <icon-mock
                           class="icon icon-columns"
@@ -1296,7 +1298,9 @@ exports[`doAction:crud reload with data1 1`] = `
                       class="__PRISMUI_COMPONENT_CLASS_PREFIX__ColumnToggler"
                     >
                       <button
+                        aria-label="列设置"
                         class="__PRISMUI_COMPONENT_CLASS_PREFIX__Button __PRISMUI_COMPONENT_CLASS_PREFIX__Button--default __PRISMUI_COMPONENT_CLASS_PREFIX__Button--size-sm"
+                        type="button"
                       >
                         <icon-mock
                           class="icon icon-columns"
@@ -1578,7 +1582,9 @@ exports[`doAction:crud reload with data2 1`] = `
                       class="__PRISMUI_COMPONENT_CLASS_PREFIX__ColumnToggler"
                     >
                       <button
+                        aria-label="列设置"
                         class="__PRISMUI_COMPONENT_CLASS_PREFIX__Button __PRISMUI_COMPONENT_CLASS_PREFIX__Button--default __PRISMUI_COMPONENT_CLASS_PREFIX__Button--size-sm"
+                        type="button"
                       >
                         <icon-mock
                           class="icon icon-columns"

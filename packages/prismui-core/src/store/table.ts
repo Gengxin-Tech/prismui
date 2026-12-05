@@ -3,7 +3,6 @@ import {
   getParent,
   SnapshotIn,
   IAnyModelType,
-  isAlive,
   Instance,
   getEnv
 } from 'mobx-state-tree';
@@ -126,6 +125,13 @@ export const Column = types
     appeared: false
   })
   .views(self => ({
+    get locked() {
+      return (
+        self.toggable === false ||
+        self.pristine?.locked === true ||
+        (self.type === 'operation' && self.pristine?.locked !== false)
+      );
+    },
     get isPrimary() {
       const table = getParent(self, 2) as any;
 
@@ -183,6 +189,13 @@ export const Column = types
 
 export type IColumn = Instance<typeof Column>;
 export type SColumn = SnapshotIn<typeof Column>;
+
+export interface ColumnSetting {
+  id: string;
+  toggled?: boolean;
+  fixed?: string;
+  width?: number;
+}
 
 export const Row = types
   .model('Row', {
@@ -1170,6 +1183,139 @@ export const TableStore = iRendererStore
   .actions(self => {
     let tableRef: HTMLElement | null = null;
 
+    function getUniqueColumns() {
+      const counts = new Map<unknown, number>();
+      for (const column of self.columnsData) {
+        counts.set(column.columnKey, (counts.get(column.columnKey) || 0) + 1);
+      }
+      return self.columnsData.filter(
+        column => counts.get(column.columnKey) === 1
+      );
+    }
+
+    function readPersistedColumns() {
+      try {
+        const value = JSON.parse(
+          localStorage.getItem(self.columnsKey) || 'null'
+        );
+        return isObject(value) ? value : null;
+      } catch (error) {
+        // Corrupt or unavailable browser storage must not prevent table rendering.
+        return null;
+      }
+    }
+
+    function restoreColumnSettings() {
+      const saved = readPersistedColumns();
+      if (!saved) {
+        return;
+      }
+      const hidden = Array.isArray(saved.unToggledColumns)
+        ? saved.unToggledColumns
+        : [];
+      const disabledSearch = Array.isArray(saved.disabledSearchableColumn)
+        ? saved.disabledSearchableColumn
+        : [];
+      const order = Array.isArray(saved.columnOrder) ? saved.columnOrder : [];
+      self.toggableColumns.forEach(column => {
+        if (hidden.includes(column.columnKey)) {
+          column.setToggled(false);
+        } else if (order.includes(column.columnKey)) {
+          column.setToggled(true);
+        }
+      });
+      self.searchableColumns.forEach(column =>
+        column.setEnableSearch(!disabledSearch.includes(column.columnKey), true)
+      );
+      const settings = Array.isArray(saved.columnSettings)
+        ? saved.columnSettings
+        : [];
+      for (const column of getUniqueColumns()) {
+        const matches = settings.filter(
+          (item: any) => item && item.key === column.columnKey
+        );
+        if (matches.length !== 1) {
+          continue;
+        }
+        const setting = matches[0];
+        if (!column.locked && ['', 'left', 'right'].includes(setting.fixed)) {
+          column.fixed = setting.fixed;
+        }
+        if (
+          typeof setting.width === 'number' &&
+          Number.isFinite(setting.width) &&
+          setting.width > 0
+        ) {
+          column.width = Math.max(setting.width, column.minWidth, 30);
+        }
+      }
+    }
+
+    function applyColumnSettings(settings: ColumnSetting[]) {
+      const editable = new Map(
+        self.columnsData.map(column => [column.id, column])
+      );
+      const applied = new Set<string>();
+      const ordered: IColumn[] = [];
+      for (const setting of settings) {
+        const column = editable.get(setting.id);
+        if (!column || applied.has(column.id)) {
+          continue;
+        }
+        applied.add(column.id);
+        if (column.toggable && typeof setting.toggled === 'boolean') {
+          column.toggled = setting.toggled;
+        }
+        if (!column.locked) {
+          if (
+            setting.fixed !== undefined &&
+            ['', 'left', 'right'].includes(setting.fixed)
+          ) {
+            column.fixed = setting.fixed;
+          }
+          ordered.push(column);
+        }
+        if (
+          typeof setting.width === 'number' &&
+          Number.isFinite(setting.width) &&
+          setting.width >= 0
+        ) {
+          column.width =
+            setting.width === 0
+              ? 0
+              : Math.max(setting.width, column.minWidth, 30);
+        }
+      }
+      for (const column of self.columnsData) {
+        if (!applied.has(column.id) && !column.locked) {
+          ordered.push(column);
+        }
+      }
+      const movable = new Set(ordered);
+      let nextIndex = 0;
+      const columns = self.columns.map(column =>
+        movable.has(column) ? ordered[nextIndex++] : column
+      );
+      self.columns.replace(columns);
+      self.columns.forEach((column, index) => (column.index = index));
+    }
+
+    function resetColumnSettings() {
+      const columns = sortBy(self.columns.slice(), column => column.rawIndex);
+      for (const column of columns) {
+        column.toggled = column.pristine.toggled !== false;
+        column.fixed =
+          column.pristine.fixed === 'left' || column.pristine.fixed === 'right'
+            ? column.pristine.fixed
+            : '';
+        column.width = 0;
+        column.enableSearch = true;
+      }
+      self.columns.replace(columns);
+      self.columns.forEach((column, index) => (column.index = index));
+      localStorage.removeItem(self.columnsKey);
+    }
+
     function setTable(ref: HTMLElement | null) {
       tableRef = ref;
     }
@@ -1262,18 +1408,13 @@ export const TableStore = iRendererStore
 
             return column;
           })
-          .filter(column => column);
+          .filter(column => column)
+          .map((column, rawIndex) => ({...column, rawIndex, pristine: column}));
 
         // 更新列顺序，afterCreate生命周期中更新columns不会触发组件的render
-        const key = self.columnsKey;
-        const data = localStorage.getItem(key);
-        let tableMetaData = null;
+        const tableMetaData = readPersistedColumns();
 
-        if (data) {
-          try {
-            tableMetaData = JSON.parse(data);
-          } catch (error) {}
-
+        if (tableMetaData) {
           const order = tableMetaData?.columnOrder;
 
           if (Array.isArray(order) && order.length != 0) {
@@ -1287,6 +1428,7 @@ export const TableStore = iRendererStore
         }
 
         updateColumns(columns);
+        restoreColumnSettings();
       }
     }
 
@@ -1354,7 +1496,7 @@ export const TableStore = iRendererStore
             width: origin?.width || 0,
             minWidth: origin?.minWidth || 0,
             realWidth: origin?.realWidth || 0,
-            rawIndex: index - PARTITION_INDEX,
+            rawIndex: item.rawIndex ?? index - PARTITION_INDEX,
             type: item.type || 'plain',
             pristine: item.pristine || item,
             toggled: item.toggled !== false,
@@ -1378,7 +1520,7 @@ export const TableStore = iRendererStore
       const htmls: Array<string> = [];
       const isFixed = self.tableLayout === 'fixed';
       const someSettedWidth = self.columns.some(
-        column => column.pristine.width
+        column => column.width || column.pristine.width
       );
 
       const minWidths: {
@@ -1437,13 +1579,14 @@ export const TableStore = iRendererStore
       ths2.forEach(th => {
         const index = parseInt(th.getAttribute('data-index')!, 10);
         const column = self.columns[index];
+        const width = column.width || column.pristine.width;
 
         th.style.cssText += `${
-          typeof column.pristine.width === 'number'
-            ? `width: ${column.pristine.width}px;`
-            : column.pristine.width
-            ? `width: ${column.pristine.width};min-width: ${column.pristine.width};`
-            : '' // todo 可能需要让修改过列宽的保持相应宽度，目前这样相当于重置了
+          typeof width === 'number'
+            ? `width: ${width}px;`
+            : width
+            ? `width: ${width};min-width: ${width};`
+            : ''
         }`;
       });
 
@@ -1459,12 +1602,13 @@ export const TableStore = iRendererStore
       ths2.forEach((col: HTMLElement) => {
         const index = parseInt(col.getAttribute('data-index')!, 10);
         const column = self.columns[index];
-        if (column.pristine.width || isFixed) {
+        if (column.width || column.pristine.width || isFixed) {
           column.setWidth(
             Math.max(
-              typeof column.pristine.width === 'number'
-                ? column.pristine.width
-                : col.clientWidth,
+              column.width ||
+                (typeof column.pristine.width === 'number'
+                  ? column.pristine.width
+                  : col.clientWidth),
               minWidths[index] || 0
             )
           );
@@ -2065,6 +2209,11 @@ export const TableStore = iRendererStore
             .map(item => item.columnKey),
           // 列排序，name，label可能不存在
           columnOrder: self.columnsData.map(item => item.columnKey),
+          columnSettings: getUniqueColumns().map(column => ({
+            key: column.columnKey,
+            fixed: column.fixed,
+            width: column.width
+          })),
           // 同理只记录不启用的，因为默认是启用的
           disabledSearchableColumn: self.columnsData
             .filter(
@@ -2118,6 +2267,8 @@ export const TableStore = iRendererStore
       getTable,
       update,
       updateColumns,
+      applyColumnSettings,
+      resetColumnSettings,
       initTableWidth,
       syncTableWidth,
       initRows,
@@ -2155,38 +2306,7 @@ export const TableStore = iRendererStore
 
       // events
       afterCreate() {
-        setTimeout(() => {
-          if (!isAlive(self)) {
-            return;
-          }
-          const key = self.columnsKey;
-          const data = localStorage.getItem(key);
-
-          if (data) {
-            const tableMetaData = JSON.parse(data);
-            const unToggledColumns = Array.isArray(
-              tableMetaData.unToggledColumns
-            )
-              ? tableMetaData.unToggledColumns
-              : [];
-            const disabledSearchableColumn = Array.isArray(
-              tableMetaData.disabledSearchableColumn
-            )
-              ? tableMetaData.disabledSearchableColumn
-              : [];
-
-            self.toggableColumns.forEach(item =>
-              item.setToggled(!unToggledColumns.includes(item.columnKey))
-            );
-
-            self.searchableColumns.forEach(item => {
-              item.setEnableSearch(
-                !disabledSearchableColumn.includes(item.columnKey),
-                true
-              );
-            });
-          }
-        }, 200);
+        restoreColumnSettings();
       }
     };
   });

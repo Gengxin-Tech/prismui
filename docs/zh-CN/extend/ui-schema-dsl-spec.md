@@ -394,9 +394,10 @@ input-table 的行呈现使用拟扩充的 addMode/editMode，表单字段复用
 | 属性                               | 类型/取值                              | 默认值或约束     | 适用范围                                                                                        | 级别     | 说明                                                         |
 | ---------------------------------- | -------------------------------------- | ---------------- | ----------------------------------------------------------------------------------------------- | -------- | ------------------------------------------------------------ |
 | `columnsTogglable` | `boolean \| 'auto'` | 沿用当前组件默认值 | Table、CRUD | Stable | 现有列设置入口开关 |
-| `columnSettings`                   | 对象 | 可省略 | Table、CRUD | Proposed | 配置新增列设置能力，开关与持久化键沿用 columnsTogglable 和 persistKey |
-| `columnSettings.allowReorder`      | `boolean`                              | `false`          | `columnSettings`                                                                                | Proposed | 是否允许调整列顺序                                           |
-| `columnSettings.allowFixed`        | `boolean`                              | `false`          | `columnSettings`                                                                                | Proposed | 是否允许固定列                                               |
+| `mode` | `'settings' \| 'simple'` | settings | `columns-toggler` toolbar | Proposed（已实现待发布） | 同行列设置面板或原有显隐菜单，按工具栏作用域解释 |
+| `draggable` | boolean | settings 为 true，simple 为 false | `columns-toggler` toolbar | Stable（默认值调整待发布） | 复用排序开关，手柄支持键盘上下排序 |
+| `maxFixedLeft` / `maxFixedRight` | number | 3 | `columns-toggler` toolbar | Proposed（已实现待发布） | 允许固定到对应侧的列数，0 禁止新增该侧固定 |
+| `locked` | boolean | 操作列默认 true | Table 列 | Proposed（已实现待发布） | 锁定顺序和固定位置，toggable=false 的列也锁定 |
 | `scope` | `'current' \| 'all' \| 'selected'` | 未声明时保留现有 API/当前页行为 | `type: 'export-excel'` toolbar | Proposed | all 支持本地完整数据或全集 API，selected 需涵盖跨页选择 |
 | `matchFunc` | `AMISFunction<(items, itemsRaw, options) => items>` | 无 | CRUD、Picker.pickerSchema 的 CRUD | Stable | 自定义过滤，字符串与函数值共享三参数合同，options 提供 query、columns、matchSorter |
 | `creatable` | boolean | 沿用 OptionsControl 默认值 | 选项控件 | Stable | 既有选项新增能力，目标 Picker/Transfer 的选中项 UI 接入为 Proposed |
@@ -795,7 +796,7 @@ const actions = [
 ] satisfies AMISAction[];
 ```
 
-新增配置先核对已有作用域。columnSettings 承载新增列操作，开关和持久化键沿用 columnsTogglable 与 persistKey。导出复用 export-excel，取数范围用 scope。对象增改复用 OptionsControl，关联选择复用 Transfer.associated。selectionEditor、CascadingTransfer、新 tree-transfer-picker、专用 schema cache、独立 i18n resolver 及 Table 状态对象暂不进入首版公共契约。尚未发布的提案无需创建兼容层。
+新增配置先核对已有作用域。新增列操作集中在 columns-toggler toolbar，开关、排序和持久化键分别沿用 columnsTogglable、draggable 与 persistKey。导出复用 export-excel，取数范围用 scope。对象增改复用 OptionsControl，关联选择复用 Transfer.associated。columnSettings 对象、selectionEditor、CascadingTransfer、新 tree-transfer-picker、专用 schema cache、独立 i18n resolver 及 Table 状态对象暂不进入首版公共契约。尚未发布的提案无需创建兼容层。
 
 ## 命名对照表
 

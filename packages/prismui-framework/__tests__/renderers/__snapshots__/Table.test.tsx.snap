@@ -3084,7 +3084,9 @@ exports[`Renderer:table groupName-default 1`] = `
                       class="__PRISMUI_COMPONENT_CLASS_PREFIX__ColumnToggler is-actived"
                     >
                       <button
+                        aria-label="列设置"
                         class="__PRISMUI_COMPONENT_CLASS_PREFIX__Button __PRISMUI_COMPONENT_CLASS_PREFIX__Button--default __PRISMUI_COMPONENT_CLASS_PREFIX__Button--size-sm"
+                        type="button"
                       >
                         <icon-mock
                           class="icon icon-columns"
@@ -3825,7 +3827,9 @@ exports[`Renderer:table groupName-middleNoGroupName 1`] = `
                       class="__PRISMUI_COMPONENT_CLASS_PREFIX__ColumnToggler is-actived"
                     >
                       <button
+                        aria-label="列设置"
                         class="__PRISMUI_COMPONENT_CLASS_PREFIX__Button __PRISMUI_COMPONENT_CLASS_PREFIX__Button--default __PRISMUI_COMPONENT_CLASS_PREFIX__Button--size-sm"
+                        type="button"
                       >
                         <icon-mock
                           class="icon icon-columns"
@@ -4570,7 +4574,9 @@ exports[`Renderer:table groupName-startNoGroupName 1`] = `
                       class="__PRISMUI_COMPONENT_CLASS_PREFIX__ColumnToggler is-actived"
                     >
                       <button
+                        aria-label="列设置"
                         class="__PRISMUI_COMPONENT_CLASS_PREFIX__Button __PRISMUI_COMPONENT_CLASS_PREFIX__Button--default __PRISMUI_COMPONENT_CLASS_PREFIX__Button--size-sm"
+                        type="button"
                       >
                         <icon-mock
                           class="icon icon-columns"
@@ -5303,7 +5309,9 @@ exports[`Renderer:table groupName-withTpl 1`] = `
                       class="__PRISMUI_COMPONENT_CLASS_PREFIX__ColumnToggler is-actived"
                     >
                       <button
+                        aria-label="列设置"
                         class="__PRISMUI_COMPONENT_CLASS_PREFIX__Button __PRISMUI_COMPONENT_CLASS_PREFIX__Button--default __PRISMUI_COMPONENT_CLASS_PREFIX__Button--size-sm"
+                        type="button"
                       >
                         <icon-mock
                           class="icon icon-columns"
@@ -6363,7 +6371,9 @@ exports[`Renderer:table list 1`] = `
           class="__PRISMUI_COMPONENT_CLASS_PREFIX__ColumnToggler"
         >
           <button
+            aria-label="列设置"
             class="__PRISMUI_COMPONENT_CLASS_PREFIX__Button __PRISMUI_COMPONENT_CLASS_PREFIX__Button--default __PRISMUI_COMPONENT_CLASS_PREFIX__Button--size-sm"
+            type="button"
           >
             <icon-mock
               class="icon icon-columns"

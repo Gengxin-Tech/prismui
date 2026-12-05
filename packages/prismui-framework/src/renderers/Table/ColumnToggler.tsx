@@ -17,6 +17,8 @@ import {RootClose} from 'prismui-core';
 import type {TooltipObject} from 'prismui-ui/lib/components/TooltipWrapper';
 import {IColumn} from 'prismui-core';
 import type {IColumn2} from 'prismui-core';
+import type {ColumnSetting} from 'prismui-core';
+import ColumnSettings from './ColumnSettings';
 
 export interface ColumnTogglerProps extends RendererProps {
   /**
@@ -78,6 +80,14 @@ export interface ColumnTogglerProps extends RendererProps {
    * 是否可通过拖拽排序
    */
   draggable?: boolean;
+
+  /** 列设置面板或旧式显隐菜单。 */
+  mode?: 'settings' | 'simple';
+  resizable?: boolean;
+  maxFixedLeft?: number;
+  maxFixedRight?: number;
+  onSettingsConfirm?: (columns: ColumnSetting[]) => void;
+  onSettingsReset?: () => void;
 
   /**
    * 默认是否展开
@@ -316,6 +326,8 @@ export default class ColumnToggler<
       mobileUI
     } = this.props;
 
+    const settings = this.props.mode === 'settings';
+    const Container = settings ? 'div' : 'ul';
     const body = (
       <RootClose
         disabled={!this.state.isOpened}
@@ -323,13 +335,23 @@ export default class ColumnToggler<
       >
         {(ref: any) => {
           return (
-            <ul
+            <Container
               className={cx('ColumnToggler-menu', {'is-mobile': mobileUI})}
-              onClick={closeOnClick ? this.close : noop}
+              onClick={!settings && closeOnClick ? this.close : noop}
               ref={ref}
             >
-              {children}
-            </ul>
+              {settings ? (
+                <ColumnSettings
+                  {...this.props}
+                  columns={this.props.columns as IColumn[]}
+                  onClose={this.close}
+                  onConfirm={this.props.onSettingsConfirm!}
+                  onReset={this.props.onSettingsReset!}
+                />
+              ) : (
+                children
+              )}
+            </Container>
           );
         }}
       </RootClose>
@@ -543,9 +565,14 @@ export default class ColumnToggler<
       hideExpandIcon,
       mobileUI
     } = this.props;
+    const settings = this.props.mode === 'settings';
 
     const button = (
       <button
+        type="button"
+        aria-label={
+          settings ? this.props.translate('Table.columnSettings') : undefined
+        }
         onClick={this.toggle}
         disabled={disabled || btnDisabled}
         className={cx(
@@ -570,7 +597,7 @@ export default class ColumnToggler<
           className={cx('icon', {'m-r-xs': !!label, 'm-r-none': !!icon})}
         />
         {typeof label === 'string' ? filter(label, data) : label}
-        {hideExpandIcon || draggable ? null : (
+        {hideExpandIcon || (draggable && !settings) ? null : (
           <span className={cx('ColumnToggler-caret')}>
             <Icon icon="right-arrow-bold" className="icon" />
           </span>
@@ -592,7 +619,7 @@ export default class ColumnToggler<
         )}
         ref={this.domRef}
       >
-        {draggable ? (
+        {draggable && !settings ? (
           button
         ) : (
           <TooltipWrapper
@@ -606,7 +633,7 @@ export default class ColumnToggler<
           </TooltipWrapper>
         )}
         {this.state.isOpened
-          ? draggable
+          ? draggable && !settings
             ? this.renderModal()
             : this.renderOuter()
           : null}

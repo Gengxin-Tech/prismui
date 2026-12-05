@@ -4029,7 +4029,9 @@ interface CRUDMatchFunc {
 
 ### 列排序
 
-通过配置`headerToolbar` 中 `columns-toggler` 的 `"draggable": true`可以实现设置显示列和列排序功能。
+`headerToolbar` 中的 `columns-toggler` 默认使用列设置面板，同一行可调整显示、顺序和左右固定。`draggable: false` 关闭排序手柄。手柄获得焦点后，可用上下方向键排序。点击“确认”后应用并持久化，取消、Esc 和点击面板外部会丢弃草稿。
+
+列宽输入沿用表格的 `resizable` 开关，固定数量可通过 `maxFixedLeft`、`maxFixedRight` 配置，默认各为 3。操作列默认锁定，可在列配置中设置 `locked: false` 允许调整顺序和固定位置。配置 `mode: "simple"` 可使用原有显隐菜单及 `draggable` 弹窗。
 
 ```schema: scope="body"
 {
@@ -4506,7 +4508,10 @@ itemAction 里的 onClick 还能通过 `data` 参数拿到当前行的数据，�
 | size             | `"xs" \| "sm" \| "md" \| "lg"` |           | 按钮大小，参考[按钮](./action)         |
 | footerBtnSize    | `"xs" \| "sm" \| "md" \| "lg"` |           | 弹窗底部按钮大小，参考[按钮](./action) |
 | level            | `string`                       | `default` | 按钮样式，参考[按钮](./action)         |
-| draggable        | `boolean`                      | `false`   | 是否可通过拖拽排序                     |
+| mode             | `"settings" \| "simple"`         | `"settings"` | 列设置面板或原有显隐菜单，simple 保留原有弹窗配置 |
+| draggable        | `boolean`                      | settings 为 `true`，simple 为 `false` | 是否允许排序，手柄支持上下方向键 |
+| maxFixedLeft     | `number`                       | `3`       | settings 面板允许固定到左侧的列数，0 表示禁止新增左固定 |
+| maxFixedRight    | `number`                       | `3`       | settings 面板允许固定到右侧的列数，0 表示禁止新增右固定 |
 | defaultIsOpened  | `boolean`                      | `false`   | 默认是否展开                           |
 | hideExpandIcon   | `boolean`                      | `true`    | 是否隐藏展开的图标                     |
 | overlay          | `boolean`                      | `false`   | 是否显示遮罩层                         |

@@ -120,6 +120,121 @@
     min-width: unset;
   }
 
+  &-settings {
+    width: px2rem(360px);
+    max-width: calc(100vw - 32px);
+    color: var(--text-color);
+    text-align: left;
+
+    &-selectAll {
+      padding: var(--gap-xs) var(--gap-sm);
+      border-bottom: 1px solid var(--borderColor);
+    }
+
+    &-list {
+      max-height: min(360px, 60vh);
+      overflow-y: auto;
+      padding: var(--gap-xs) 0;
+    }
+
+    &-item {
+      display: flex;
+      align-items: center;
+      gap: var(--gap-xs);
+      padding: var(--gap-xs) var(--gap-sm);
+      border-radius: var(--borderRadius);
+
+      &:hover {
+        background: var(--DropDown-menuItem-onHover-bg);
+      }
+
+      &.is-dragging {
+        opacity: 0.5;
+      }
+
+      > .#{$ns}Checkbox {
+        flex: none;
+        margin: 0;
+      }
+    }
+
+    &-label {
+      flex: 1;
+      min-width: 0;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    &-drag,
+    &-fixedBtn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      flex: none;
+      width: px2rem(24px);
+      height: px2rem(28px);
+      padding: 0;
+      color: var(--text--muted-color);
+      border: none;
+      border-radius: var(--borderRadius);
+      background: transparent;
+      cursor: pointer;
+
+      &:focus-visible {
+        outline: 2px solid var(--primary);
+        outline-offset: 1px;
+      }
+
+      &:hover,
+      &.is-active {
+        color: var(--primary);
+      }
+
+      &:disabled {
+        opacity: 0.4;
+        cursor: not-allowed;
+      }
+
+      > .icon {
+        width: px2rem(16px);
+        height: px2rem(16px);
+      }
+    }
+
+    &-drag:not(:disabled) {
+      cursor: grab;
+    }
+
+    &-width {
+      width: px2rem(60px);
+      min-width: 0;
+      color: inherit;
+      border: 1px solid var(--borderColor);
+      border-radius: var(--borderRadius);
+      background: var(--Form-input-bg);
+    }
+
+    &-fixed {
+      display: flex;
+      flex: none;
+      gap: var(--gap-xs);
+      margin-left: auto;
+    }
+
+    &-footer {
+      display: flex;
+      justify-content: space-between;
+      padding: var(--gap-xs) 0;
+      border-top: 1px solid var(--borderColor);
+
+      > .#{$ns}Button {
+        flex: 1;
+        padding: var(--gap-xs);
+      }
+    }
+  }
+
   @mixin flex-layout($direction: row) {
     display: flex;
     flex-flow: $direction nowrap;

@@ -21,6 +21,7 @@ import {CRUDStore} from './crud';
 import type {ICRUDStore} from './crud';
 import {TableStore} from './table';
 import type {IColumn, IRow, ITableStore} from './table';
+export type {ColumnSetting} from './table';
 import {TableStore2} from './table2';
 import type {IColumn2, IRow2, ITableStore2} from './table2';
 import {ListStore} from './list';

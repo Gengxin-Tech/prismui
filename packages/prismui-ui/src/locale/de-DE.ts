@@ -245,6 +245,16 @@ register('de-DE', {
   'Table.columnsVisibility':
     'Klicken, um die Sichtbarkeit der Spalten zu steuern',
   'Table.columnsSorting': 'Spalte ziehen, um zu sortieren',
+  'Table.columnSettings': 'Spalteneinstellungen',
+  'Table.toggleColumnVisibility': '{{label}} anzeigen',
+  'Table.moveColumn': '{{label}} verschieben',
+  'Table.columnWidth': 'Spaltenbreite {{label}}',
+  'Table.freezeLeft': '{{label}} links fixieren',
+  'Table.freezeRight': '{{label}} rechts fixieren',
+  'Table.unfreeze': 'Fixierung von {{label}} aufheben',
+  'Table.resetColumns': 'Zurücksetzen',
+  'Table.resetColumnsConfirm':
+    'Standard-Spalteneinstellungen wiederherstellen?',
   'Table.deleteRow': 'Aktuele Zeile löschen',
   'Table.discard': 'Verwerfen',
   'Table.dragTip': 'Schaltfläche links zum Sortieren ziehen',

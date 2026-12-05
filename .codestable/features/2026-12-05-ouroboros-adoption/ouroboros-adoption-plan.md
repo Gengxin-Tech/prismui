@@ -4,6 +4,8 @@
 
 当前状态为 Proposed，候选范围待选择。新属性、组件形态和 Store API 需在完成设计、实现及兼容验收后稳定。属性命名参考 [UI Schema DSL 规范](../../../docs/zh-CN/extend/ui-schema-dsl-spec.md)，本次复审重新判定的接口需在对应实现定稿时同步规范。来源路径按仓库内相对路径记录。
 
+用户已授权先实现没有争议的能力，并明确要求迁入 Ouroboros 的完整列编辑交互。当前实施范围包括列设置、JSON 结构值编辑、InputTable Dialog/Drawer 行编辑、外部错误来源管理、Modal 异步完成归属、语言设备投影修正和语义明确的负向规则。其余候选继续按各项证据与未决契约评估。
+
 ## 复审基线与判定方式
 
 复核日期为 2026-12-05，固定基线如下。后续更新先核对相关代码在这些提交之后的变化。
@@ -66,7 +68,7 @@
 | Dialog 预设尺寸切换 | 已有 size 和全屏 | 高 | 中，涉及全屏互斥及恢复 | 可与 resize 分别选择 |
 | 选择关系附加数据编辑 | 候选项编辑已有，关系数据提交语义待明确 | 高 | 高，可能写错对象或丢失字段 | 先确定操作目标和完整输出 |
 | 三段式关联选择 | Transfer associated 已有分类、候选和结果区 | 高 | 差异待验证 | 比较动态分类、补全、字段映射、搜索和标签布局 |
-| 列固定/宽度设置及持久化 | 已有列模型、草稿、显隐、排序和确认 | 高 | 中，涉及旧记录及稳定列身份 | 只实施证实的设置差量 |
+| 列固定/宽度设置及持久化 | 已迁入同行勾选、拖拽、左右固定、列宽及恢复默认，沿用 Column 和 persistKey | 高 | 中，涉及旧记录及稳定列身份 | 已实现，进行合并前验证 |
 | 导出范围 | 已有 export-excel/API 导出，缺少明确的 current/all/selected | 高 | 高，可能漏行或导错范围 | 锁定取数与完整性合同后实施 |
 | 分组导出菜单 | 已有 toolbar 和 dropdown-button | 中 | 中 | 单独评估入口与动作复用 |
 | 多级表头、合并单元格导出 | 已有基础 workbook 和部分合并处理 | 高 | 差量待验证 | 建立数据和 workbook 对照 |
@@ -473,7 +475,7 @@ source 继续加载选项，分类及 ref 关系按 associated 的现有结构�
 | 宽度/固定持久化 | 扩充原 persistKey 记录，旧记录可读，新增字段有默认值 |
 | 恢复与重置 | 明确恢复到 schema 默认值的范围，取消只丢弃草稿，按真实调用决定是否需要新 Store action |
 
-列设置的新增公共配置先对照现有 columns-toggler toolbar 参数和 Column actions。columnSettings 继续为候选形状，allowReorder 不应重复表达已经存在的 draggable 能力。首版保持原有 Column 作为状态权威。
+列设置已经接入现有 columns-toggler toolbar，mode=settings 使用新面板，mode=simple 保留原有入口。排序沿用 draggable，列宽沿用 Table.resizable，固定数量沿用来源 maxFixedLeft/maxFixedRight，操作列默认 locked。columnSettings 对象提案收回。TableStore.applyColumnSettings 按当前可见列的稳定运行时 id 原子修改和排序，保留原 Column、隐藏列及 schema，resetColumnSettings 恢复当前 schema 默认值。浏览器记录在原有格式上增加 columnSettings 数组，旧记录仍可读。
 
 浏览器持久化沿用当前 localStorage 生命周期。storage adapter 在实际宿主需求成立后设计，并覆盖完整读写链。列身份优先用既有稳定标识，兼容当前 columnKey 和记录，验证同名、同 label、无 name、schema 增删列和权限变化。设置恢复只能作用于当前允许的列。
 
@@ -620,7 +622,7 @@ Ouroboros 的 cooperative rendering、lazy row、静态文本 cell 都有潜在�
 - [ ] 候选项编辑和当前选择关系编辑的提交目标、完整对象输出。
 - [ ] 动态 Form actions/title 元数据与原提交目标、数据域。
 - [ ] Dialog resize 与预设尺寸切换，按独立选择实现。
-- [ ] 列固定/宽度设置、持久化及恢复到默认值的差量。
+- [x] 列固定/宽度设置、持久化及恢复默认的实现，完整同行交互迁入现有入口。
 - [ ] 导出范围、分组菜单、表头合并、数值格式的独立合同。
 - [ ] 负向验证规则、Cron、REDUCE 和 Filter 兼容收益及输入语义。
 

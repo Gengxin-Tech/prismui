@@ -80,6 +80,7 @@ import VCell from './VCell';
 
 import type {
   IColumn,
+  ColumnSetting,
   IRow,
   AMISVariableName,
   AMISPopOverBase,
@@ -98,6 +99,8 @@ import type {
  * 表格列配置，不指定类型时默认为文本类型
  */
 export interface AMISTableColumnBase {
+  /** 禁止调整列顺序和固定位置，操作列默认锁定。 */
+  locked?: boolean;
   /**
    * 列标题文本
    */
@@ -1862,6 +1865,7 @@ export default class Table<
     delete this.resizeLine;
     document.removeEventListener('mousemove', this.handleColResizeMouseMove);
     document.removeEventListener('mouseup', this.handleColResizeMouseUp);
+    this.props.store.persistSaveToggledColumns();
   }
 
   handleColumnToggle(columns: Array<IColumn>) {
@@ -1869,6 +1873,23 @@ export default class Table<
 
     store.updateColumns(columns);
     store.persistSaveToggledColumns();
+  }
+
+  @autobind
+  handleColumnSettings(columns: ColumnSetting[]) {
+    const {store} = this.props;
+    store.applyColumnSettings(columns);
+    store.persistSaveToggledColumns();
+    store.initTableWidth();
+    store.syncTableWidth();
+  }
+
+  @autobind
+  resetColumnSettings() {
+    const {store} = this.props;
+    store.resetColumnSettings();
+    store.initTableWidth();
+    store.syncTableWidth();
   }
 
   renderAutoFilterForm(): React.ReactNode {
@@ -2508,10 +2529,14 @@ export default class Table<
         size={config?.size || 'sm'}
         icon={config?.icon}
         label={config?.label}
-        draggable={config?.draggable}
+        mode={config?.mode ?? 'settings'}
+        draggable={config?.draggable ?? config?.mode !== 'simple'}
+        resizable={rest.resizable}
         columns={store.columnsData}
         activeToggaleColumns={store.activeToggaleColumns}
         onColumnToggle={this.handleColumnToggle}
+        onSettingsConfirm={this.handleColumnSettings}
+        onSettingsReset={this.resetColumnSettings}
       >
         {store.toggableColumns.length ? (
           <li
