@@ -40,13 +40,12 @@ function createDraft(columns: IColumn[]) {
 type DraftColumn = ReturnType<typeof createDraft>[number];
 
 function normalizeColumns(columns: DraftColumn[]) {
-  const rank = (column: DraftColumn) =>
-    column.fixed === 'left' ? 0 : column.fixed === 'right' ? 2 : 1;
-  const movable = columns
-    .filter(column => !column.locked)
-    .sort((a, b) => rank(a) - rank(b));
-  let index = 0;
-  return columns.map(column => (column.locked ? column : movable[index++]));
+  const movable = columns.filter(column => !column.locked);
+  const left = movable.filter(column => column.fixed === 'left');
+  const normal = movable.filter(column => !column.fixed);
+  const right = movable.filter(column => column.fixed === 'right');
+  const locked = columns.filter(column => column.locked);
+  return [...left, ...normal, ...right, ...locked];
 }
 
 /** Column settings interaction adapted from Ouroboros EnhancedColumnToggler. */
@@ -87,7 +86,7 @@ export default class ColumnSettings extends React.Component<
       animation: 150,
       handle: getStableClassSelector(
         this.props.classnames,
-        'ColumnToggler-settings-drag'
+        'EnhancedColumnToggler-drag-handle'
       ),
       draggable: '[data-column-id]',
       ghostClass: 'is-dragging',
@@ -235,7 +234,7 @@ export default class ColumnSettings extends React.Component<
     const someToggled = toggable.some(column => column.toggled);
     return (
       <div
-        className={cx('ColumnToggler-settings')}
+        className={cx('EnhancedColumnToggler')}
         role="dialog"
         aria-label={__('Table.columnSettings')}
         onKeyDown={event => {
@@ -245,7 +244,7 @@ export default class ColumnSettings extends React.Component<
           }
         }}
       >
-        <div className={cx('ColumnToggler-settings-selectAll')}>
+        <div className={cx('EnhancedColumnToggler-selectAll')}>
           <Checkbox
             size="sm"
             classPrefix={ns}
@@ -263,12 +262,12 @@ export default class ColumnSettings extends React.Component<
             {__('Select.checkAll')}
           </Checkbox>
         </div>
-        <div className={cx('ColumnToggler-settings-list')} ref={this.listRef}>
+        <div className={cx('EnhancedColumnToggler-list')} ref={this.listRef}>
           {columns.map((column, index) => (
             <div
               key={column.id}
               data-column-id={column.id}
-              className={cx('ColumnToggler-settings-item')}
+              className={cx('EnhancedColumnToggler-item')}
             >
               <Checkbox
                 size="sm"
@@ -286,7 +285,9 @@ export default class ColumnSettings extends React.Component<
               {draggable && (
                 <button
                   type="button"
-                  className={cx('ColumnToggler-settings-drag')}
+                  className={cx('EnhancedColumnToggler-drag-handle', {
+                    'drag-handle--disabled': column.locked
+                  })}
                   disabled={submitting || column.locked}
                   aria-label={__('Table.moveColumn', {label: column.label})}
                   title={__('Table.columnsSorting')}
@@ -300,16 +301,16 @@ export default class ColumnSettings extends React.Component<
                     }
                   }}
                 >
-                  <Icon icon="drag" className="icon" />
+                  <Icon icon="vxe-drag-handle" className="icon" />
                 </button>
               )}
-              <span className={cx('ColumnToggler-settings-label')}>
+              <span className={cx('EnhancedColumnToggler-label')}>
                 {render('label', column.label)}
               </span>
               {resizable && (
                 <input
                   type="number"
-                  className={cx('ColumnToggler-settings-width')}
+                  className={cx('EnhancedColumnToggler-width')}
                   aria-label={__('Table.columnWidth', {label: column.label})}
                   min={column.minWidth}
                   disabled={submitting}
@@ -328,12 +329,12 @@ export default class ColumnSettings extends React.Component<
                   }}
                 />
               )}
-              <div className={cx('ColumnToggler-settings-fixed')}>
+              <div className={cx('EnhancedColumnToggler-fixed')}>
                 {(['left', 'right'] as const).map(side => (
                   <button
                     key={side}
                     type="button"
-                    className={cx('ColumnToggler-settings-fixedBtn', {
+                    className={cx('EnhancedColumnToggler-fixedBtn', {
                       'is-active': column.fixed === side
                     })}
                     aria-label={__(
@@ -359,12 +360,13 @@ export default class ColumnSettings extends React.Component<
                     }
                   >
                     <Icon
-                      icon={
-                        side === 'left'
-                          ? 'arrow-double-left'
-                          : 'arrow-double-right'
-                      }
+                      icon="fixed-left"
                       className="icon"
+                      style={
+                        side === 'right'
+                          ? {transform: 'rotateY(180deg)'}
+                          : undefined
+                      }
                     />
                   </button>
                 ))}
@@ -372,21 +374,28 @@ export default class ColumnSettings extends React.Component<
             </div>
           ))}
         </div>
-        <div className={cx('ColumnToggler-settings-footer')}>
+        <div className={cx('EnhancedColumnToggler-footer')}>
           <Button
             size="sm"
-            level="link"
+            level="default"
+            className={cx('EnhancedColumnToggler-btn')}
             disabled={submitting}
             onClick={this.handleReset}
           >
             {__('Table.resetColumns')}
           </Button>
-          <Button size="sm" level="link" onClick={this.props.onClose}>
+          <Button
+            size="sm"
+            level="default"
+            className={cx('EnhancedColumnToggler-btn')}
+            onClick={this.props.onClose}
+          >
             {__('cancel')}
           </Button>
           <Button
             size="sm"
-            level="link"
+            level="primary"
+            className={cx('EnhancedColumnToggler-btn')}
             disabled={submitting}
             onClick={this.handleConfirm}
           >

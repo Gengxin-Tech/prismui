@@ -47,3 +47,6 @@ publish.sh
 # Local release/research artifacts only; do not commit these to the repo.
 /docs/release-evidence/
 /docs/research/
+
+# Local validation artifacts
+tmp/
