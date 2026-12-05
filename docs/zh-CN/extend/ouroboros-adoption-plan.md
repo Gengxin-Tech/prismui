@@ -6,6 +6,27 @@ title: Ouroboros 能力吸纳方案
 
 本文是 Proposed 方案。除已经明确存在的能力外，文中的新属性和 Store API 在完成实现、测试和兼容评审前不能视为 Stable 契约。属性命名遵循 [UI Schema DSL 规范](./ui-schema-dsl-spec)。
 
+## 架构复审与收敛决定
+
+本轮按架构简洁性、设计一致性、功能正确性和泛用性重新检查。通用能力的吸纳方向保留，接口收敛到已有 OptionsControl、Transfer、Table、Service 和事件体系。各能力可独立合并，公共属性需在对应实现和验收完成后稳定。
+
+| 问题与成立前提 | 性质和影响 | 收敛决定及验证要求 |
+| --- | --- | --- |
+| 拟新增 selectionEditor，但 core/renderers/Options.tsx 已有 creatable、editable、addControls/editControls、addDialog/editDialog、addApi/editApi 及 onAdd/onEdit | 中，接口重复。两套编辑入口会产生不同的默认值、回调及提交语义 | 首先把既有能力接到 Picker/Transfer 的选中项 UI，补齐草稿与完成归属。收回尚未发布的 selectionEditor 配置对象。对象输出保存编辑数据，ID 输出必须通过 API 持久化或显式消费完整对象事件 |
+| 拟新增 CascadingTransfer 和 tree-transfer-picker，但 UI Transfer 已使用 AssociatedSelection，framework 支持 selectMode=associated、leftOptions、deferApi 和异步补全 | 中，新增组件前提不充分 | 用原有关联选择模式覆盖分类树、候选列表和结果区。先验证分类加载、字段映射、搜索与标签布局的具体缺口，再扩充该组件 |
+| columnState/renderPolicy/exportState 虽改为派生对象，仍提前暴露无明确调用方的新 API | 中，扩大公共兼容面，绑定内部实现 | 首批保留 Column、exportExcelLoading 和已有 actions。列设置事务只提交一次。新增运行时视图、协作调度策略及通用 storage adapter 随实际调用需求另行定约 |
+| InputTable 的 addFormItems/addDialogProps 与 OptionsControl 同义，列设置新增 allowColumnResize 而 Table 已有 resizable | 中，同义配置在不同组件出现异名或重复开关 | 新行编辑复用 addControls/editControls、addDialog/editDialog，抽屉配置采用 addDrawer/editDrawer。列宽能力复用顶层 resizable，预设尺寸切换新增 allowSizeChange |
+| 动态加载叠加 i18n resolver、业务 resolver 和可变换结果的完成回调，已有结果一律进入 stale | 高，转换顺序与错误归属含糊。切换记录或 schemaId 后可能继续展示并提交旧内容 | 应用只保留一个 env.schema.resolver，完成回调只通知。明确加载、派生、提交的责任。只有同一来源身份的刷新失败可保留旧结果，切换身份时先清理旧内容和表单元数据 |
+| env.schema.cache 与标准 Api.cache 重叠，现有 utils/api.ts 的缓存相等判断只比较 method/url/data | 高，新增默认共享缓存会扩大跨宿主或身份串用的风险，消费者取消也可能互相影响 | 首版沿用标准 API 请求合同且默认无缓存，自定义 loader 自管策略。收回专用 schema cache 配置。共享缓存隔离及取消需在通用 API 层独立验证 |
+| 外部错误方案只描述存储和重放，FormItem.validate 会 clearError，FormStore 判定与 errorData/restError 相连 | 高，可能出现错误仍显示但允许提交、重复注入或内置错误被覆盖 | 按来源合成 errors、errorData、valid 和未匹配摘要。错误集合与数据域版本关联。内部校验刷新保留外部来源，全量 reset/clear 清理记录，验证异步校验期间更新错误 |
+| JSON 编辑器保留合法结构值，但允许类型错误和非法文本仍是两个不同阶段，optional 空值与 reset 尚未明确 | 高，可能输出禁止类型、提交上次合法值或清空后恢复默认值 | 合法语法及允许类型均通过后才输出。非法草稿阻止表单提交。清空输出 undefined，默认值仅在既有初始化/reset 语义中应用。Monaco 提示与提交校验分别验收 |
+| InputTable 示例把 session 建成新的 Store API，但当前确认/即时编辑及 addApi/updateApi 已有生命周期 | 高，可能建立第二套值来源，异步失败或排序后写错行 | 编辑事务由 framework InputTable 的现有行操作持有，以稳定行身份、操作令牌和数据版本提交。保留确认/即时编辑、远端失败和嵌套行合同，先不发布通用 session Store |
+| 导出 all/selected 尚未约定本地全量数据、分页 API 与跨页选择，精度被视作显示格式同步 | 高，可能漏行、导出错误筛选范围或丢失高精度数值 | 定义各 scope 的取数优先级及完整性。all 可使用 loadDataOnce 全量数据，分页 API 需完整遍历或显式全集响应。Excel 数值精度与 numFmt 分别处理 |
+| 统一属性命名被扩展成对所有 renderer 的全局限制，回调、表达式及样式类型被统一描述 | 中，会误判既有 source/url/type 和函数属性，影响兼容 | 规则按所属类型和组件作用域应用。未知扩展保留，诊断只覆盖已知属性。事件沿用 onEvent，函数属于 JS/SDK props，各层登记类型与默认值 |
+| 平台复现 unmount 后立即 clearStoresCache，缓存根和 renderer Store 为独立 MST 树 | 高，独立 Store 与请求可能遗留到后续宿主，StrictMode 放弃的构造实例也需释放 | 缓存根登记其创建的 Store 并负责销毁，延迟清理保持幂等。Scoped 在挂载时连接，暂时卸载保留可重挂上下文。该项作为基础正确性修复独立交付 |
+
+新增实现的公共接口仅承载应用确实需要选择的语义。来源兼容集中在旧组件适配器，原始 schema 保持不可变。缓存、编辑事务和列设置草稿由各自拥有者管理，完成归属复用已有机制。
+
 ## dev-next 对照基线与结果
 
 本次复核日期为 2026-12-05。来源固定为 Ouroboros 本地 `dev-next` 提交 `02dc6158421fc73edbc62b74e916931819a46516`，对应工作区为 `/path/to/ouroboros/.worktrees/dev-next`。本地 `origin/dev-next` 指向相同提交。接收方固定为本仓库 `codex/prismui-migration-fixes` 的 `b7be11d902b5512bc5d1a7a09b6abd4bcb9e8186`。后续吸纳应先比较这两个基点之后的相关变更。
@@ -28,10 +49,10 @@ title: Ouroboros 能力吸纳方案
 | InputTable overlay | `renderers/patch/InputTable` 已拆出模式、表单项和按钮规则，并把 inline、自动 inline、原生即时编辑、overlay 分成可释放 session。显式空表单与 quickEdit=false 已有用例 | framework InputTable 已有确认/即时编辑、增删、复制、嵌套行和排序；UI 层 InputTable 是另一套 RHF 组件，不能混用行 Store | A/B。先接入纯规则及 dialog/drawer 两种 session，编辑值仍经原有 Form onChange/onBulkChange 管线写回。复杂自动 inline 单独推进 |
 | Dialog resize/size switch | `renderers/OuroborosDialog.tsx` 和 `renderers/dialog-resize/dialogResizeConfig.ts` 有预设、viewport 限制和全屏互斥，默认值读取宿主 SystemConfig | UI Modal 有 draggable，UI Drawer 已有 resizable，二者为独立组件；framework Dialog/Drawer 分别使用它们 | B。UI Modal 承担新增 Dialog 尺寸能力，Drawer 复用自身 resize。共用可复用的几何计算，header controls 通过正式插槽/props 接入。默认值由显式 env 注入 |
 | TreeSelect/InputTree | `renderers/patch/TreeSelect.tsx` 仍依赖 VirtualList ref.forceUpdate；`renderers/patch/InputTree.tsx` 新增的通用价值主要是填充高度和 move 事件，通过遍历渲染元素注入 props | 公共 Tree 已在 value/options 变化时替换 renderItem。InputTree 是否透传拖拽和高度需按实际 schema 验证 | B/C。刷新、填高、拖拽分别验证，成立的缺口落回公共 Tree/renderer 属性传递，避免把三者合成一项重写 |
-| 已选对象编辑 | SelectionEditor 仍按 `$path` 定位 table2 并调用 initRows/updateSelected，更新判断只看 value。TabsTransferEditor 也访问内部 FormItemStore | Picker/Transfer 已有输出序列化、选择和候选加载，缺少公开的对象编辑事务 | B。以 `valueField` 统一选中对象身份，复用选项序列化合同。编辑 session 隔离草稿，提交时合并当前选中对象并保留新鲜候选信息 |
-| Table/CRUD/列设置 | enhancedTableStore 已把宽度、固定、顺序和异步行实体化集中管理，仍替换全局 Store，使用 sessionStorage。EnhancedColumnToggler 的 localColumns 是确认/取消草稿 | Column 已有 toggled、index、width、fixed 和 columnKey；TableStore 已有 persistKey、顺序/显隐/搜索持久化及 exportExcelLoading | B。在既有 Column 模型上补原子 apply/reset API。列设置草稿允许局部保存，提交后的唯一权威为原 Store。columnState/exportState 如保留，只提供派生视图 |
+| 已选对象编辑 | SelectionEditor 仍按 `$path` 定位 table2 并调用 initRows/updateSelected，更新判断只看 value。TabsTransferEditor 也访问内部 FormItemStore | OptionsControl 已有选项增改、API 与弹窗，Transfer 有 optionModified 更新选项路径。选中项 UI 接入、事务归属和完整编辑数据输出仍需补齐 | B。复用 creatable/editable 等已有合同，按 valueField 定位。对象模式随 value 提交，ID 模式明确完整对象的保存或事件消费 |
+| Table/CRUD/列设置 | enhancedTableStore 已把宽度、固定、顺序和异步行实体化集中管理，仍替换全局 Store，使用 sessionStorage。EnhancedColumnToggler 的 localColumns 是确认/取消草稿 | Column 已有 toggled、index、width、fixed 和 columnKey；TableStore 已有 persistKey、顺序/显隐/搜索持久化及 exportExcelLoading | B。在既有 Column 模型上补原子 apply/reset。草稿确认后一次提交，首版沿用已有状态和持久化格式 |
 | 静态 cell、精度与导出 | tableStaticTextCell 已扩展至数字/日期/mapping；tableExcelExport 已处理选中项/远端/当前页、临时 Store、格式与分组入口，也包含创建人名称和权限宿主约定 | 已有 scoped renderer、数字格式化与 ExcelJS 导出。前轮修复已降低 Store 卸载协调和表格几何读取开销，缺少新优化的同基点数据 | B/C。先扩展现有 export-excel toolbar 与原导出工具，precision 同时核对数值和 numFmt。快路径必须保留 pipeIn/defaultValue、事件、主题、注册 renderer 覆盖，数据与功能基线通过后启用 |
-| DynamicTreeTransferPicker | 仍固定 api.cache、直接读取 result.data，仅 mount 时解析初值，searchable 仍为 TODO。输出已有 joinValues/extractValue 分支，完整的输入回显与单选 UI 合同仍不足 | TransferPicker、树和候选列表可组合，缺少分类变更、异步候选与选中项之间的统一完成归属 | B/C。保留三段交互设计，按分类请求、候选请求、选中项补全分别管理归属，再使用现有 value contract 接入 |
+| DynamicTreeTransferPicker | 仍固定 api.cache、直接读取 result.data，仅 mount 时解析初值，searchable 仍为 TODO。输出已有 joinValues/extractValue 分支 | Transfer/TransferPicker 的 associated 模式已组合分类、候选和结果，并有 deferApi。具体字段映射、加载及布局缺口需验证 | B/C。先扩充现有关联选择，不预建新的 UI 原语或 renderer。分类、候选和选中项补全各自管理请求归属 |
 
 ### 应新增到近期批次的环境投影能力
 
@@ -47,7 +68,7 @@ title: Ouroboros 能力吸纳方案
 | 窄视口下宿主显式指定 pc | 中。显式环境被模块加载时的视口结果覆盖，配置选择错误 | 使用 env.isMobile 覆盖默认检测的宿主受影响。显式设备优先，并统一 ServiceStore 的设备来源 |
 | 同一配置节点同时提供 mobile 和当前 locale 覆写 | 中。两项配置无法组合，移动样式或布局可能丢失 | 同时使用语言和设备变体的页面受影响。约定设备先于语言，覆盖冲突时由语言变体决定 |
 
-该能力吸纳到核心环境处理与 ServiceStore。根渲染的 locale 和 `env.isMobile()` 仍是公共环境来源，`useMobileUI` 只控制控件外观。来源包的 schemaEnvironment 根属性承担环境变化通知，PrismUI 应通过既有根更新链生成内部环境快照，复用统一投影函数。应用词条加载继续放在 `env.schema.i18n.resolver`。
+该能力吸纳到核心环境处理与 ServiceStore。根渲染的 locale 和 env.isMobile() 仍是公共环境来源，useMobileUI 控制控件外观。来源包的 schemaEnvironment 根属性承担环境变化通知，PrismUI 通过既有根更新链生成内部环境快照，复用统一投影函数。应用词条加载与业务转换统一放在 env.schema.resolver。
 
 迁移需保留既有自定义 renderer 的配置扩展方式。已知配置位置可直接投影，未知对象默认保留，新增 renderer 的子 schema 位置应有可扩充声明。这里先形成共享遍历/投影入口，所需声明机制在首批实现时与现有 Schema 类型、renderer 注册信息一同验证。
 
@@ -66,18 +87,20 @@ title: Ouroboros 能力吸纳方案
 
 ### 本次调整的设计约束
 
-1. Table 的 Column 状态和 exportExcelLoading 继续作为既有权威。columnState 与 exportState 是拟提供的派生视图，不能再存一份可独立修改的字段。ColumnToggler 当前就有 tempColumns，取消能力需要这类编辑草稿。
+1. Table 的 Column 状态和 exportExcelLoading 继续作为既有权威。首批复用现有 actions，ColumnToggler 的 tempColumns 等编辑草稿在确认时提交。
 2. 持久化键沿用顶层 `persistKey`，列设置入口沿用 `columnsTogglable`。columnSettings 仅配置新增能力。storage adapter 应覆盖既有读写并兼容旧记录，保留默认浏览器行为，宿主可显式替换；现有 localStorage 与来源 sessionStorage 的差异不能直接改变默认持久期。
-3. 导出先扩展现有 `ExportExcelToolbar`，以 `scope` 表示 current/all/selected。旧的未声明 scope 用法保留现有 API/当前页行为，all 需有可完整取数的 API。分组菜单和多级列头分别验收。原先顶层 export 对象的提案暂收回，避免与现有 toolbar 建立两套配置入口。
-4. 选择对象身份统一复用顶层 `valueField`，不增加 selectionEditor.primaryField。来源独立 selection-editor 的 primaryField 如需兼容，由该旧 renderer 的边界适配为 valueField。
-5. 新属性继续标为 Proposed。已确定的 InputTable addMode/editMode/addFormItems/editFormItems 保留为拟采用的直接属性。对象级能力开关统一为 enabled，顶层能力与历史 ...able 属性按 DSL 命名规则处理。
+3. 导出先扩展现有 `ExportExcelToolbar`，以 `scope` 表示 current/all/selected。旧的未声明 scope 用法保留现有 API/当前页行为，all 使用 loadDataOnce 本地完整集合或可完整取数的 API。分组菜单和多级列头分别验收，首版沿用已有 toolbar 入口。
+4. 选择对象身份复用 valueField，新增和编辑复用 OptionsControl 的 creatable/editable 及表单/API 属性。来源独立 selection-editor 的 primaryField 由旧组件适配器处理。
+5. 新属性继续标为 Proposed。InputTable 直接使用 addMode/editMode，表单与弹窗复用 addControls/editControls、addDialog/editDialog，抽屉采用 addDrawer/editDrawer。列宽复用 Table.resizable，尺寸切换采用 allowSizeChange。
 6. public filter 注册器位于 formula/filter.ts，当前大部分内置 filters 实现在 core/utils/filter.ts。普通无上下文的新增 filter 可以随 formula 暴露，需要 core 的数据映射或路径工具时放在 core 的现有注册处。公式进入 function.ts，验证规则进入 core/utils/validations.ts，并分别检查同步和异步求值入口。
 
 ### 证据和验收范围
 
 来源的相关行为测试仍位于 `frontends/web/main-app/tests/unit/src/components/amis`，包括 json-data-editor、modal-form-actions、AmisSchema、form-external-errors、input-table-overlay、table-excel-workbook 和 schema-environment 等主题。这些用例可作为迁移规格，接收方需在自身正式入口重新执行。
 
-本次运行了 11 项方法和纯函数探针，证据位于 `output/adoption-dev-next/probe-results.json`。探针确认 JSON 修正、PICK 缺陷、缺失数组键、静态数组值、环境投影、InputTable 显式空配置和只读弹窗归一化等行为，其中目标环境覆写探针控制了视口输入。注册器与未使用的宿主 import 使用隔离替身。本次结论属于吸纳分析，未实施上述新组件，也未将这些探针计为完整 renderer、编辑器或双宿主回归。
+本次运行了 14 项方法和纯函数探针，证据位于 `output/adoption-dev-next/review-probe-results.json`。其中 11 项确认 JSON 修正、PICK 缺陷、缺失数组键、静态数组值、环境投影、InputTable 显式空配置和只读弹窗归一化等行为，另 3 项确认 JSON 类型限制未阻止输出、相同结构值 reset 未清理非法草稿，以及现有 API 缓存比较忽略 headers。目标环境覆写探针控制了视口输入，注册器与未使用的宿主 import 使用隔离替身。通过表示对应行为得到复现，新增组件仍待实现和正式入口验收。
+
+复审期间的基础修复单独交付，包括 session 清理与独立 Store 归属、Table quickEdit 草稿保存条件、fetcherResult 原始 errors 输入、编辑器自定义原生占位 DOM 的标记，以及 CRUD.matchFunc 在初始化、搜索和更新中的合同一致性。错误响应保留字段映射和既有字符串/字符串数组，未识别 errors 的 422 字段校验同样失败。各项具备回归用例，7.0.0 的 CJS/ESM 最小补丁保存在 output 下对应目录。平台已反馈 session 相关 40 项、移动 CRUD 75 项，以及占位节点画布选择、模板保存重开通过。精确版本补丁用例、源代码回归和平台整体验收分别记录。
 
 ## 结论摘要
 
@@ -114,8 +137,8 @@ CRUD、Table、InputTable 和列设置的吸纳按以下能力分级和实施清
 | Modal Form actions             | `renderers/modalFormActions.ts`                 | Dialog/Drawer                     | B    | 基础能力已有，补动态场景                        |
 | InputTable overlay 编辑        | `renderers/patch/InputTable/*`                  | InputTable + Dialog/Drawer        | A    | 拆分迁移                                        |
 | Dialog resize/size switch      | `renderers/OuroborosDialog.tsx`                | prismui-ui Modal + Dialog         | B    | 扩展正式 API                                    |
-| 选择项对象编辑                 | `renderers/SelectionEditor.tsx`、`renderers/TabsTransferEditor.tsx` | Picker/Transfer | B | 抽象高阶能力 |
-| 三段式 tree transfer           | `renderers/DynamicTreeTransferPicker.tsx`      | UI primitive + framework renderer | B/C  | 重新实现后再吸纳                                |
+| 选择项对象编辑 | `renderers/SelectionEditor.tsx`、`renderers/TabsTransferEditor.tsx` | OptionsControl + Picker/Transfer | B | 复用已有增改属性，补选中项 UI 与编辑事务 |
+| 三段式 tree transfer | `renderers/DynamicTreeTransferPicker.tsx` | Transfer/TransferPicker associated 模式 | B/C | 先验证并扩充原有关联选择 |
 | Table 列管理、导出、性能       | `renderers/patch/Table.tsx` 等                 | TableStore/Table                  | B/C  | Store 化、逐项 benchmark                        |
 | CRUD 智能布局和 schema policy  | `renderers/patch/CRUD.tsx` 等                  | CRUD renderer + policy helper     | B/C  | 边界 normalization                              |
 | Tree 虚拟列表刷新              | `renderers/patch/TreeSelect.tsx`、`renderers/patch/InputTree.tsx` | prismui-ui Tree | B/C | 先复现，再判断公共生命周期缺口 |
@@ -174,14 +197,10 @@ CRUD、Table、InputTable 和列设置的吸纳按以下能力分级和实施清
   api?: Api;
   loader?: (schemaId: string, context: SchemaLoadContext) => Promise<SchemaCollection>;
   resolver?: (schema: SchemaCollection, context: SchemaResolveContext) => SchemaCollection | Promise<SchemaCollection>;
-  cache?: false | number | {ttl: number; key?: (schemaId: string, context: SchemaLoadContext) => string};
-  i18n?: {
-    resolver?: (schema: SchemaCollection, context: SchemaResolveContext) => SchemaCollection | Promise<SchemaCollection>;
-  };
 }
 ```
 
-使用 schemaId 时，api 与 loader 必须配置且只能配置其中一个，同时配置应产生配置诊断。api 使用标准 AMIS Payload.data 响应，loader 负责特殊请求协议和响应提取，普通 source API 继续使用现有 env.fetcher。解析依次执行来源选择、数据映射、请求与响应提取、核心设备覆写、locale 覆写、replaceText、应用 i18n resolver、应用 schema resolver、replaceProps、mergeProps、节点 onSchemaResolved。动态 renderer 的过渡期来源优先级为 schemaId > source > schema，Dialog/Drawer 为 schemaId > url > body。url 的路由解析由 env.modal.resolveUrl 承担。具体互斥、取消和回调合同见 DSL 规范。
+使用 schemaId 时，api 与 loader 必须配置且只能配置其中一个。api 使用标准 AMIS Payload.data 响应，loader 负责特殊请求协议和响应提取，source API 继续使用现有 env.fetcher。加载只负责取得原始 schema，派生负责显式 autoRemapping、设备/语言投影、应用 resolver 和属性覆盖，拥有者原子提交内容后再通知完成。具体来源判别、处理顺序和失败合同以 DSL 规范为准。
 
 当前 Dialog/Drawer 已有 `lazySchema`、`body`、`actions` 和 Form footer actions。此次不是再造一套弹窗，而是：
 
@@ -194,40 +213,17 @@ CRUD、Table、InputTable 和列设置的吸纳按以下能力分级和实施清
 
 ### 0.2 多语言和 EventBus
 
-核心体系已经有 `locale`、`translate`、`LocaleContext`、`envOverwrite` 和 `replaceText`。这些能力应继续留在 core，并由动态 schema 加载管线自动调用。Ouroboros 的 schemaId 业务词条目录可以作为 `env.schema.i18n.resolver`，但不能将 `processAmisSchema` 或业务 EventBus 放进 core。
+核心体系已经有 locale、translate、LocaleContext、envOverwrite 和 replaceText。内置配置投影留在 core，应用词条和业务转换统一由 env.schema.resolver 处理。应用可在该 resolver 内组合多个步骤，各步骤共享一个操作上下文。
 
-locale 变化通过根 props/LocaleContext 触发 resolver 重新执行，缓存 key 必须包含 locale 和 device。异步词条加载也应由 resolver 返回 Promise 处理；不新增“监听 locale-changed 再 forceUpdate”的平行机制。
+locale/device 改变时重新派生。实际请求依赖改变时重新加载，其余情况可重用原始成功结果。自定义 loader 的额外记录依赖通过来源表达式或既有 key 明确边界，普通字段编辑沿用当前数据域及表单草稿。异步 resolver 返回 Promise，并复核完成归属。
 
 如果宿主暂时只能通过 `locale-changed` EventBus 通知语言变化，可以在应用 env 适配层将事件转换为根 props/LocaleContext 更新；EventBus 不进入 renderer、Store 或 core 公共契约。
 
 ### 0.3 表格状态模型
 
-TableStore 已持有 Column 模型、持久化键和导出加载状态。新增可观察视图从这些状态派生，拟提供的读取形状如下。
+TableStore 已持有 Column、persistKey 和 exportExcelLoading。首批扩充围绕原有 Column actions 提供列设置的一次 apply/reset，具体方法签名由真实调用点确定。临时草稿在确认时一次提交，取消时丢弃。columnState、renderPolicy 和 exportState 暂作为内部实现概念，首版公共 API 不预建这些对象。
 
-```ts
-interface TableStateViews {
-  readonly columnState: {
-    readonly visibility: Readonly<Record<string, boolean>>;
-    readonly order: readonly string[];
-    readonly widths: Readonly<Record<string, number>>;
-    readonly fixed: Readonly<Record<string, 'left' | 'right' | 'none'>>;
-  };
-  renderPolicy: {
-    lazyRenderAfter?: number;
-    loadingMaxDuration?: number;
-    cooperative?: boolean;
-  };
-  readonly exportState: {
-    readonly loading: boolean;
-    readonly scope?: 'current' | 'all' | 'selected';
-  };
-  persistKey?: string;
-}
-```
-
-Store 在原有 Column actions 上补齐列设置的原子 apply/reset 操作。`setColumnVisibility`、`setColumnOrder`、`setColumnWidth`、`setColumnFixed`、`resetColumnState` 是候选 API，应按现有调用面确定最小集合。ColumnToggler、列宽拖拽、固定列和 editor preview 的已提交结果都读取原有 Column；弹窗的临时草稿在确认时一次提交，取消时丢弃。`cancelCooperativeRendering` 属于后续性能批次。
-
-InputTable 继续以 FormStore 为值的权威来源，以公开的表格行操作为协作入口：`insertRow`、`updateRow`、`removeRow`、`moveRow`、`beginEdit`、`commitEdit`、`cancelEdit`。禁止通过 `$path` 拼接子 Store 路径。
+InputTable 以 FormStore 为值的权威来源，复用 framework renderer 的现有行操作与 onChange/onBulkChange。稳定行身份和操作令牌属于该编辑实现，公开方法只在实际跨组件调用需要时增加。
 
 CRUD 的查询、选择和分页状态仍归 `CRUDStore`；filter smart layout、export toolbar grouping、选择默认行为属于 renderer 边界的 schema policy，不应复制 CRUDStore。
 
@@ -243,9 +239,10 @@ CRUD 的查询、选择和分页状态仍归 `CRUDStore`；filter smart layout�
 
 - 编辑器内部值始终是字符串；表单输出值是解析后的 object、array 或 primitive。
 - `allowValueTypes` 接受类型名数组，兼容来源的逗号字符串，内部统一为数组，默认 `['object']`，array 和 null 单独识别。
-- 空字符串策略必须明确：建议空值输出 `undefined`，清空时由表单默认值决定。
-- 非法 JSON 只产生校验错误，不覆盖上一次合法表单值。
-- static 模式只读，外部 value 变化必须同步编辑器文本。
+- 空白文本清空字段，输出 undefined。required 由 FormItem 处理，初始化默认值按既有表单规则执行。
+- JSON 语法及 allowValueTypes 都通过后才输出。非法草稿保留上次合法值，同时使 FormItem 无效，提交必须失败。
+- 普通外部 value 同步保留未被替换的本地草稿，显式 reset/clear 及记录身份变化重新建立草稿。即使 reset 值与上次已发送值深相等，也要清掉非法草稿。
+- static 模式复用只读展示，Monaco 的提示和诊断按 model 注册及释放。提示状态与表单提交校验分别验证。
 
 必须补齐 `SchemaFull`、`minimal`、类型声明和单元测试。dev-next 已修正原始文本与结构值的比较，迁移时覆盖非法草稿、父级回显、外部 reset、可选空值和 JSON Schema 注册更新/释放。代码智能的宿主订阅、接口和窗口调试变量由应用适配器维护。
 
@@ -293,6 +290,10 @@ formStore.clearExternalErrors('remote');
 
 错误以 source 分组、按字段路径归并和去重。持有者为 FormStore，renderer 调用正式方法，不在挂载时临时替换 Store API。普通字段校验可以刷新内置错误，已注入的外部错误持续到该来源被替换或清除；字段晚注册时按保存路径接纳错误。`clearErrors()`、reset 和 clear 的全量清理合同同步覆盖来源记录。`clearExternalErrors(source)` 仅清该来源，未匹配字段的摘要也按来源处理。当前 setErrors 的替换行为保持兼容。`logicflow-validation` 和旧 external tag 的迁移由应用适配器负责。
 
+setExternalErrors 替换指定来源的完整错误集合，空集合清除此来源。内部按 source/字段/消息及 rule 去重，展示可以合并重复消息，清理来源时仍保留其他来源。外部来源同时参与 errorData、errors、valid 和未匹配字段摘要，不能仅在视觉层恢复。
+
+绑定当前数据域版本，reset/clear、记录切换使旧来源失效。字段值改变后，其绑定的错误失效，其他字段错误保持。异步请求注入前需复核请求及数据版本。动态字段卸载后错误转入当前版本的摘要，重新注册时按既有路径规则归位。嵌套字段索引变化遵循原有字段定位合同，并覆盖数组重排用例。
+
 ## 阶段 2：交互能力
 
 ### 2.1 InputTable dialog/drawer 编辑
@@ -306,10 +307,10 @@ formStore.clearExternalErrors('remote');
   "type": "input-table",
   "addMode": "dialog",
   "editMode": "drawer",
-  "addFormItems": [],
-  "editFormItems": [],
-  "addDialogProps": {"size": "md"},
-  "editDrawerProps": {"position": "right"},
+  "addControls": [],
+  "editControls": [],
+  "addDialog": {"size": "md"},
+  "editDrawer": {"position": "right"},
   "operationButtons": {
     "default": [],
     "adding": [],
@@ -318,9 +319,11 @@ formStore.clearExternalErrors('remote');
 }
 ```
 
-`addMode`、`editMode`、`addFormItems` 和 `editFormItems` 是本方案确定的直接属性，当前仍为 Proposed，实施时直接传递给 framework InputTable 的行编辑实现。对应的 Dialog/Drawer 原生配置使用 `addDialogProps`、`editDialogProps`、`addDrawerProps`、`editDrawerProps`，沿用这组名称。
+addMode/editMode 是拟扩充的直接属性，表单字段复用 addControls/editControls，Dialog 配置复用 addDialog/editDialog，Drawer 配置采用 addDrawer/editDrawer，目标 InputTable 的支持仍为 Proposed。来源 addFormItems/editFormItems 和 *DialogProps/*DrawerProps 在旧组件适配器中转换。新 InputTable 未声明字段时从列派生，显式空数组使用空表单。已有 OptionsControl 对空 controls 回退默认字段的行为作为历史差异保留，扩充时覆盖并说明该差异。
 
-Ouroboros 现有的数组形态 `operationButtons`、`addingOperationButtons`、`editingOperationButtons` 可仅在 schema normalization 边界归并为分组对象的 `operationButtons.default`、`operationButtons.adding`、`operationButtons.editing`；这项兼容不影响四个行编辑正式属性。
+弹窗配置描述外观和用户 actions。编辑拥有者保留提交、取消、行身份和异步完成归属，通过既有事件与回调组合接入。显式 actions: [] 清空默认按钮，但公开行操作仍可调用。重复提交合并到当前操作，远端 addApi/updateApi 失败保留草稿，成功后只写回一次。disabled/static、确认/即时编辑、嵌套父行、排序、删除及外部 value 重置均需验证。
+
+Ouroboros 现有的数组形态 `operationButtons`、`addingOperationButtons`、`editingOperationButtons` 可在旧组件适配器的 schema normalization 边界归并为分组对象的 `operationButtons.default`、`operationButtons.adding`、`operationButtons.editing`。行编辑的新属性仍为 Proposed，按前述复用规则实施。
 
 实施顺序：
 
@@ -346,6 +349,8 @@ Ouroboros 现有的数组形态 `operationButtons`、`addingOperationButtons`、
 
 该逻辑应作为 Dialog/Drawer 共用的纯 normalization helper，并使用 contract test 覆盖 inline、ID、API、异步 resolver 和失败重试。
 
+自动提取只针对唯一、可定位的主 Form，原动作保持所属 Form 的提交目标和数据域。多 Form body 不自动选第一个。嵌套容器需通过已声明的 schema 区域识别，原始输入及 data/metadata 保留。显式 title: ''、actions: [] 与 updateActions=false 优先，来源切换时清除旧派生值。整个提取在派生完成后、内容和 footer 原子提交前执行。
+
 ### 2.3 Dialog resize 和 size switch
 
 来源为 renderers/OuroborosDialog.tsx 和 renderers/dialog-resize/dialogResizeConfig.ts。
@@ -364,7 +369,7 @@ onResize?: (size: {width: number; height: number}) => void;
 Dialog 专用的尺寸切换 props：
 
 ```ts
-sizeSwitchable?: boolean;
+allowSizeChange?: boolean;
 sizeOptions?: ModalSize[];
 onSizeChange?: (size: ModalSize) => void;
 ```
@@ -373,11 +378,13 @@ Dialog renderer 将对应属性传给 UI Modal，Drawer renderer 将对应属性
 
 规则：
 
-- `sizeSwitchable` 为 false 时不渲染尺寸切换控件。
+- allowSizeChange 为 false 时不渲染尺寸切换控件。
 - 全屏时暂时禁用尺寸切换和 resize，退出全屏恢复最近一次尺寸。
 - `sizeOptions` 去重并过滤未知枚举；空数组回退默认预设。
 - resize 结果必须限制在 viewport 和 min/max 范围内。
 - Modal header controls 使用现有 themeable/Icon 机制，不复制 `OuroborosDialog-*` 样式树。
+
+边界数值使用 CSS 像素。初始百分比/视口单位在实际容器中解析，手动调整保存像素结果。容器小于最小尺寸时以可用区域为上限，保证关闭控件可达，min 大于 max 产生诊断。受控 width/height 由宿主更新，非受控尺寸由 UI 组件保存。onResize 在一次手势或键盘调整完成时通知最终结果，拖动中的坐标不写入业务 data。
 
 ## 阶段 3：选择器和动态传输选择
 
@@ -385,43 +392,47 @@ Dialog renderer 将对应属性传给 UI Modal，Drawer renderer 将对应属性
 
 `SelectionEditor` 和 `TabsTransferEditor` 的通用产品能力是“选择候选项后，可以编辑已选对象的其他字段，并支持新增对象”。建议抽象为选择器能力，而不是新增两个与具体 renderer 绑定的特殊组件。
 
-第一版可以在 Picker、Transfer、TabsTransfer 和 TabsTransferPicker 的 schema 中增加：
+第一版在 Picker、Transfer、TabsTransfer 和 TabsTransferPicker 的选中项区域接入 OptionsControl 的已有新增/编辑合同。
 
 ```json
 {
+  "type": "transfer",
   "valueField": "id",
-  "selectionEditor": {
-    "enabled": true,
-    "edit": {"mode": "dialog", "body": []},
-    "add": {"mode": "dialog", "body": []}
-  }
+  "joinValues": false,
+  "extractValue": false,
+  "creatable": true,
+  "editable": true,
+  "editControls": [{"type": "input-text", "name": "remark"}],
+  "addControls": [{"type": "input-text", "name": "name"}]
 }
 ```
 
 实现要求：
 
 - value contract 与现有 `multiple`、`valueField`、`labelField`、`joinValues`、`extractValue` 完全一致。
-- 选中对象的合并、去重、编辑提交和取消由公开 helper/Store API 处理。
-- 候选列表异步刷新不能覆盖用户刚编辑的对象。
+- 选中对象的合并、去重、编辑提交和取消复用现有 OptionsControl，草稿先不修改候选对象。
+- 对象模式中编辑字段进入提交 value。ID/字符串模式继续输出 ID，完整对象由 addApi/editApi 保存，或由公开完成事件交给应用消费，事件字段需在原有 add/edit 事件上补齐。
+- ID 不变的编辑也要发出完整对象变化通知。首版编辑保持 valueField 身份不变，新增对象必须具有唯一身份，0 等合法假值不能按空值处理。
+- 候选刷新采用字段级合并，当前事务编辑的字段在提交时覆盖，其他字段采用新候选值。外部 value 重置、取消选择或记录切换使旧事务失效。
 - 不通过 `$path` 查找 `selection-table/0/table2`，不直接调用内部 `initRows/updateSelected`。
 - `shouldComponentUpdate` 不能只依赖 value 引用；需要对 value、options 和编辑 session 做稳定比较。
+
+以上 schema 复用已有属性，目标组件的选中项 UI 接入仍为 Proposed。尚未发布的 selectionEditor 对象收回。普通候选项编辑与已选对象编辑共享增改语义，区别由操作目标表达。
 
 ### 3.2 DynamicTreeTransferPicker
 
 左侧分类树、右侧分类数据、底部已选标签的交互在权限、资源、标签、目录选择等场景都可能复用，因此概念有通用性；但 Ouroboros 当前实现不能直接吸纳。
 
-建议拆成：
-
-- `prismui-ui` 的 `CascadingTransfer` 展示原语：分类树、候选列表、已选列表、搜索和虚拟滚动。
-- framework 的 `tree-transfer-picker` 表单 renderer：负责 `categorySource`、`itemSource`、value contract、事件和 schema。
-
-建议属性：
+接收方已有 UI AssociatedSelection，以及 Transfer/TransferPicker 的 associated 模式。先用其 leftOptions、options、ref、defer/deferApi 和结果列表建立对照 fixture。
 
 ```json
 {
-  "type": "tree-transfer-picker",
-  "categorySource": [],
-  "itemSource": {"method": "get", "url": "/items?category=${category}"},
+  "type": "transfer-picker",
+  "selectMode": "associated",
+  "leftMode": "tree",
+  "leftOptions": [{"label": "分类 A", "value": "a"}],
+  "options": [{"ref": "a", "defer": true}],
+  "deferApi": {"method": "get", "url": "/items?category=${ref}"},
   "valueField": "id",
   "labelField": "name",
   "multiple": true,
@@ -430,7 +441,7 @@ Dialog renderer 将对应属性传给 UI Modal，Drawer renderer 将对应属性
 }
 ```
 
-这里 `categorySource` 和 `itemSource` 明确表示两个候选来源；提交 API 仍使用 `api`，不要让 `source` 同时表示三种含义。数据请求统一走 `env.fetcher` 和 API response helper，不能直接修改 `normalizeApi` 结果或假定 `result.data` 永远成功。
+source 继续加载选项，分类及 ref 关系按 associated 的现有结构归一化，候选项通过 deferApi 加载。自定义分类 valueField、分类树异步加载、跨分类去重、搜索和标签布局分别验证。确认不足后扩充既有入口，categorySource/itemSource、新 renderer 及新 UI 原语暂不列入首版公共 API。
 
 必须支持 props value 更新、取消竞态、空分类、搜索、移动端布局、`joinValues`/`extractValue`/`multiple`，再考虑是否进入 Stable。
 
@@ -438,25 +449,27 @@ Dialog renderer 将对应属性传给 UI Modal，Drawer renderer 将对应属性
 
 ### 4.1 Table 列管理
 
-Ouroboros 的列显示、排序、固定和宽度设置具备通用性。当前 Table 已有 ColumnToggler、Column 和列宽逻辑，迁移在这些实现上增加操作。columnState 如提供，仅作为原状态的派生视图。
+Ouroboros 的列显示、排序、固定和宽度设置具备通用性。当前 Table 已有 ColumnToggler、Column 和列宽逻辑，迁移在这些实现上增加操作，首版沿用已有 Column 状态。
 
 新 schema 建议集中为：
 
 ```json
 {
   "columnsTogglable": true,
+  "resizable": true,
   "persistKey": "orders.list",
   "columnSettings": {
     "allowReorder": true,
-    "allowColumnResize": true,
     "allowFixed": true
   }
 }
 ```
 
-allowColumnResize 表示列设置入口是否允许调整列宽，UI Modal/Drawer 的尺寸能力使用 resizable，onResize 用于弹窗尺寸回调。来源旧属性只有在确认被使用后才进入兼容归一化。
+Table.resizable 统一控制列宽调整能力，列设置 UI 遵循同一开关。UI Modal/Drawer 同名属性控制各自尺寸调整，onResize 用于对应尺寸回调。旧来源的 allowColumnResize 只在适配器中转换，首版增加列设置入口无需第二个列宽开关。
 
 TableStore 目前直接读写 localStorage，来源增强使用 sessionStorage。storage adapter 应覆盖既有的完整读写链，默认继续原有的浏览器行为，宿主可显式替换存储。兼容既有 persistKey、列键及记录，新增列、删除列和同名列应有恢复规则。新增 settings 入口不引入第二个 persistKey。
+
+首批按现有持久化格式落地，注入 adapter 随实际宿主需求单独实施。恢复键优先使用显式稳定列标识，同名、同 label 和无 name 的列不能静默互相覆盖。旧记录的键继续可读，无法唯一匹配的新增设置采用 schema 默认值并产生开发诊断。只恢复当前允许的列设置，不能越过当前可见性或权限条件。
 
 ### 4.2 Table 导出
 
@@ -469,9 +482,15 @@ TableStore 目前直接读写 localStorage，来源增强使用 sessionStorage�
 }
 ```
 
-scope 枚举为 current/all/selected，未声明时保留原有 API/当前页行为。all 必须配置可完整取数的 API，selected 读取当前选择结果。来源 exportSelected 可在应用边界归一化为 scope。分组按钮 UI 的结构在正式 toolbar 扩展中确定，第一批先完成数据合同；多级列头/合并单元格是独立的 workbook 验收。创建人 ID 转中文姓名和宿主权限检查由应用提供映射。
+scope 枚举为 current/all/selected，未声明时保留原有 API/当前页行为。来源 exportSelected 可在应用边界归一化为 scope。分组菜单和 workbook 多级列头分别验收，创建人 ID 映射及宿主权限由应用提供。
 
-数字 precision 同时核对显示 formatter、Excel 数值和 numFmt。导出流程可以复用纯规则，但来源的临时 TableStore 会创建行模型，应在原有数据导出边界判断是否需要完整实体化，并确保失败后释放。导出完成不能修改活动表格的选择、列设置或行数据。
+| scope | 取数合同 | 完整性要求 |
+| --- | --- | --- |
+| current | 取点击时当前页和查询条件下的行快照，虚拟滚动包含未挂载行 | 显式 api 与本地 current 同时配置时诊断冲突 |
+| all | loadDataOnce 使用筛选/排序后的本地完整集合，其余使用完整取数 API | API 返回全集或按标准分页元数据遍历，当前查询/筛选固定，不猜测 perPage=0/-1 表示全集。缺少完整性依据时失败并提示 |
+| selected | 取当前选择合同中的选中对象，保留跨页选择 | 仅 ID、未加载对象或反选全集需由显式 API 补全，不能把当前页勾选行视为全体选择。selected 的 API 需使用既有选择上下文映射 |
+
+precision 影响显示格式，numFmt 控制 Excel 展示位数，二者都不能恢复 JavaScript 已丢失的整数或十进制精度。超过 Excel 数值精度的值按原始字符串导出，测试舍入、负数、空值与科学记数法。临时 TableStore 在接收方导出实现中也已存在，其 env、创建的行和映射请求均需在 finally 释放。导出过程冻结操作快照，取消、失败及卸载不修改活动表格状态，也不生成部分成功文件。
 
 ### 4.3 Cooperative rendering 和静态文本快路径
 
@@ -481,7 +500,7 @@ Ouroboros 的 cooperative rendering、lazy row、静态文本 cell 都有潜在�
 - 普通文本、复杂 cell、quickEdit、popover、operation 列。
 - 首次可交互时间、滚动帧率、内存和导出时间。
 
-基准采用本次接收方基点，包含已经修复的 Store 卸载协调和几何读取成本。收益成立后再进入 TableStore.renderPolicy。静态文本快路径要逐项验证 scoped render、pipeIn/defaultValue、注册 renderer 覆盖、条件 className、主题和原生选区，再检查 quickEdit、popover、事件、HTML 模板等回退条件，并支持显式关闭。
+基准采用本次接收方基点及后续生命周期修复。收益成立后再确定内部调度策略。静态文本快路径要逐项验证 scoped render、pipeIn/defaultValue、注册 renderer 覆盖、条件 className、主题和原生选区，再检查 quickEdit、popover、事件、HTML 模板等回退条件，并支持显式关闭。
 
 ### 4.4 CRUD schema policy 和智能布局
 
@@ -496,25 +515,9 @@ Ouroboros `crudSchemaPolicy`、filter smart layout、form smart layout 的可复
 
 ### 4.5 InputTable Store 升级
 
-InputTable 的复杂编辑 session 不应继续依赖组件实例字段和隐藏 Store 路径。建议新增可测试的 session API：
+首版在 framework InputTable 的现有编辑实现中管理事务，最少保存操作令牌、目标行身份、数据版本和草稿。Dialog/Drawer 完成表单校验后调用原有新增/更新行逻辑，值经 onChange/onBulkChange 写回。
 
-```ts
-interface InputTableSession {
-  readonly id: string;
-  status: 'idle' | 'adding' | 'editing';
-  rowId?: string;
-  draft: Record<string, unknown>;
-}
-
-interface InputTableStoreActions {
-  beginAdd(seed?: unknown): InputTableSession;
-  beginEdit(rowId: string): InputTableSession;
-  commitEdit(session: InputTableSession): void;
-  cancelEdit(session: InputTableSession): void;
-}
-```
-
-Dialog/drawer 持有编辑草稿，commitEdit 经原有表单 onChange/onBulkChange 管线完成校验、写入和事件通知。session 以稳定行身份定位，rowPath 只用于导航。排序、删除、外部 value 重置和关闭重开都应校验 session 的归属，目标行已移除时使旧提交失效。候选 API 在 framework InputTable 的现有行 Store 上实现，并保留 FormStore 的值来源合同。
+排序后按稳定身份重新定位，rowPath 仅用于导航。目标行被删除、外部 value 重置、关闭重开或新事务替换旧事务时，旧提交失效。异步保存失败保留草稿，重复确认只执行一次。内联、弹窗和抽屉使用相同提交语义，已有 needConfirm=false 的即时编辑保持兼容。通用 session Store API 待实际复用需求成立后再公开。
 
 ## TreeSelect/InputTree 虚拟列表
 
@@ -572,11 +575,12 @@ Dialog/drawer 持有编辑草稿，commitEdit 经原有表单 onChange/onBulkCha
 ### P0：契约和基础设施
 
 - [ ] 核心环境投影约束配置边界，修正显式设备和语言组合，并统一根渲染与 ServiceStore 的入口。
+- [x] 缓存根管理独立 Store、Scoped 挂载和延迟释放的生命周期修复，覆盖 StrictMode、session 清理与重复 Store 身份。
 - [ ] 为 `schemaId`/`source`/`schema` 建立统一动态 schema 加载管线（含可注入 loader）和 `env.schema` 类型。
 - [ ] 实现 Dialog/Drawer 的 `url`/`schemaId` 接入、`env.modal.resolveUrl` 和必要的 Deprecated 别名归一化。
 - [ ] 统一 locale/device/replaceText 的动态 schema pipeline。
 - [ ] 为 Dialog/Drawer 增加外部 URL/schemaId 生命周期和错误状态。
-- [ ] 明确现有 Column、exportExcelLoading 和编辑草稿的权威边界，派生视图按实际消费需求设计。
+- [ ] 明确现有 Column、exportExcelLoading 与编辑草稿的权威边界，复用现有状态。
 - [ ] 建立属性命名 lint 或 schema 诊断规则。
 
 环境投影验收需经过公共根 render 与 Service/schemaApi，覆盖业务同名字段、自定义 renderer 子 schema、语言/设备切换及原始响应保留。加载管线验收需覆盖同步 lazySchema、异步取消/重试、关闭重开、无返回值完成回调及只读输入。JSON 编辑器、纯函数和外部错误可独立于加载管线与表格状态设计实施。
@@ -593,9 +597,9 @@ Dialog/drawer 持有编辑草稿，commitEdit 经原有表单 onChange/onBulkCha
 ### P2：交互和 Store
 
 - [ ] InputTable add/edit dialog/drawer session。
-- [ ] Modal resizable 正式 API；Dialog sizeSwitchable 正式 API。
-- [ ] selectionEditor 高阶能力。
-- [ ] 现有 Column 上的原子 apply/reset、export-excel.scope 和兼容旧记录的持久化 adapter。
+- [ ] Modal resizable 正式 API，Dialog allowSizeChange 正式 API。
+- [ ] Picker/Transfer 选中项接入 OptionsControl 的已有新增/编辑合同，验证完整编辑数据的输出或保存。
+- [ ] 现有 Column 上的原子 apply/reset、export-excel.scope 和旧持久化记录兼容。
 - [ ] Tree 公开入口的虚拟刷新复现，按证实的缺口修复，并分别验证高度与拖拽。
 - [ ] 验证既有 cancel 事件能否满足修改确认，评估 Operation 自动收纳的公共 API。
 
@@ -603,7 +607,8 @@ Dialog/drawer 持有编辑草稿，commitEdit 经原有表单 onChange/onBulkCha
 
 ### P3：按数据验证后推进
 
-- [ ] tree-transfer-picker / CascadingTransfer。
+- [ ] Transfer/TransferPicker associated 模式对照，验证分类异步加载、字段映射、搜索和标签布局。
+- [ ] 通用 API 共享缓存的身份、宿主及消费者隔离，storage adapter 的实际宿主需求。
 - [ ] cooperative Table rendering、静态 cell 快路径。
 - [ ] CRUD/form smart layout 默认策略。
 - [ ] 对照既有 list/cards 评估移动记录视图，并以快速查询基准判断是否需要额外排队。
@@ -611,7 +616,7 @@ Dialog/drawer 持有编辑草稿，commitEdit 经原有表单 onChange/onBulkCha
 
 ## 首版默认值与剩余设计工作
 
-1. schema cache 首版采用内存 TTL，可关闭，默认关闭。缓存原始成功结果，派生与回调按使用实例执行。身份作用域与加载器配置版本进入分区，键覆盖来源、实际映射参数、locale 和 device；无法稳定形成身份或参数键时关闭共享缓存。共享进行中请求还需独立的消费者归属及取消管理。
-2. selectionEditor 沿用所属 Picker/Transfer 的 multiple、valueField、joinValues、extractValue 和 delimiter 合同。值数组/字符串模式所需完整编辑对象通过现有候选与补全通道获得，缺失对象需有明确加载或不可编辑状态。
-3. Table 持久化首版保留已有 localStorage 默认行为和记录，注入 adapter 的精确接口待覆盖所有现有读写点后确定。存储生命周期由宿主显式配置。
-4. 自定义 renderer 子 schema 位置声明、集合根 schema 的属性覆盖、移动记录视图和 Operation 收纳的具体 API 仍需 fixture 与命名评审。这些接口稳定前继续为 Proposed。
+1. 动态加载默认无共享缓存，复用标准 API.cache 和自定义 loader 能力，缓存隔离由通用 API 层独立验证。应用业务与词条转换由单个 env.schema.resolver 组合完成。
+2. 已选对象编辑保持所属控件的 multiple、valueField、joinValues、extractValue 和 delimiter 合同。对象值直接保存完整编辑结果，ID 值需有 API 或完整对象事件消费。来源旧组件在应用边界迁移。
+3. Table 首版保留原有 Column、localStorage 和持久化记录，adapter 及运行时视图按实际消费需求再扩充。
+4. 自定义 renderer 子 schema 位置声明、选项编辑的 Drawer 支持、移动记录视图和 Operation 收纳仍需 fixture 及命名评审。其余原始/派生 schema、集合根覆盖、来源身份、错误及提交合同以 DSL 规范为准。

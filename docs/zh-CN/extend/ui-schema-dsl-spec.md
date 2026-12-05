@@ -62,9 +62,9 @@ interface SchemaNode {
 | `id`                     | 节点实例标识，用于 action 定位和调试                                                           |
 | `body`                   | 容器的子 schema。单节点和数组都允许的地方必须在类型中明确                                      |
 | `data`                   | 当前节点的初始或覆盖数据域                                                                     |
-| `source`                 | 选项控件中的选项/数据集合来源，或动态 schema renderer 的专用内容来源；不得扩展出第三种公共语义 |
+| `source` | 按所属 renderer 表示数据/选项来源，动态 schema 的扩充含义单独声明 |
 | `api`                    | 查询、提交或动作请求。不要把它当作任意资源 URL                                                 |
-| `url`                    | `api` 对象内的请求地址，或 Dialog/Drawer 的明确路由引用；不作为通用资源属性                    |
+| `url` | 按所属类型表示请求、导航或路由地址，沿用各自已有合同 |
 | `visibleOn` / `hiddenOn` | 数据表达式控制可见性                                                                           |
 | `static`                 | 进入只读展示路径。优先由 `StaticHoc` 处理                                                      |
 | `className`              | 外层 DOM 的业务样式类                                                                          |
@@ -80,7 +80,15 @@ interface SchemaNode {
 2. 缩写按语义词处理：使用 `api`、`url`、`id`、`i18n`、`html`，不要出现 `API`、`URL`、`ID`、`I18N` 混用。
 3. 名词使用单数表达一种配置，集合使用复数表达一组配置：`column` 表示一列配置，`columns` 表示列集合。
 4. 属性名必须表达配置作用域。弹窗宽度使用 `width`，不要新增 `dialogWidth` 或 `modalWidth`；只有跨对象嵌套时才使用对象名作为前缀。
-5. 同一语义只能有一个 Stable 名称。历史名称只能作为 Deprecated 别名，在边界层归一化，不能在组件内部保留两套分支逻辑。
+5. 同一语义优先复用所属类型及同类组件已有的 Stable 名称。新增属性先搜索 Schema 类型、renderer、editor 和调用方，再确定名称。既有异名按真实合同兼容，弃用需单独发布依据。
+
+### 作用域与契约登记
+
+属性按完整作用域解释。api.url 是请求地址，Dialog.url 是拟扩充的路由引用，Link.url 等现有导航属性继续遵循各自合同。source、type、options 等多态属性按所属类型判定。命名规则约束新增设计，运行时诊断依据已注册的类型及版本。
+
+每个新增公共属性登记类型、默认值、表达式支持、空值语义、事件/回调、适用组件和稳定状态。纯 JSON 使用 onEvent 描述交互，JS/SDK 可传函数 props，内部 Store action 和临时状态另列。未知扩展字段保留，类型诊断不扫描业务 data。
+
+既有 AMISFunction<T> 还允许 JSON 使用字符串函数体。字符串编译与函数值遵循同一参数合同，初始化、搜索和数据更新路径需使用相同解析入口。CRUD.matchFunc 的参数依次为 items、itemsRaw、options，options 提供 query、columns 和 matchSorter。函数体字符串的参数名称以所属属性声明为准。
 
 ### 布尔属性
 
@@ -92,7 +100,7 @@ interface SchemaNode {
 | 用户能力   | `allowX` 或现有 `...able` | `allowFullscreen`、`clearable` | `allowX` 是新属性首选；已有 `addable`、`editable` 等保持兼容 |
 | 行为开关   | `enableX`                 | `enableNodePath`               | 只有“启用一套行为算法”时使用                                 |
 
-已经命名的能力配置对象内统一使用 enabled，例如 selectionEditor.enabled 和 smartLayout.enabled。顶层的行为开关使用 enableX，用户可操作能力使用 allowX 或沿用既有 ...able 名称。同一作用域只保留一种开关。已有 columnsTogglable 控制列设置入口，columnSettings 内配置新增能力，继续使用原开关。弹窗调整尺寸沿用 resizable。
+已命名能力对象内使用 enabled，例如 smartLayout.enabled。所属类型已有 creatable、editable、resizable、columnsTogglable 等属性时直接复用。仅在确实新增用户能力时使用 allowX，新增行为算法使用 enableX，同一作用域保留一个开关。
 
 `isX` 只用于运行时只读状态或返回值，例如 `isFullscreen`；不用于新的 schema 配置。
 
@@ -100,14 +108,14 @@ interface SchemaNode {
 
 | 语义               | 规范后缀           | 例子                                     |
 | ------------------ | ------------------ | ---------------------------------------- |
-| 互斥交互模式       | `mode`             | `CRUD.mode`、`selectionEditor.add.mode`  |
+| 互斥交互模式       | `mode`，多种独立模式带语义前缀 | CRUD.mode、Picker.modalMode、Transfer.selectMode |
 | 方位或按钮布局     | `position`         | `position: 'right'`、`addButtonPosition` |
 | 浮层相对目标的方位 | `placement`        | `placement: 'top'`                       |
 | 预设尺寸           | `size`             | `size: 'md'`                             |
 | 宽高               | `width` / `height` | `width: 640`、`height: '80vh'`           |
 | 可选集合           | `options`          | `sizeOptions`、`options`                 |
 
-不要用 `type` 表达模式；`type` 只表示 renderer 类型。不要用 `align` 代替按钮位置，也不要用 `direction` 代替 Drawer 的弹出方位。`input-table` 已有明确的组件语境，新增和编辑行继续使用直接属性 `addMode`、`editMode`，不改写为裸的 `add.mode`。
+Schema 节点的 `type` 选择 renderer，交互模式使用所属组件的模式属性。API、选项等独立配置对象内的 type 遵循各自类型合同。按钮位置使用 position，Drawer 弹出方位沿用其已有 position。`input-table` 已有明确的组件语境，新增和编辑行继续使用直接属性 `addMode`、`editMode`。
 
 ### 回调、状态和限制
 
@@ -118,7 +126,7 @@ interface SchemaNode {
 | 异步状态     | `loading`、`error`、`status`            | `loading: true`                             | `isLoading` 只用于运行时只读返回值，不用于 schema 配置 |
 | 数值边界     | `minX` / `maxX`                         | `minWidth`、`maxHeight`                     | `min`、`max` 后必须带被限制的对象                      |
 | 渲染阈值     | 具体对象 + `Threshold` 或动作 + `After` | `virtualThreshold`、`lazyRenderAfter`       | 不使用无作用域的 `lazyThreshold`、`limit`              |
-| 对象开关     | 对象内使用 `enabled`                    | `smartLayout.enabled`、`selectionEditor.enabled` | 已有顶层开关继续使用原名，避免增加同义开关 |
+| 对象开关 | 对象内使用 `enabled` | smartLayout.enabled | 所属类型已有开关时复用原名 |
 
 回调名称表达“发生了什么”，配置属性表达“是否允许或启用什么”。例如 `resizable` 是能力配置，`onResize` 是事件回调，`isResizing` 只能作为运行时状态；三者不能互换。
 
@@ -143,15 +151,15 @@ interface SchemaNode {
 
 actionType 表示动作语义，type: 'button' 表示动作的渲染器。Dialog/Drawer 的操作栏使用 actions，拟扩充的 InputTable 行操作使用 operationButtons。Operation、dropdown-button 和 button-toolbar 已有 buttons，继续遵循各自作用域。新增组件应先复用相同语义的既有容器名称。
 
-`input-table` 的新增和编辑行配置直接使用组件语境中已经明确的属性名。`addMode`、`editMode`、`addFormItems` 和 `editFormItems` 是本方案确定的直接属性，仍处于 Proposed。操作按钮按生命周期分组。
+input-table 的行呈现使用拟扩充的 addMode/editMode，表单字段复用 addControls/editControls，弹窗配置复用 addDialog/editDialog。目标组件的支持仍为 Proposed，操作按钮按生命周期分组。
 
 ```json
 {
   "type": "input-table",
   "addMode": "dialog",
   "editMode": "drawer",
-  "addFormItems": [],
-  "editFormItems": [],
+  "addControls": [],
+  "editControls": [],
   "operationButtons": {
     "default": [],
     "adding": [],
@@ -164,7 +172,7 @@ actionType 表示动作语义，type: 'button' 表示动作的渲染器。Dialog
 
 ## 属性表
 
-本节穷举本文定义或重新约束的全部公共属性，包括 UI Schema、嵌套配置对象、env 扩展点和公开运行时状态。本文引用的 `ApiObject`、`SchemaCollection` 以及单个 renderer 的既有专用属性仍由对应类型和组件文档维护，不在这里复制。表格按属性的作用分类；同一属性如果只在嵌套对象中成立，会在“属性”或“适用范围”中写明完整路径。除非特别注明，Schema 属性值都允许使用当前 DSL 支持的数据表达式。`Stable` 表示可以作为跨项目契约使用，`Proposed` 表示已经确定方向但必须完成实现和 contract test 后才能升 Stable，`Deprecated` 只用于兼容旧 schema。
+本节按作用分类列出本文定义或重新约束的公共属性，包括 UI Schema、嵌套配置、env 扩展和相关运行时属性。已有组件的其余专用属性由所属类型和组件文档维护。表达式支持按具体属性声明确定，函数、枚举和结构配置不能因统一规范而自动获得表达式求值。Stable 表示已有合同，Proposed 表示尚需实现与验收，Deprecated 仅用于已确认的历史兼容。目标组件新增支持既有属性时，该组件的支持状态单独验证。
 
 ### Schema 结构与标识
 
@@ -175,7 +183,7 @@ actionType 表示动作语义，type: 'button' 表示动作的渲染器。Dialog
 | `id`     | `string`                       | 可选；同一渲染树内应唯一      | 所有节点                      | Stable | action 定位、调试和诊断使用的节点标识                           |
 | `body`   | `Schema \| Schema[] \| string` | 容器可选                      | 容器、Dialog、Drawer、表单    | Stable | 子 schema；Dialog/Drawer 使用 `url` 或 `schemaId` 时不同时配置  |
 | `data`   | `Record<string, unknown>`      | 默认为父级数据域              | 所有节点                      | Stable | 当前节点的初始或覆盖数据域                                      |
-| `title`  | `string`/表达式                | 由 renderer 决定              | Dialog、Drawer、Panel         | Stable | 用户可见标题；不作为节点 `name` 或 `id` 的别名                  |
+| `title`  | `AMISSchemaCollection`，具体 renderer 可收窄 | 由 renderer 决定 | Dialog、Drawer、Panel | Stable | 用户可见标题，支持字符串、表达式及子 schema，具体范围以所属 renderer 声明为准 |
 | `static` | `boolean`                      | `false`                       | 可进入静态展示路径的 renderer | Stable | 交给 `StaticHoc`/静态字段 renderer 处理                         |
 
 ### 可见性、样式与主题
@@ -184,8 +192,8 @@ actionType 表示动作语义，type: 'button' 表示动作的渲染器。Dialog
 | ----------- | ---------------------------------- | ------------------ | ------------- | ------ | ---------------------------------------------------------- |
 | `visibleOn` | `string`                           | 未配置时不额外限制 | 所有节点      | Stable | 表达式为真时显示                                           |
 | `hiddenOn`  | `string`                           | 未配置时不额外限制 | 所有节点      | Stable | 表达式为真时隐藏                                           |
-| `className` | `string`                           | 无                 | 所有 renderer | Stable | 外层 DOM 的业务样式类；不得依赖其他应用的 `cxd-*` 私有类名 |
-| `style`     | `Record<string, string \| number>` | 无                 | 所有 renderer | Stable | 外层 DOM 的内联样式对象                                    |
+| `className` | `AMISClassName`，字符串或类名到布尔值、表达式、null、undefined 的映射 | 无 | 所有 renderer | Stable | 外层 DOM 的业务样式类，按已有条件类名合同求值 |
+| `style` | 所属 renderer 定义的样式对象 | 无 | 声明该属性的 renderer | Stable | 保留既有 CSS 值、表达式和组件扩展类型，具体键值范围以所属类型为准 |
 
 ### 国际化与文本处理
 
@@ -205,7 +213,7 @@ actionType 表示动作语义，type: 'button' 表示动作的渲染器。Dialog
 
 | 属性                | 类型/取值                                                      | 默认值或约束                       | 适用范围                                 | 级别     | 说明                                                                               |
 | ------------------- | -------------------------------------------------------------- | ---------------------------------- | ---------------------------------------- | -------- | ---------------------------------------------------------------------------------- |
-| `mode`              | `string`                                                       | 由 renderer 定义枚举               | 按 renderer 定义 `mode` 的节点或嵌套配置 | Stable   | 互斥交互模式，例如 `CRUD.mode`、`selectionEditor.add.mode`；不要用 `type` 表示模式 |
+| `mode` | string | 由 renderer 定义枚举 | 声明 mode 的组件 | Stable | 互斥展示或交互模式，多种独立模式保留语义前缀 |
 | `position`          | `string`                                                       | 由 renderer 定义枚举               | Drawer、按钮组、InputTable               | Stable   | 方位或按钮布局，例如 `right`、`top-right`                                          |
 | `placement`         | `string`                                                       | 由浮层 renderer 定义枚举           | Tooltip、Popover 等                      | Stable   | 浮层相对目标的方位，例如 `top`                                                     |
 | `size`              | `string`/数字                                                  | 由组件定义预设或尺寸值             | Dialog、Drawer                   | Stable   | 弹窗预设尺寸；UI Modal 实现 Dialog，UI Drawer 实现抽屉 |
@@ -219,7 +227,7 @@ actionType 表示动作语义，type: 'button' 表示动作的渲染器。Dialog
 | `autoFillHeight`    | `boolean`/配置对象                                             | `false` 或由 renderer 默认策略决定 | Table、InputTable、布局容器              | Stable   | 让内容填充可用高度；由现有布局能力实现                                             |
 | `lazyRenderAfter`   | `number`                                                       | Table/Table2 默认为 `100`          | Table、Table2                            | Stable   | 超过阈值后延迟渲染；与虚拟列表的 `virtualThreshold` 分开                           |
 | `addButtonPosition` | `'top-left' \| 'top-right' \| 'bottom-left' \| 'bottom-right'` | 由 InputTable 默认值决定           | InputTable                               | Proposed | 新增行按钮的位置                                                                   |
-| `lazySchema`        | `(props) => SchemaCollection \| Promise<SchemaCollection>`     | 无                                 | Dialog、Drawer framework props           | Proposed | 延迟生成弹窗内容的 framework 回调；外部来源仍使用 `url`/`schemaId`                 |
+| `lazySchema` | `(props) => SchemaCollection \| Promise<SchemaCollection>` | 无 | Dialog、Drawer framework props | Stable（同步）/Proposed（异步） | 复用现有同步回调，拟扩充异步结果，外部来源使用 url/schemaId |
 
 ### 显示与交互能力
 
@@ -228,8 +236,8 @@ actionType 表示动作语义，type: 'button' 表示动作的渲染器。Dialog
 | `showCloseButton` | `boolean` | `true` | Dialog/Drawer 及对应 UI 组件 | Stable | 只控制关闭按钮是否显示 |
 | `allowFullscreen` | `boolean` | `false`                  | Dialog                         | Stable                              | 是否允许用户进入全屏                                  |
 | `draggable`       | `boolean` | `false`                  | UI Modal、Dialog | Stable | 是否允许移动位置，沿用现有能力 |
-| `resizable` | `boolean` | `false` | Dialog/Drawer 及对应 UI 组件 | Stable（Drawer）/Proposed（Dialog） | 是否允许调整尺寸 |
-| `sizeSwitchable`  | `boolean` | `false`                  | Dialog                         | Proposed                            | 是否显示 Dialog 预设尺寸切换控件；全屏时暂时禁用      |
+| `resizable` | boolean | Table 为 true，Drawer 为 false，Dialog 拟为 false | Table、Dialog/Drawer 及对应 UI 组件 | Stable（Table/Drawer）/Proposed（Dialog） | 控制所属对象的尺寸调整，列设置复用 Table 开关 |
+| `allowSizeChange` | boolean | false | Dialog | Proposed | 允许用户切换预设尺寸，全屏时暂时禁用 |
 | `closeOnEsc` | `boolean` | Dialog/Drawer 默认为 false | Dialog、Drawer | Stable | 是否允许 Esc 关闭，关闭确认沿用 cancel 事件机制 |
 | `clearable`       | `boolean` | 由控件决定               | 输入控件、选择器               | Stable                              | 是否允许清空值                                        |
 | `addable`         | `boolean` | 由控件决定               | 可新增项的控件                 | Stable                              | 是否允许用户新增项                                    |
@@ -255,10 +263,13 @@ actionType 表示动作语义，type: 'button' 表示动作的渲染器。Dialog
 | `valueField`      | `string`                  | 通常为 `value`             | 选择器、Transfer、TreeTransfer                              | Stable   | 选项输出值字段                                           |
 | `labelField`      | `string`                  | 通常为 `label`             | 选择器、Transfer、TreeTransfer                              | Stable   | 选项显示文本字段                                         |
 | `childrenField`   | `string`                  | 通常为 `children`          | Tree、TreeTransfer                                          | Stable   | 子节点字段                                               |
-| `categorySource`  | 数组、变量或 `Api`        | 必填（TreeTransfer）       | `tree-transfer-picker`                                      | Proposed | 分类树来源                                               |
-| `itemSource`      | 数组、变量或 `Api`        | 必填（TreeTransfer）       | `tree-transfer-picker`                                      | Proposed | 当前分类下候选项来源                                     |
-| `extractValue`    | `boolean`                 | 遵循 OptionsControl 默认值 | 选择器、Transfer、TreeTransfer（含 `tree-transfer-picker`） | Stable   | 输出值数组而不是完整选项对象                             |
-| `joinValues` | `boolean` | 沿用所属控件默认值 | 选择器、Transfer、TreeTransfer（含 `tree-transfer-picker`） | Stable | 是否将多值连接为字符串，新增能力保留原控件的输出合同 |
+| `leftOptions` | 选项数组 | 由组件决定 | Transfer/TransferPicker associated 模式 | Stable | 关联选择的分类项 |
+| `selectMode` | 所属组件枚举，含 associated | 沿用组件默认值 | Transfer/TransferPicker | Stable | 候选选择模式 |
+| `leftMode` | 所属组件枚举，含 tree/list | 沿用组件默认值 | associated 模式 | Stable | 分类区域展示模式 |
+| `rightMode` | 所属组件枚举，含 table/list/tree/chained | 沿用组件默认值 | associated 模式 | Stable | 当前分类候选展示模式 |
+| `deferApi` | Api | 无 | 选项延迟加载 | Stable | 复用标准 API 加载子选项 |
+| `extractValue` | boolean | 遵循所属控件默认值 | 选择器、Transfer 系列 | Stable | 按既有合同输出标量/值数组或完整选项对象 |
+| `joinValues` | boolean | 沿用所属控件默认值 | 选择器、Transfer 系列 | Stable | 多值连接为字符串，扩充能力保留原控件的输出合同 |
 | `delimiter`       | `string`                  | 由控件决定                 | `joinValues` 为真时；上述选择器均适用                       | Stable   | 多值字符串的分隔符；不新增 `separator`/`joiner`          |
 | `allowValueTypes` | `string[]`，兼容逗号字符串 | `['object']` | `json-data-editor` | Proposed | 允许输出的 JSON 类型，数组类型使用 array 单独表示，内部归一化为类型名数组 |
 | `jsonSchema` | JSON Schema 对象 | 无 | `json-data-editor` | Proposed | 提供编辑器提示与诊断，按当前 model 注册和释放；提交校验合同随实现一并验证 |
@@ -285,12 +296,12 @@ actionType 表示动作语义，type: 'button' 表示动作的渲染器。Dialog
 | `submitText`               | `string`/`false`                   | 由 Form 默认值决定     | Form、Dialog、Drawer 中的 Form | Stable   | Form 自带提交按钮文本；弹窗 footer actions 归外层统一生成 |
 | `addMode`                  | `'inline' \| 'dialog' \| 'drawer'` | `inline`               | framework InputTable                     | Proposed | 新增行的编辑呈现模式，采用直接属性 |
 | `editMode`                 | `'inline' \| 'dialog' \| 'drawer'` | `inline`               | framework InputTable                     | Proposed | 编辑行的编辑呈现模式，采用直接属性 |
-| `addFormItems`             | `Schema[]`                         | 未配置时由列派生       | InputTable                     | Proposed | 新增行表单字段；空数组表示显式使用空表单                  |
-| `editFormItems`            | `Schema[]`                         | 未配置时由可编辑列派生 | InputTable                     | Proposed | 编辑行表单字段；空数组表示显式使用空表单                  |
-| `addDialogProps`           | Dialog 配置对象                    | 无                     | `addMode = 'dialog'`           | Proposed | 新增行 Dialog 的原生配置                                  |
-| `editDialogProps`          | Dialog 配置对象                    | 无                     | `editMode = 'dialog'`          | Proposed | 编辑行 Dialog 的原生配置                                  |
-| `addDrawerProps`           | Drawer 配置对象                    | 无                     | `addMode = 'drawer'`           | Proposed | 新增行 Drawer 的原生配置                                  |
-| `editDrawerProps`          | Drawer 配置对象                    | 无                     | `editMode = 'drawer'`          | Proposed | 编辑行 Drawer 的原生配置                                  |
+| `addControls` | Schema 数组 | 未声明时由列派生，空数组表示空表单 | InputTable | Proposed | 复用选项新增的字段名称 |
+| `editControls` | Schema 数组 | 未声明时由可编辑列派生，空数组表示空表单 | InputTable | Proposed | 复用选项编辑的字段名称 |
+| `addDialog` | Dialog 配置对象 | 无 | addMode=dialog | Proposed（InputTable） | 复用选项新增弹窗名称 |
+| `editDialog` | Dialog 配置对象 | 无 | editMode=dialog | Proposed（InputTable） | 复用选项编辑弹窗名称 |
+| `addDrawer` | Drawer 配置对象 | 无 | addMode=drawer | Proposed | 新增行抽屉配置 |
+| `editDrawer` | Drawer 配置对象 | 无 | editMode=drawer | Proposed | 编辑行抽屉配置 |
 | `operationButtons.default` | `Schema[]`                         | 未配置时使用内置操作   | InputTable                     | Proposed | 非编辑状态的操作按钮                                      |
 | `operationButtons.adding`  | `Schema[]`                         | 未配置时使用内置操作   | InputTable                     | Proposed | 新增状态的操作按钮                                        |
 | `operationButtons.editing` | `Schema[]`                         | 未配置时使用内置操作   | InputTable                     | Proposed | 编辑状态的操作按钮                                        |
@@ -305,25 +316,14 @@ actionType 表示动作语义，type: 'button' 表示动作的渲染器。Dialog
 | `smartLayout.columnCount`    | `number`      | 由容器宽度决定   | CRUD、Form | Proposed | 布局列数                    |
 | `smartLayout.smallItemLimit` | `number`      | 由策略决定       | CRUD、Form | Proposed | 小字段合并或折叠阈值        |
 
-### Store 状态片段
+### 持久化与表格运行时
 
-以下属性描述 Store 对外暴露的可观察状态；它们不是用于渲染器分支判断的私有字段。实现时应保持状态由唯一 Store 持有，renderer 只通过公开 action 读写。顶层 schema 属性 `lazyRenderAfter` 是输入配置；Store 的 `renderPolicy.lazyRenderAfter` 只是归一化后的运行时镜像，不是第二个可配置属性。
+| 属性 | 类型/取值 | 默认值或约束 | 适用范围 | 级别 | 说明 |
+| --- | --- | --- | --- | --- | --- |
+| `persistKey` | string | 沿用当前默认键规则 | Table、CRUD、TableStore | Stable | 现有持久化键，列设置继续使用顶层属性 |
+| `exportExcelLoading` | boolean | false | TableStore | Stable | 既有导出加载状态，由所属操作更新 |
 
-| 属性                              | 类型/取值                                     | 默认值或约束         | 适用范围       | 级别     | 说明                                                                 |
-| --------------------------------- | --------------------------------------------- | -------------------- | -------------- | -------- | -------------------------------------------------------------------- |
-| `columnState`                     | 只读派生对象 | 从现有 Column 读取 | TableStore | Proposed | 列设置视图，原有 Column 继续作为状态权威 |
-| `columnState.visibility` | `Readonly<Record<string, boolean>>` | 读取当前 Column.toggled | `columnState` | Proposed | 当前列可见性，包含 schema 与已恢复持久化状态 |
-| `columnState.order` | `readonly string[]` | 读取当前 Column.index | `columnState` | Proposed | 当前列顺序 |
-| `columnState.widths` | `Readonly<Record<string, number>>` | 读取当前 Column.width | `columnState` | Proposed | 当前列宽 |
-| `columnState.fixed` | `Readonly<Record<string, 'left' \| 'right' \| 'none'>>` | 读取当前 Column.fixed | `columnState` | Proposed | 当前固定列位置 |
-| `renderPolicy`                    | 对象                                          | 由 TableStore 初始化 | TableStore     | Proposed | 延迟、协作和加载策略                                                 |
-| `renderPolicy.lazyRenderAfter`    | `number`                                      | 无                   | `renderPolicy` | Proposed | 顶层 `lazyRenderAfter` 的运行时镜像；不作为第二个 schema 输入属性    |
-| `renderPolicy.loadingMaxDuration` | `number`                                      | 无                   | `renderPolicy` | Proposed | 加载状态最长显示时间                                                 |
-| `renderPolicy.cooperative`        | `boolean`                                     | `false`              | `renderPolicy` | Proposed | 是否启用协作式分片渲染                                               |
-| `exportState`                     | 只读派生对象 | 从当前导出操作读取 | TableStore | Proposed | 导出视图，复用现有 exportExcelLoading |
-| `exportState.loading`             | `boolean` | 与 exportExcelLoading 一致 | `exportState` | Proposed | 当前导出操作的 loading 视图 |
-| `exportState.scope`               | `'current' \| 'all' \| 'selected'` | 无活动操作时可省略 | `exportState` | Proposed | 当前导出操作的范围 |
-| `persistKey`                      | `string` | 沿用当前默认键规则 | Table、CRUD、TableStore | Stable | 现有持久化键，列设置继续使用顶层属性 |
+列设置复用现有 Column。columnState、renderPolicy 和 exportState 的公共对象提案收回，内部实现形状随需要选择。
 
 ### 动态 Schema 与弹窗内容
 
@@ -335,7 +335,7 @@ actionType 表示动作语义，type: 'button' 表示动作的渲染器。Dialog
 | `autoRemapping`    | `boolean \| string[]`                                                | `false`                                                                     | `amis-schema`、`ui-schema` renderer                 | Proposed | 加载后对指定 schema 属性执行数据映射                                |
 | `replaceProps`     | `Record<string, unknown>`                                            | 无                                                                          | 动态 schema renderer、Dialog、Drawer                | Proposed | 对解析结果做浅层属性覆盖                                            |
 | `mergeProps`       | `Record<string, unknown>`                                            | 无                                                                          | 动态 schema renderer、Dialog、Drawer                | Proposed | 对解析结果做 schema 对象深度合并                                    |
-| `onSchemaResolved` | `(schema, context) => unknown` | 无 | 动态 schema renderer、Dialog、Drawer | Proposed | 完成回调，等待 thenable，可返回合法 schema 替换当前结果 |
+| `onSchemaResolved` | `(schema, context) => unknown` | 返回值忽略 | 动态 schema renderer、Dialog、Drawer 的 JS/SDK props | Proposed | 提交后的完成通知，异步失败沿用事件错误报告 |
 | `url`              | `string`/表达式                                                      | 与 `body`、`schemaId` 互斥                                                  | Dialog、Drawer                                      | Proposed | 通过 `env.modal.resolveUrl` 解析弹窗页面或 schema                   |
 | `updateActions`    | `boolean`                                                            | `true`                                                                      | Dialog、Drawer                                      | Proposed | 是否同步引用 Form 的 actions 到弹窗 footer                          |
 
@@ -343,15 +343,11 @@ actionType 表示动作语义，type: 'button' 表示动作的渲染器。Dialog
 
 | 属性                       | 类型/取值                                                            | 默认值或约束                                                           | 适用范围           | 级别     | 说明                                                           |
 | -------------------------- | -------------------------------------------------------------------- | ---------------------------------------------------------------------- | ------------------ | -------- | -------------------------------------------------------------- |
-| `env.schema`               | `SchemaRuntimeConfig`                                                | 无                                                                     | 环境配置           | Proposed | 动态 schema 请求、缓存和解析配置的命名空间                     |
+| `env.schema` | SchemaRuntimeConfig | 无 | 环境配置 | Proposed | ID 请求与应用 schema 变换 |
 | `env.schema.api`           | `Api`                                                                | 使用 `schemaId` 时与 `loader` 互斥且必须二选一；无 `schemaId` 时可省略 | 环境配置           | Proposed | 通过 `${schemaId}` 映射标识；使用标准 AMIS `Payload.data` 响应 |
 | `env.schema.loader`        | `(schemaId, context) => Promise<SchemaCollection>`                   | 使用 `schemaId` 时与 `api` 互斥且必须二选一；无 `schemaId` 时可省略    | 环境配置           | Proposed | 完全接管 schemaId 的请求协议和响应提取                         |
 | `env.schema.resolver`      | `(schema, context) => SchemaCollection \| Promise<SchemaCollection>` | 无                                                                     | 环境配置           | Proposed | 应用级 schema 业务转换                                         |
-| `env.schema.cache` | `false \| number \| object` | false | 环境配置 | Proposed | 首版为内存 TTL，默认关闭，数值单位为毫秒 |
-| `env.schema.cache.ttl` | `number` | 使用对象配置时需明确有效期 | `env.schema.cache` | Proposed | 正数毫秒，零表示关闭，负数和非有限数产生诊断 |
-| `env.schema.cache.key`     | `(schemaId, context) => string`                                      | 默认由 source/context 生成                                             | `env.schema.cache` | Proposed | 自定义缓存键；应包含 locale/device 等影响因素                  |
-| `env.schema.i18n`          | 对象                                                                 | 无                                                                     | 环境配置           | Proposed | 应用级多语言扩展命名空间                                       |
-| `env.schema.i18n.resolver` | `(schema, context) => SchemaCollection \| Promise<SchemaCollection>` | 无                                                                     | `env.schema.i18n`  | Proposed | 业务词条或远程翻译转换；核心 locale pipeline 仍先执行          |
+| `env.schema.api.cache` | number | 默认不启用 | 拟扩充 env.schema 内的标准 Api | Proposed，Api.cache 已有 | 单位毫秒，共享缓存需满足身份与消费者隔离 |
 | `env.modal`                | `ModalRuntimeConfig`                                                 | 无                                                                     | 环境配置           | Proposed | Dialog/Drawer 外部 URL 的解析配置                              |
 | `env.modal.resolveUrl`     | `(request) => Promise<SchemaCollection>`                             | 配置 `url` 时必填；缺少时诊断并进入 `error`                            | 环境配置           | Proposed | 将 URL 解析为标准 schema 或已注册嵌入 renderer                 |
 
@@ -369,8 +365,8 @@ actionType 表示动作语义，type: 'button' 表示动作的渲染器。Dialog
 | `ModalUrlRequest.device`        | `'pc' \| 'mobile'`         | 当前设备                     | `env.modal.resolveUrl`  | Proposed | 路由解析的设备上下文       |
 | `ModalUrlRequest.signal`        | `AbortSignal \| undefined` | 未提供时表示没有可取消的请求 | `env.modal.resolveUrl`  | Proposed | 取消过期路由解析请求       |
 | `SchemaResolveContext.schemaId` | `string`                   | ID 来源时提供                | schema resolver         | Proposed | 当前 schema 标识符         |
-| `SchemaResolveContext.source`   | `Api \| SchemaCollection`  | source 来源时提供            | schema resolver         | Proposed | 当前动态来源               |
-| `SchemaResolveContext.scope`    | `unknown`                  | 无                           | schema resolver         | Proposed | 宿主传入的解析作用域       |
+| `SchemaResolveContext.source` | `Api \| SchemaCollection` | source 来源时提供 | schema resolver | Proposed | 来源快照，保持输入不可变 |
+| `SchemaResolveContext.url` | string | URL 来源时提供 | schema resolver | Proposed | 已解析的页面路由来源 |
 
 ### 运行时状态
 
@@ -386,11 +382,12 @@ actionType 表示动作语义，type: 'button' 表示动作的渲染器。Dialog
 
 | 属性               | 类型/取值                                                            | 默认值或约束                    | 适用范围                             | 级别     | 说明                                   |
 | ------------------ | -------------------------------------------------------------------- | ------------------------------- | ------------------------------------ | -------- | -------------------------------------- |
-| `onChange`         | `(value, context) => void`                                           | 无                              | 输入控件、选择器、表格               | Stable   | 值变化事件；使用现在时命名             |
+| `onChange` | 所属组件定义的函数签名 | 无 | JS/SDK props | Stable | 保留既有参数顺序、返回值和事件对应关系 |
 | `onResize` | `(size: {width: number; height: number}) => void` | 无 | UI Modal/Drawer 及对应 renderer | Proposed | 拟统一的弹窗尺寸变化回调，列宽继续使用既有 Column action |
 | `onSizeChange`     | `(size: ModalSize) => void`                                          | 无                              | Dialog                               | Proposed | Dialog 预设尺寸变化事件                |
-| `onLoad`           | `(result, context) => void`                                          | 无                              | 异步 renderer、动态来源              | Stable   | 数据或 schema 加载完成事件             |
-| `onSchemaResolved` | `(schema, context) => unknown` | 未返回 schema 时保留当前结果 | 动态 schema renderer、Dialog、Drawer | Proposed | 完成通知，可返回合法 schema 替换结果，异步完成后复核归属 |
+| `onLoad` | 所属组件已有回调签名 | 无 | 声明该回调的 JS/SDK props | Stable | 新动态 renderer 的完成事件按现有 onEvent 体系定义 |
+| `onSchemaResolved` | `(schema, context) => unknown` | 返回值忽略 | 动态 schema renderer、Dialog、Drawer 的 JS/SDK props | Proposed | 内容提交后的完成通知 |
+| `onEvent` | 事件与动作配置对象 | 无 | Schema renderer | Stable | JSON 中声明交互，动态加载沿用所属组件的加载事件 |
 
 ### 表格、导出与选择器扩展
 
@@ -399,17 +396,16 @@ actionType 表示动作语义，type: 'button' 表示动作的渲染器。Dialog
 | `columnsTogglable` | `boolean \| 'auto'` | 沿用当前组件默认值 | Table、CRUD | Stable | 现有列设置入口开关 |
 | `columnSettings`                   | 对象 | 可省略 | Table、CRUD | Proposed | 配置新增列设置能力，开关与持久化键沿用 columnsTogglable 和 persistKey |
 | `columnSettings.allowReorder`      | `boolean`                              | `false`          | `columnSettings`                                                                                | Proposed | 是否允许调整列顺序                                           |
-| `columnSettings.allowColumnResize` | `boolean`                              | `false`          | `columnSettings`                                                                                | Proposed | 是否允许从列设置入口调整列宽；不与 Modal 的 `resizable` 混用 |
 | `columnSettings.allowFixed`        | `boolean`                              | `false`          | `columnSettings`                                                                                | Proposed | 是否允许固定列                                               |
-| `scope` | `'current' \| 'all' \| 'selected'` | 未声明时保留现有 API/当前页行为 | `type: 'export-excel'` toolbar | Proposed | 只约束该导出项的取数范围，all 需要完整取数 API |
-| `selectionEditor`                  | 对象                                   | `enabled: false` | Picker、Transfer、TabsTransfer、TabsTransferPicker                                              | Proposed | 选中对象的编辑和新增能力                                     |
-| `selectionEditor.enabled`          | `boolean`                              | `false`          | `selectionEditor`                                                                               | Proposed | 是否启用对象编辑                                             |
-| `selectionEditor.edit`             | 对象                                   | 无               | `selectionEditor`                                                                               | Proposed | 已选对象编辑表单配置                                         |
-| `selectionEditor.edit.mode`        | `'dialog' \| 'drawer'`                 | `dialog`         | `selectionEditor.edit`                                                                          | Proposed | 编辑表单呈现模式                                             |
-| `selectionEditor.edit.body`        | `SchemaCollection`                     | 无               | `selectionEditor.edit`                                                                          | Proposed | 编辑表单内容                                                 |
-| `selectionEditor.add`              | 对象                                   | 无               | `selectionEditor`                                                                               | Proposed | 新增对象表单配置                                             |
-| `selectionEditor.add.mode`         | `'dialog' \| 'drawer'`                 | `dialog`         | `selectionEditor.add`                                                                           | Proposed | 新增表单呈现模式                                             |
-| `selectionEditor.add.body`         | `SchemaCollection`                     | 无               | `selectionEditor.add`                                                                           | Proposed | 新增表单内容                                                 |
+| `scope` | `'current' \| 'all' \| 'selected'` | 未声明时保留现有 API/当前页行为 | `type: 'export-excel'` toolbar | Proposed | all 支持本地完整数据或全集 API，selected 需涵盖跨页选择 |
+| `matchFunc` | `AMISFunction<(items, itemsRaw, options) => items>` | 无 | CRUD、Picker.pickerSchema 的 CRUD | Stable | 自定义过滤，字符串与函数值共享三参数合同，options 提供 query、columns、matchSorter |
+| `creatable` | boolean | 沿用 OptionsControl 默认值 | 选项控件 | Stable | 既有选项新增能力，目标 Picker/Transfer 的选中项 UI 接入为 Proposed |
+| `addControls` | Schema 数组 | 沿用 OptionsControl 默认规则 | 选项新增 | Stable | 既有新增表单字段 |
+| `editControls` | Schema 数组 | 沿用 OptionsControl 默认规则 | 选项编辑 | Stable | 既有编辑表单字段 |
+| `addDialog` | Dialog schema 配置 | 沿用既有默认值 | 选项新增 | Stable | 既有新增弹窗合同，Drawer 支持单独扩充 |
+| `editDialog` | Dialog schema 配置 | 沿用既有默认值 | 选项编辑 | Stable | 既有编辑弹窗合同，Drawer 支持单独扩充 |
+| `addApi` | Api | 无 | 选项新增 | Stable | 既有新增保存请求 |
+| `editApi` | Api | 无 | 选项编辑 | Stable | 既有编辑保存请求，ID 输出模式明确完整对象的保存或事件消费 |
 | `virtualThreshold`                 | `number`                               | 由组件决定       | Select、Tree、TreeSelect、InputTree、Transfer、TransferPicker、TabsTransfer、TabsTransferPicker | Stable   | 超过阈值后启用虚拟列表                                       |
 
 ### 兼容属性与命名替换
@@ -426,14 +422,18 @@ actionType 表示动作语义，type: 'button' 表示动作的渲染器。Dialog
 | `rewriteProps`               | 动态 schema、Dialog、Drawer | `replaceProps`                     | 浅层覆盖                      |
 | `resizeable` | Dialog/Drawer 及对应 UI 组件 | `resizable` | 拼写统一，兼容读取须先确认历史用法 |
 | `allowResize` | Dialog/Drawer 及对应 UI 组件 | `resizable` | 尺寸能力统一名称 |
-| `columnSettings.allowResize` | Table、CRUD                 | `columnSettings.allowColumnResize` | 列宽能力与弹窗尺寸能力分开    |
+| `columnSettings.allowResize` / `columnSettings.allowColumnResize` | 来源列设置扩展 | 现有 Table.resizable | 未发布提案收回，仅按已确认的来源用法适配 |
+| `addFormItems` / `editFormItems` | 来源 InputTable | addControls / editControls | 旧组件边界转换 |
+| `addDialogProps` / `editDialogProps` | 来源 InputTable | addDialog / editDialog | 旧组件边界转换 |
+| `addDrawerProps` / `editDrawerProps` | 来源 InputTable | addDrawer / editDrawer | 旧组件边界转换 |
+| `sizeSwitchable` | 来源 Dialog | allowSizeChange | 拟扩充名称按新增用户能力统一 |
 | `separator`                  | 多值选择器                  | `delimiter`                        | 分隔符统一名称                |
 | `joiner`                     | 多值选择器                  | `delimiter`                        | 分隔符统一名称                |
 | `textField`                  | 选项显示字段                | `labelField`                       | 不表示任意文本字段            |
 | `titleField`                 | 选项显示字段                | `labelField`                       | 不表示任意标题字段            |
 | `keyField`                   | 选项值字段                  | `valueField`                       | 不表示任意对象键              |
 | `idField`                    | 选项值字段                  | `valueField`                       | 不表示节点实例 id             |
-| `primaryField` | 旧 selection-editor | `valueField` | 仅由旧组件边界读取，新 selectionEditor 继承顶层 valueField |
+| `primaryField` | 旧 selection-editor | `valueField` | 仅由旧组件边界读取，选择对象身份继续使用 valueField |
 | `buttons` | 新增 Dialog/Drawer 操作栏配置 | `actions` | 既有 Operation、dropdown-button、button-toolbar 继续使用 buttons |
 | `controls` | 新增弹窗/行操作配置 | `actions` 或 `operationButtons` | 旧布局及表单中的 controls 按原合同处理 |
 | 数组形态 `operationButtons`  | InputTable                  | `operationButtons.default`         | 仅兼容 Ouroboros 的旧数组形态 |
@@ -503,11 +503,11 @@ API 或 inline 来源仍使用原有 `source`/`schema` 写法：
 | ------------------ | -------------------------------------------------- | -------- |
 | `replaceProps`     | 对加载结果做浅层属性覆盖                           | 先执行   |
 | `mergeProps`       | 对加载结果做 schema 对象深度合并                   | 后执行   |
-| `onSchemaResolved` | 通知解析完成，可返回合法 schema 替换当前结果 | 最后执行 |
+| `onSchemaResolved` | 内容提交后的完成通知，返回值忽略 | 提交后执行 |
 
-历史 rewriteProps 在 schema 归一化时转为 replaceProps。schemaId、source 和 schema 按各自来源语义解析。onSchemaResolved 是完成回调，允许省略返回值或返回被忽略的副作用结果；返回合法 SchemaCollection 时替换当前结果。遇到 thenable 应先等待，再复核操作归属。专用 schema 转换放在 env.schema.resolver，该 resolver 必须返回合法 SchemaCollection，非法值进入解析失败流程。取消沿用独立的操作归属处理。
+历史 rewriteProps 在来源组件适配器中转为 replaceProps。replaceProps 浅覆盖根对象，mergeProps 递归合并普通对象并整体替换数组，显式空数组可清空配置。二者按自身声明执行数据映射，输出 SchemaCollection 必须合法。根为数组或字符串时，非空属性覆盖产生配置诊断，调用方改为显式 wrapper 或通过 resolver 变换。
 
-来源实现对数组根直接跳过属性覆盖。首版需用对象、数组和字符串根 fixture 确认兼容合同，再确定集合根的覆盖策略。该项继续为 Proposed。
+onSchemaResolved 是 JS/SDK 完成通知，允许 void 及任意副作用返回值，返回结果统一忽略。thenable 的失败沿用事件错误报告，已提交的合法内容保持 success。schema 转换由 env.schema.resolver 执行并返回合法 SchemaCollection。来源旧组件把回调返回对象作为 schema 的行为在应用适配器中迁移，尚未发布的公共接口按本合同实现。
 
 ### Dialog/Drawer 的外部内容
 
@@ -559,23 +559,10 @@ interface SchemaRuntimeConfig {
     schema: SchemaCollection,
     context: SchemaResolveContext
   ) => SchemaCollection | Promise<SchemaCollection>;
-  cache?:
-    | false
-    | number
-    | {
-        ttl: number;
-        key?: (schemaId: string, context: SchemaLoadContext) => string;
-      };
-  i18n?: {
-    resolver?: (
-      schema: SchemaCollection,
-      context: SchemaResolveContext
-    ) => SchemaCollection | Promise<SchemaCollection>;
-  };
 }
 ```
 
-使用 `schemaId` 时，`env.schema.api` 和 `env.schema.loader` 必须配置且只能配置其中一个；同时配置应产生配置诊断。不使用 `schemaId` 时，两者都可以省略；若配置了其中一个，它也只为后续使用 `schemaId` 的节点提供默认入口。配置 `api` 时，它是 `schemaId` 的请求配置；执行前把当前数据域与 `{schemaId}` 合并为 API 数据映射上下文，因此应用可以直接声明 `data.path: '${schemaId}'`，并从标准 AMIS `Payload.data` 读取 schema。配置 `loader` 时，由 loader 完全接管 `schemaId` 的请求协议和响应提取。普通 API `source` 始终使用现有的 `env.fetcher`，不经过 `env.schema.loader`。`env.schema.resolver` 和 `env.schema.i18n.resolver` 只负责业务转换与应用词条。
+使用 schemaId 时，env.schema.api 和 loader 必须配置且二选一，同时配置产生诊断。api 执行前将当前数据域与 schemaId 合并为映射上下文，经既有 env.fetcher 执行和响应 adaptor 后检查 Payload.ok，再提取 Payload.data。loader 接管特殊协议和响应提取。source API 直接使用 env.fetcher。resolver 统一处理应用词条和业务 schema 转换，调用方可在单个 resolver 中组合步骤。
 
 ### `env.modal` 运行时配置
 
@@ -602,7 +589,7 @@ interface SchemaLoadContext {
 interface SchemaResolveContext extends SchemaLoadContext {
   schemaId?: string;
   source?: Api | SchemaCollection;
-  scope?: unknown;
+  url?: string;
 }
 ```
 
@@ -651,33 +638,37 @@ const env = {
 
 ### 解析顺序和失败行为
 
-公共解析流程固定为：
+共享实现分为加载、派生和拥有者提交三个职责，步骤在内部固定。
 
-1. 按作用域选择来源：动态 schema renderer 按 `schemaId` > `source` > `schema`，Dialog/Drawer 按 `schemaId` > `url` > `body`；对表达式执行数据映射。
-2. 创建 `AbortController`，取消上一次同一 renderer 实例的未完成请求。
-3. 对 `schemaId` 使用 `env.schema.loader`，或将 `env.schema.api` 交给 `env.fetcher`；对 API `source` 直接使用 `env.fetcher`；对 Dialog/Drawer 的 `url` 使用 `env.modal.resolveUrl`；inline `schema`/`body` 不发起请求。
-4. 对 `env.schema.api` 和 API `source` 从标准 AMIS `Payload.data` 读取 schema；特殊响应路径由自定义 `loader` 或 `resolveUrl` 处理。
-5. 从原始 schema 执行核心设备覆写、locale 覆写和 replaceText，与根 schema 使用同一规则。设备/语言遍历限于声明的配置位置，保留业务数据含义，文本替换遵循其既有映射合同。
-6. 执行 `env.schema.i18n.resolver`（如果配置）。
-7. 执行 `env.schema.resolver`。
-8. 执行节点级 `replaceProps`。
-9. 执行节点级 `mergeProps`。
-10. 执行节点级 `onSchemaResolved`，再渲染结果。
+1. 判断已声明来源及其表达式。动态 renderer 在过渡期使用 schemaId > source > schema，Dialog/Drawer 使用 schemaId > url > body，多个来源按互斥规则诊断。source 中的字面字符串按 API 解释，纯变量先求值。数组和 Schema 对象直接作为内容，含 url 的 Api 对象作为请求。存在 type 的对象按 schema 处理，歧义内容通过 schema 或明确 Api 对象表达。
+2. 创建本次操作归属，取消或使旧操作失效。ID 使用 api 或 loader，source API 使用 fetcher，弹窗 url 使用 resolveUrl，inline 来源直接接纳。标准响应先经过既有 adaptor 和成功状态检查，再提取 data。空字符串和空数组是合法内容，响应缺失与空内容分别处理。
+3. 从原始成功结果建立本次派生副本。autoRemapping 默认为 false，显式 true 才映射整个结果，数组配置只映射列出的自有属性，包含 false/0/空字符串。之后执行 replaceProps 与 mergeProps。
+4. 使用共享投影函数依次执行设备、locale 和 replaceText，然后执行可选 env.schema.resolver。resolver 返回最终可渲染内容，若主动生成新的环境变体，由 resolver 显式使用同一投影工具。每次 await 后检查拥有者、来源及本次操作所依赖输入的版本。
+5. 校验最终 schema，Dialog/Drawer 提取唯一主 Form 的元数据，内容、标题和 footer 一次提交。完成事件沿用既有 onEvent 机制，JS/SDK onSchemaResolved 在提交后通知并忽略返回值。
 
-首次请求失败、响应不是合法 schema 或 resolver 抛错时（尚无成功结果），组件进入 `error` 状态并保留重试入口；已有成功结果的刷新失败进入 `stale` 状态，继续展示旧结果并保留 `error` 信息和重试入口。不能静默渲染“未指定 Schema 来源”文本来掩盖网络错误。组件卸载或来源变化时必须取消旧请求，旧响应不能覆盖新 schema。Dialog/Drawer 的 `url` 解析失败时由 `env.modal.resolveUrl` 返回错误，不在 core 猜测应用路由类型。
+| 场景 | 内容及状态 |
+| --- | --- |
+| 来源表达式尚未就绪 | idle，等待可用来源，保持显式空内容的语义 |
+| 首次加载或切换来源身份 | loading，先清除旧内容及派生表单元数据，失败进入 error |
+| 同一来源身份的刷新失败 | 可保留上一次成功内容并进入 stale，保留错误与重试入口 |
+| 被取消或已失效操作 | 静默结束，不提交内容、错误或完成事件 |
+
+来源身份涵盖 session、来源类型/标识、求值后的实际请求参数及 loader 的有效配置。URL、schemaId 或这些依赖输入改变时重新确认身份。普通父级数据编辑沿用现有数据域更新和显式映射机制，不能以整个 data 对象的引用或序列化结果决定重新加载或重建表单。宿主切换记录生命周期时，使用既有 key 或组件挂载边界使旧操作失效。自定义 loader 在挂载、来源改变及显式 reload 时接收当前上下文，其函数内部的数据读取无法自动推导为请求依赖。依赖额外记录标识的 loader 应通过来源表达式或既有 key 明确加载边界。
+
+仅 locale/device 的显示派生可以重用原始结果，请求依赖变化时重新加载。每次派生使用当前所需输入的快照和版本，迟到结果通过操作归属判断。相同记录中的普通字段编辑保留表单草稿，切换记录生命周期后旧内容与 actions 随拥有者一起失效。
 
 请求完成归属复用既有 tracker，来源变化、关闭重开和卸载都使旧操作失效。实际传输取消通过现有 fetcher cancelExecutor 或 loader 的 signal 接入，即使宿主无法中断传输，迟到的结果和回调也不能进入当前状态。
 
-首版缓存采用内存 TTL，默认关闭。开启缓存时必须给出正数毫秒有效期，零表示关闭，负数及非有限数产生配置诊断。缓存原始成功结果，派生及回调按使用实例执行。身份作用域和加载器配置版本进入分区，键覆盖来源、实际映射参数、locale 和 device。无法稳定形成身份或参数键时关闭共享缓存。共享进行中请求的消费者独立管理取消和结果归属。
+首版复用标准 Api.cache 且默认不启用缓存，loader 自管缓存策略，env.schema.cache 提案收回。同实例可复用原始成功结果，变换和完成通知按实例的当前操作执行。共享缓存需在通用 API 层验证宿主/身份、headers、adaptor 与实际参数隔离，以及消费者独立取消。现有 isSameApi 只比较 method/url/data，不能作为新 schema 共享缓存已满足隔离的依据。
 
 ### 多语言归属
 
 多语言分两层：
 
 1. `locale`、`translate`、设备覆盖、`replaceText` 属于 PrismUI 核心体系。动态 schema 无论来自 `schema`、`source` 还是 `schemaId`，都必须经过同一内置 pipeline。
-2. `schemaId` 对应的业务词条目录、远程翻译服务或特殊命名空间属于应用环境，使用 `env.schema.i18n.resolver` 注入。
+2. schemaId 对应的业务词条目录、远程翻译服务或特殊命名空间属于应用环境，由 env.schema.resolver 组合处理。
 
-locale 变化通过现有 LocaleContext/根渲染 props 触发重新解析，异步词条由 i18n.resolver 处理。业务 schemaId、EventBus 和 processAmisSchema 保留在应用适配器。
+locale 变化通过现有 LocaleContext/根 props 触发重新派生，异步词条由 resolver 等待。词条与业务转换共用操作上下文和错误归属，env.schema.i18n.resolver 提案收回。EventBus 可在应用适配器中驱动根环境更新。
 
 ### 设备与语言投影的扩充合同
 
@@ -691,7 +682,34 @@ locale 变化通过现有 LocaleContext/根渲染 props 触发重新解析，异
 
 自定义 renderer 的子 schema 位置需要能扩充到投影机制，未知对象默认保留。该扩展入口与 Schema 类型、renderer 注册及 editor 配置共同验证后稳定，不能用覆盖全部 JSON 对象的递归代替配置边界。
 
+每个资源边界只派生一次。动态 renderer 的原始 inline 来源、远端结果和 Service schemaApi 响应保留在对应拥有者，父级遍历对这些原始资源保持边界。派生结果经 scoped render 接入，禁止重复执行会增量改写的 replaceText 或应用 resolver。切换语言/设备时只重投影显示部分，已有 schemaApi 初始化数据与完成事件维持原有加载语义。
+
 ## Store 与 Renderer 的边界
+
+### 编辑值与提交
+
+JSON value editor 在语法和允许类型均合法后输出结构值。非法草稿不覆盖上次合法值，但必须参与 FormItem.valid 并阻止提交。空白文本输出 undefined，required 沿用字段规则。显式 reset/clear 和记录身份改变需要清除草稿，即使结构值与上次输出深相等。Monaco 提示及 JSON Schema 诊断的状态与提交校验分别管理。
+
+选中对象编辑使用已有 creatable/editable、add/editControls、add/editDialog 和 add/editApi。对象输出模式随 value 保存完整对象，ID/字符串模式通过保存 API 或公开完成事件交付完整对象。选中 ID 没变时仍需通知编辑字段变化。首版编辑保持 valueField 不变，新增对象需要唯一身份。提交时草稿字段覆盖，其他字段读取最新候选，外部 reset 或目标消失使旧编辑失效。
+
+InputTable 的 addMode/editMode 只改变表单呈现方式。确认/即时编辑、addApi/updateApi、onChange/onBulkChange 和修改标记继续遵循所属组件的合同。saveImmediately=false 更新本地草稿，显式保存或启用即时保存才调用保存入口。排序、目标删除、外部 value 重置、取消和异步失败均由当前编辑拥有者处理。
+
+### 外部错误动作
+
+| 动作 | 参数及结果 | 适用范围 | 级别 | 合同 |
+| --- | --- | --- | --- | --- |
+| `setExternalErrors` | errors: FormErrors，source: string，返回 void | FormStore | Proposed | 替换指定来源的完整集合，空集合清除此来源 |
+| `clearExternalErrors` | source: string，返回 void | FormStore | Proposed | 清除指定来源，其他外部来源及内置错误保留 |
+
+输入支持已有 FormErrors 的只读和结构化消息。按来源、字段路径、消息及 rule 管理，字段 errors、errorData、valid 和未匹配摘要读取同一合成结果。内置校验刷新保留当前外部来源，全量 clearErrors/reset/clear 清理来源记录。
+
+来源绑定当前数据域版本，记录切换和 reset 使旧错误失效，字段修改使其绑定错误失效。异步注入方复核请求和数据版本。字段暂时卸载时保留当前版本的未匹配错误，重新注册后按既有字段路径归位，数组重排需验证索引与对象身份。
+
+### 生命周期归属
+
+缓存根负责其创建的独立 renderer Store，Store 负责请求和订阅，UI 组件负责 DOM 监听与计时器。真正卸载最终释放全部资源，StrictMode 暂时卸载及重挂保留仍被使用的状态。session 清理、重复清理和新根复用相同 session 名称时，旧延迟操作只作用于旧拥有者。
+
+Schema、编辑草稿及异步上下文中的活动 Store、函数和回调维持其原有运行时身份。仅可序列化数据进入持久化快照，活动引用使用现有 volatile 或实例生命周期。
 
 - Renderer 负责 schema 归一化、视图、事件转发和环境 hook。
 - Store 负责可观察状态、数据变更、选择状态、请求状态和可复用动作。
@@ -753,9 +771,31 @@ Deprecated 属性必须在一个归一化函数中转换，并在开发模式发
 | 可观察行为     | 对应 Store 的公开 state/action                         | 从组件 ref 或 `$path` 访问私有 Store           |
 | 多组件共享配置 | core helper 或 env 命名空间                            | 每个 renderer 各自解析一份配置                 |
 | 公式/filter    | formula/filter.ts 公共注册器、formula/function.ts；依赖 core 的内置 filter 复用 core/utils/filter.ts | 在业务页面重复注册 |
+| 自定义事件动作 | registerAction 注册运行时实现，AMISActionRegistry 声明合并配置类型 | 将 onEvent.actions 放宽为任意字符串动作，丢失内置及扩展动作的参数检查 |
 | 主题和样式     | theme/classnames 契约                                  | 复制 `cxd-*` 或覆盖内部 class 建第二条行为路径 |
 
-新增配置先核对已有作用域。columnSettings 承载新增的列操作能力，入口沿用 columnsTogglable，持久化键沿用 persistKey；导出扩展原有 export-excel toolbar，取数范围用 scope；selectionEditor 的对象身份继承现有 valueField。原方案中的 columnSettings.enabled、columnSettings.persistKey、顶层 export 和 selectionEditor.primaryField 提案已收回，尚未发布的提案不需要新增兼容层。
+自定义事件动作沿用现有 AMISActionRegistry 扩展面。运行时注册和配置声明分别完成，配置数组保留具体动作类型，避免用宽泛的 ListenerAction[] 擦除 actionType 和必填参数信息。
+
+```ts
+import type {AMISAction, AMISActionBase} from 'prismui-core';
+
+interface PrintDocumentAction extends AMISActionBase {
+  actionType: 'printDocument';
+  args: {templateId: string};
+}
+
+declare module 'prismui-core/lib/schema' {
+  interface AMISActionRegistry {
+    printDocument: PrintDocumentAction;
+  }
+}
+
+const actions = [
+  {actionType: 'printDocument', args: {templateId: 'invoice'}}
+] satisfies AMISAction[];
+```
+
+新增配置先核对已有作用域。columnSettings 承载新增列操作，开关和持久化键沿用 columnsTogglable 与 persistKey。导出复用 export-excel，取数范围用 scope。对象增改复用 OptionsControl，关联选择复用 Transfer.associated。selectionEditor、CascadingTransfer、新 tree-transfer-picker、专用 schema cache、独立 i18n resolver 及 Table 状态对象暂不进入首版公共契约。尚未发布的提案无需创建兼容层。
 
 ## 命名对照表
 
@@ -765,7 +805,11 @@ Deprecated 属性必须在一个归一化函数中转换，并在开发模式发
 | ----------------------------------------- | ----------------------------------------------------------------------- |
 | `schemaUrl`、`dialogUrl`、`drawerUrl` | 动态 renderer 拟使用 source: {url: '...'}，Dialog/Drawer 拟扩充直接属性 url |
 | `resizeable`、`allowResize`               | `resizable`                                                             |
-| `columnSettings.allowResize`（新代码）    | `columnSettings.allowColumnResize`                                      |
+| `columnSettings.allowResize`、`columnSettings.allowColumnResize` | Table.resizable |
+| `addFormItems`、`editFormItems` | addControls、editControls |
+| `addDialogProps`、`editDialogProps` | addDialog、editDialog |
+| `addDrawerProps`、`editDrawerProps` | addDrawer、editDrawer |
+| `sizeSwitchable` | allowSizeChange |
 | `separator`、`joiner`                     | `delimiter`                                                             |
 | `textField`、`titleField`（用于选项显示） | `labelField`                                                            |
 | `keyField`、`idField`（用于选项值）       | `valueField`                                                            |
