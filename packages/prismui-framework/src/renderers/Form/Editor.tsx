@@ -292,6 +292,13 @@ export default class EditorControl extends React.Component<EditorProps, any> {
     }
   }
 
+  getEditorValue() {
+    const value = this.props.value;
+    return value && typeof value !== 'string'
+      ? JSON.stringify(value, null, 2)
+      : value;
+  }
+
   render() {
     const {
       className,
@@ -312,11 +319,7 @@ export default class EditorControl extends React.Component<EditorProps, any> {
 
     let language = this.props.language;
 
-    let finnalValue = value;
-
-    if (finnalValue && typeof finnalValue !== 'string') {
-      finnalValue = JSON.stringify(finnalValue, null, 2);
-    }
+    const finnalValue = this.getEditorValue();
 
     if (isPureVariable(language)) {
       language = resolveVariableAndFilter(language, data);
@@ -351,7 +354,7 @@ export default class EditorControl extends React.Component<EditorProps, any> {
           }}
           options={{
             ...options,
-            readOnly: disabled
+            readOnly: disabled || this.props.readOnly || this.props.static
           }}
         />
       </div>

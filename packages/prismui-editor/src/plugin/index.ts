@@ -57,6 +57,7 @@ export * from './Form/MatrixCheckboxes'; // 矩阵开关
 export * from './Form/InputRichText'; // 富文本编辑器
 export * from './Form/DiffEditor'; // diff编辑器
 export * from './Form/CodeEditor'; // 代码编辑器
+export * from './Form/JsonDataEditor';
 export * from './SearchBox'; // 搜索框
 export * from './Form/InputKV'; // KV键值对
 export * from './Form/InputRepeat'; // 重复周期

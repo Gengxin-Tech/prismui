@@ -294,6 +294,8 @@ register('de-DE', {
   'validate.equals': 'Wert muss $1 sein',
   'validate.equalsField': 'Wert muss $1 sein',
   'validate.notEquals': 'Wert darf nicht $1 sein',
+  'JsonDataEditor.syntaxError': 'Ungültige JSON-Syntax',
+  'JsonDataEditor.typeError': 'JSON-Werttyp ist nicht erlaubt',
   'validate.notEqualsField': 'Wert darf nicht dem Feld $1 entsprechen',
   'validate.notIn': 'Wert darf nicht in der angegebenen Liste vorkommen',
   'validate.notMatchRegexp':

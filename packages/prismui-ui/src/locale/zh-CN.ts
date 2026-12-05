@@ -284,6 +284,8 @@ register('zh-CN', {
   'validate.equals': '输入的数据与 $1 不一致',
   'validate.equalsField': '输入的数据与 $1 值不一致',
   'validate.notEquals': '输入的数据不能与 $1 相同',
+  'JsonDataEditor.syntaxError': 'JSON 格式错误',
+  'JsonDataEditor.typeError': 'JSON 数据类型不允许',
   'validate.notEqualsField': '输入的数据不能与 $1 字段的值相同',
   'validate.notIn': '输入的数据不能在指定列表中',
   'validate.notMatchRegexp': '输入的数据不能匹配指定正则表达式',

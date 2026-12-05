@@ -26,6 +26,7 @@ import {
   mapObject,
   keyToPath,
   isObject,
+  hasOwnPropertyInPath,
   ValidateError,
   extendObject
 } from '../utils/helper';
@@ -49,6 +50,7 @@ export const FormStore = ServiceStore.named('FormStore')
     persistData: types.optional(types.union(types.string, types.boolean), ''),
     restError: types.optional(types.array(types.string), []) // 没有映射到表达项上的 errors
   })
+  .volatile(() => ({resetVersion: 0}))
   .views(self => {
     function getItems() {
       const formItems: Array<IFormItemStore> = [];
@@ -208,7 +210,12 @@ export const FormStore = ServiceStore.named('FormStore')
           }
         } else {
           const value = getVariable(values, item.name, false);
-          if (value !== undefined && value !== item.tmpValue) {
+          if (
+            (value !== undefined ||
+              Object.prototype.hasOwnProperty.call(values, item.name) ||
+              hasOwnPropertyInPath(values, item.name)) &&
+            value !== item.tmpValue
+          ) {
             item.changeTmpValue(value, 'dataChanged');
             item.changeEmitedValue(undefined);
           }
@@ -851,12 +858,25 @@ export const FormStore = ServiceStore.named('FormStore')
       if (resetData) {
         // 父级的数据可能已经被修改，__super不应该被修改
         self.data = createObject(self.data.__super, self.pristine);
+        self.resetVersion++;
       }
 
       // 值可能变了，重新验证一次。
       self.validated = false;
       self.submited = false;
-      self.items.forEach(item => item.reset());
+      self.items.forEach(item => {
+        if (resetData) {
+          const value = getVariable(self.data, item.name);
+          item.changeTmpValue(
+            item.extraName
+              ? [value, getVariable(self.data, item.extraName)]
+              : value,
+            'dataChanged'
+          );
+          item.changeEmitedValue(undefined);
+        }
+        item.reset();
+      });
       clearRestError();
       cb && cb(self.data);
     }
@@ -865,13 +885,14 @@ export const FormStore = ServiceStore.named('FormStore')
       const toClear: any = {};
       self.items.forEach(item => {
         if (item.name && item.type !== 'hidden') {
-          setVariable(toClear, item.name, item.resetValue);
+          setVariable(toClear, item.name, item.getResetValue());
         }
         if (item.extraName && typeof item.extraName === 'string') {
-          setVariable(toClear, item.extraName, item.resetValue);
+          setVariable(toClear, item.extraName, item.getResetValue());
         }
       });
       setValues(toClear);
+      self.resetVersion++;
       self.validated = false;
       self.submited = false;
       self.items.forEach(item => item.reset());

@@ -271,8 +271,8 @@ input-table 的行呈现使用拟扩充的 addMode/editMode，表单字段复用
 | `extractValue` | boolean | 遵循所属控件默认值 | 选择器、Transfer 系列 | Stable | 按既有合同输出标量/值数组或完整选项对象 |
 | `joinValues` | boolean | 沿用所属控件默认值 | 选择器、Transfer 系列 | Stable | 多值连接为字符串，扩充能力保留原控件的输出合同 |
 | `delimiter`       | `string`                  | 由控件决定                 | `joinValues` 为真时；上述选择器均适用                       | Stable   | 多值字符串的分隔符；不新增 `separator`/`joiner`          |
-| `allowValueTypes` | `string[]`，兼容逗号字符串 | `['object']` | `json-data-editor` | Proposed | 允许输出的 JSON 类型，数组类型使用 array 单独表示，内部归一化为类型名数组 |
-| `jsonSchema` | JSON Schema 对象 | 无 | `json-data-editor` | Proposed | 提供编辑器提示与诊断，按当前 model 注册和释放；提交校验合同随实现一并验证 |
+| `allowValueTypes` | `string[]`，兼容逗号字符串 | `['object']` | `json-data-editor` | Proposed（已实现待发布） | 允许输出的 JSON 类型，array 和 null 分别识别，非法草稿阻止提交 |
+| `jsonSchema` | JSON Schema 对象 | 无 | `json-data-editor` | Proposed（已实现待发布） | 提供编辑器提示与诊断，按当前 model 注册、更新和释放 |
 
 ### 值转换与自定义校验
 

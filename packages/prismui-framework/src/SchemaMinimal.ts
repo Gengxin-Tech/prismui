@@ -54,6 +54,7 @@ import {AMISCheckboxSchema} from './renderers/Form/Checkbox';
 import {AMISCheckboxesSchema} from './renderers/Form/Checkboxes';
 import {AMISComboSchema} from './renderers/Form/Combo';
 import {AMISCodeEditorSchema} from './renderers/Form/Editor';
+import {AMISJsonDataEditorSchema} from './renderers/Form/JsonDataEditor';
 import {AMISFieldSetSchema} from './renderers/Form/FieldSet';
 import {AMISFormulaSchema} from './renderers/Form/Formula';
 import {AMISGroupSchema} from './renderers/Form/Group';
@@ -355,6 +356,7 @@ declare module 'prismui-core' {
     // ==================== 代码编辑器系列 ====================
     /** 代码编辑器 */
     'editor': AMISCodeEditorSchema;
+    'json-data-editor': AMISJsonDataEditorSchema;
     /** Batch 脚本编辑器 */
     // 'bat-editor': AMISCodeEditorSchema;
     /** C 语言编辑器 */

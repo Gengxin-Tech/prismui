@@ -135,6 +135,7 @@ export const FormItemStore = StoreNode.named('FormItemStore')
     popOverData: types.frozen(),
     popOverSchema: types.frozen()
   })
+  .volatile(() => ({resetValueIsUndefined: false}))
   .views(self => {
     function getForm(): any {
       const form = self.parentStore;
@@ -158,6 +159,9 @@ export const FormItemStore = StoreNode.named('FormItemStore')
     }
 
     return {
+      getResetValue() {
+        return self.resetValueIsUndefined ? undefined : self.resetValue;
+      },
       get subFormItems(): any {
         return self.itemsRef.map(item => getStoreById(item));
       },
@@ -1647,6 +1651,13 @@ export const FormItemStore = StoreNode.named('FormItemStore')
     });
 
     return {
+      setResetValue(value: unknown) {
+        // MST optional values replace undefined with the default empty string.
+        self.resetValueIsUndefined = value === undefined;
+        if (value !== undefined) {
+          self.resetValue = value;
+        }
+      },
       focus,
       blur,
       config,

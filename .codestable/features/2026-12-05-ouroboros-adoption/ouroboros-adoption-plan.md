@@ -58,7 +58,7 @@
 
 | 能力 | 接收方现状与实际差量 | 通用价值 | 实施风险 | 当前处理 |
 | --- | --- | --- | --- | --- |
-| JSON 结构值编辑 | Editor 主要输出文本，缺少合法结构值与非法草稿的完整合同 | 高 | 中，影响字段有效性和 reset | 保留候选，比较新 renderer 与扩展 Editor |
+| JSON 结构值编辑 | 已增加 json-data-editor，复用 Editor，区分合法结构值与非法草稿 | 高 | 中，影响字段有效性和 reset | 已实现，进行合并前验证 |
 | 静态多选 | 已覆盖本轮五类输入 | 基础能力已有 | 待验证差异 | 复用现有，继续核对异步选项和未匹配值 |
 | InputTable Dialog/Drawer 行编辑 | 已有行操作和确认/即时编辑，缺少 overlay 呈现 | 高 | 高，涉及排序、删除、重置和异步保存 | 作为完整行编辑功能，可分 Dialog、Drawer 两步实施 |
 | 按来源管理外部错误 | 已有 setErrors 和结构化错误，缺少来源独立替换、清理与晚注册接纳 | 高 | 高，影响 valid 和提交 | 保留为独立 FormStore 增强 |
@@ -236,7 +236,7 @@ CRUD 查询、选择和分页状态归 CRUDStore。智能布局、分组菜单�
 
 来源为上述 dev-next 基点的 `renderers/JsonDataEditor.tsx`。
 
-能力缺口已经证实。实现位置需比较新增 json-data-editor renderer 与扩展现有 Editor 两种方式，选定后补齐 SchemaFull、minimal、类型及编辑器支持。
+已实现 json-data-editor renderer，继承未装饰的 EditorControl，共享 Monaco 挂载和展示。SchemaFull、SchemaMinimal、minimal 注册和独立编辑器插件均已接入。FormStore.resetVersion 表示显式重置/清空，保证相同结构值的重置也会清掉非法草稿。清空使用 FormItemStore 的 undefined 重置值合同，表单 clear/reset 在同步验证前更新临时值，避免提交旧值。
 
 契约：
 
@@ -611,7 +611,7 @@ Ouroboros 的 cooperative rendering、lazy row、静态文本 cell 都有潜在�
 ### 已证实缺口的设计与实现
 
 - [ ] 核心环境投影的配置边界、显式设备、语言组合及根/Service 统一入口。
-- [ ] JSON 结构值编辑，确定新 renderer 或 Editor 扩展形态后实现。
+- [x] JSON 结构值编辑及 Editor 复用、类型、minimal 和编辑器插件。行为与浏览器已验证，进行完整表单回归。
 - [ ] FormStore 外部错误来源管理，保留已有 setErrors 合同。
 - [ ] InputTable overlay 编辑事务与纯规则，Dialog/Drawer 可分别实施。
 - [x] ModalStore thenable 的完成归属、关闭重开失效与错误处理。复用 request tracker，独立 schemaLoading 保留取消操作，Dialog/Drawer 公开入口覆盖失败重试和关闭重开。

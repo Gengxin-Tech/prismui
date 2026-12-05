@@ -282,6 +282,8 @@ register('en-US', {
   'validate.equals': 'value must be $1',
   'validate.equalsField': 'value must be $1',
   'validate.notEquals': 'Value must differ from $1',
+  'JsonDataEditor.syntaxError': 'Invalid JSON syntax',
+  'JsonDataEditor.typeError': 'JSON value type is not allowed',
   'validate.notEqualsField': 'Value must differ from field $1',
   'validate.notIn': 'Value must not occur in the specified list',
   'validate.notMatchRegexp': 'Value must not match the specified pattern',

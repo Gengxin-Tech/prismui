@@ -461,6 +461,7 @@ registerRenderer({
   getComponent: () => import('./renderers/Form/InputRichText')
 });
 import './renderers/Form/Editor';
+import './renderers/Form/JsonDataEditor';
 // registerRenderer({
 //   type: 'input-rich-text',
 //   getComponent: () => import('./renderers/Form/Editor')
