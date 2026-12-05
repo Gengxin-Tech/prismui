@@ -175,10 +175,10 @@
       "category": "theme-scope-portal-covered",
       "file": "packages/prismui-ui/src/components/PopUp.tsx",
       "pattern": "<Portal\\b|ReactDOM\\.createPortal\\s*\\(",
-      "text": "<Portal container={this.getScopedContainer}>",
+      "text": "<Portal container={this.getScopedContainer()}>",
       "count": 1,
       "lines": [
-        150
+        159
       ]
     },
     {
