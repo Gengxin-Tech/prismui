@@ -1087,6 +1087,14 @@ export default class Form extends React.Component<FormProps, object> {
     return store.clearErrors();
   }
 
+  setExternalErrors(errors: FormErrors, source?: string) {
+    this.props.store.setExternalErrors(errors, source);
+  }
+
+  clearExternalErrors(source?: string) {
+    this.props.store.clearExternalErrors(source);
+  }
+
   getValues() {
     const {store} = this.props;
     this.flush();
@@ -2227,7 +2235,7 @@ export default class Form extends React.Component<FormProps, object> {
       testid
     } = this.props;
 
-    const {restError} = store;
+    const restError = store.restError.concat(store.unmatchedExternalErrors);
 
     const WrapperComponent =
       this.props.wrapperComponent ||

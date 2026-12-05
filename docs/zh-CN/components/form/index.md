@@ -2556,6 +2556,22 @@ initApi 请求完成后触发，包括初始化过程和后续的重新刷新都
 }
 ```
 
+### 按来源管理外部错误
+
+JavaScript/SDK 可通过 Form renderer 或 FormStore 的 `setExternalErrors(errors, source)` 注入外部验证错误。相同 source 的新调用替换该来源的完整错误集合，空对象清除该来源。source 默认是 `external`。`clearExternalErrors(source)` 清除指定来源，省略 source 清除全部外部来源。
+
+```ts
+form.setExternalErrors({
+  'user.name': [{msg: '名称已被占用', rule: 'unique'}]
+}, 'remote');
+form.setExternalErrors({'user.name': '业务规则不允许'}, 'business');
+form.clearExternalErrors('remote');
+```
+
+错误字段支持现有字段名、组件 id 和嵌套路径。多个来源与内置验证共同参与字段 errors、errorData、valid 和表单提交。内置校验及 clearErrors 保留外部来源，表单 reset/clear 会清除外部来源。修改字段值会清除该字段绑定的错误，数组替换或重排会清除对应索引路径的错误。
+
+尚未注册或暂时卸载的字段错误显示在表单摘要中，字段注册后显示在字段旁。嵌套表单与外层表单分别拥有自己的来源。异步调用方仍需确认结果属于当前记录和输入版本，再调用 setter 注入。用于内部区分来源的 `external:` 错误 tag 前缀由框架保留。
+
 ### clearError
 
 > 6.11.1 及以上版本

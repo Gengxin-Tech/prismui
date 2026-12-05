@@ -61,7 +61,7 @@
 | JSON 结构值编辑 | 已增加 json-data-editor，复用 Editor，区分合法结构值与非法草稿 | 高 | 中，影响字段有效性和 reset | 已实现，进行合并前验证 |
 | 静态多选 | 已覆盖本轮五类输入 | 基础能力已有 | 待验证差异 | 复用现有，继续核对异步选项和未匹配值 |
 | InputTable Dialog/Drawer 行编辑 | 已有行操作和确认/即时编辑，缺少 overlay 呈现 | 高 | 高，涉及排序、删除、重置和异步保存 | 作为完整行编辑功能，可分 Dialog、Drawer 两步实施 |
-| 按来源管理外部错误 | 已有 setErrors 和结构化错误，缺少来源独立替换、清理与晚注册接纳 | 高 | 高，影响 valid 和提交 | 保留为独立 FormStore 增强 |
+| 按来源管理外部错误 | FormStore 与 Form renderer 已增加来源替换、独立清理、晚注册和摘要 | 高 | 高，影响 valid 和提交 | 已实现，进行合并前验证 |
 | 弹窗 URL/schemaId 内容 | 已有 lazySchema 和部分 thenable 接纳 | 高 | 高，涉及异步结果和动作归属 | 与动态加载复用设计一起推进 |
 | 动态 Form actions/title | 已有 inline Form 面板及 footer 处理 | 高 | 中，影响提交目标和数据域 | 并入动态弹窗内容合同 |
 | Dialog resize | Modal 已有 draggable，Drawer 已有 resizable | 高 | 中，涉及几何和受控状态 | 独立候选，扩展 Modal/Dialog 正式 API |
@@ -612,7 +612,7 @@ Ouroboros 的 cooperative rendering、lazy row、静态文本 cell 都有潜在�
 
 - [ ] 核心环境投影的配置边界、显式设备、语言组合及根/Service 统一入口。
 - [x] JSON 结构值编辑及 Editor 复用、类型、minimal 和编辑器插件。行为与浏览器已验证，进行完整表单回归。
-- [ ] FormStore 外部错误来源管理，保留已有 setErrors 合同。
+- [x] FormStore 与 Form renderer 外部错误来源管理，保留已有 setErrors 合同。覆盖嵌套来源隔离、动态字段、数据变化与提交状态。
 - [ ] InputTable overlay 编辑事务与纯规则，Dialog/Drawer 可分别实施。
 - [x] ModalStore thenable 的完成归属、关闭重开失效与错误处理。复用 request tracker，独立 schemaLoading 保留取消操作，Dialog/Drawer 公开入口覆盖失败重试和关闭重开。
 

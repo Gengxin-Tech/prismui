@@ -2,6 +2,77 @@ import {act, cleanup, render, waitFor} from '@testing-library/react';
 import {clearStoresCache, render as renderSchema} from '../../../src';
 import {makeEnv} from '../../helper';
 
+it.each([false, true])(
+  'manages nested external error sources independently, multiple=%s',
+  async multiple => {
+    const {view, form} = await createForm(multiple);
+    const path = multiple ? 'profiles[0].email' : 'profiles.email';
+    act(() => {
+      form.setExternalErrors(
+        {[path]: {msg: 'Root error', rule: 'root'}},
+        'root'
+      );
+      form.setExternalErrors({name: 'Name error'}, 'names');
+    });
+    expect(view.getByText('Root error')).toBeInTheDocument();
+    expect(view.getByText('Name error')).toBeInTheDocument();
+    const nested = form.props.store.getItemsByPath(path)[0];
+    const nestedForm = nested.form;
+    act(() => nestedForm.setExternalErrors({email: 'Nested error'}, 'root'));
+    expect(view.getByText('Nested error')).toBeInTheDocument();
+    await act(async () => {
+      await form.validate(true, false, false);
+    });
+    expect(view.getByText('Root error')).toBeInTheDocument();
+    expect(view.getByText('Nested error')).toBeInTheDocument();
+    act(() => form.clearExternalErrors('root'));
+    expect(view.queryByText('Root error')).toBeNull();
+    expect(view.getByText('Nested error')).toBeInTheDocument();
+    expect(view.getByText('Name error')).toBeInTheDocument();
+    act(() => nestedForm.clearExternalErrors('root'));
+    expect(view.queryByText('Nested error')).toBeNull();
+  }
+);
+
+it('moves external errors between the summary and a dynamically registered field', async () => {
+  let scope: any;
+  const view = render(
+    renderSchema(
+      {
+        type: 'form',
+        name: 'dynamic-errors',
+        data: {show: false, late: 'value'},
+        body: [{type: 'input-text', name: 'late', visibleOn: 'this.show'}]
+      },
+      {scopeRef: (ref: any) => (scope = ref)},
+      makeEnv()
+    )
+  );
+  const form = scope.getComponentByName('dynamic-errors');
+  await waitFor(() => expect(form.props.store.inited).toBe(true));
+  act(() => form.setExternalErrors({late: 'Late error'}, 'remote'));
+  expect(
+    view.container.querySelector('.prismui-Form-restError')
+  ).toHaveTextContent('Late error');
+  act(() => form.setValues({show: true}));
+  await waitFor(() =>
+    expect(view.container.querySelector('[name="late"]')).toBeInTheDocument()
+  );
+  expect(view.queryAllByText('Late error')).toHaveLength(1);
+  expect(view.container.querySelector('.prismui-Form-restError')).toBeNull();
+  act(() => form.setValues({show: false}));
+  await waitFor(() =>
+    expect(view.container.querySelector('[name="late"]')).toBeNull()
+  );
+  await waitFor(() =>
+    expect(
+      view.container.querySelector('.prismui-Form-restError')
+    ).toHaveTextContent('Late error')
+  );
+  act(() => form.clearExternalErrors());
+  expect(view.queryByText('Late error')).toBeNull();
+});
+
 afterEach(() => {
   cleanup();
   clearStoresCache();

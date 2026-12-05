@@ -708,8 +708,8 @@ InputTable 的 addMode/editMode 只改变表单呈现方式。确认/即时编�
 
 | 动作 | 参数及结果 | 适用范围 | 级别 | 合同 |
 | --- | --- | --- | --- | --- |
-| `setExternalErrors` | errors: FormErrors，source: string，返回 void | FormStore | Proposed | 替换指定来源的完整集合，空集合清除此来源 |
-| `clearExternalErrors` | source: string，返回 void | FormStore | Proposed | 清除指定来源，其他外部来源及内置错误保留 |
+| `setExternalErrors` | errors: FormErrors，source?: string，返回 void | FormStore、Form JS/SDK | Proposed（已实现待发布） | 替换指定来源的完整集合，空集合清除此来源，默认来源为 external |
+| `clearExternalErrors` | source?: string，返回 void | FormStore、Form JS/SDK | Proposed（已实现待发布） | 清除指定来源，省略来源清除全部外部错误，内置错误保留 |
 
 输入支持已有 FormErrors 的只读和结构化消息。按来源、字段路径、消息及 rule 管理，字段 errors、errorData、valid 和未匹配摘要读取同一合成结果。内置校验刷新保留当前外部来源，全量 clearErrors/reset/clear 清理来源记录。
 

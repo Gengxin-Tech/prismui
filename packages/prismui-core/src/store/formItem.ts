@@ -633,7 +633,9 @@ export const FormItemStore = StoreNode.named('FormItemStore')
         const filtered = self.errorData.filter(item => item.tag !== tag);
         self.errorData.replace(filtered);
       } else {
-        self.errorData.clear();
+        self.errorData.replace(
+          self.errorData.filter(item => item.tag.startsWith('external:'))
+        );
       }
     }
 
@@ -1651,6 +1653,15 @@ export const FormItemStore = StoreNode.named('FormItemStore')
     });
 
     return {
+      syncExternalErrors(
+        prefix: string,
+        errors: Array<{msg: string; rule?: string; tag: string}>
+      ) {
+        self.errorData.replace(
+          self.errorData.filter(item => !item.tag.startsWith(prefix))
+        );
+        errors.forEach(error => addError(error, error.tag));
+      },
       setResetValue(value: unknown) {
         // MST optional values replace undefined with the default empty string.
         self.resetValueIsUndefined = value === undefined;

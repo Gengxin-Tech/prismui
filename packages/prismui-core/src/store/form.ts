@@ -1,4 +1,12 @@
-import {types, getEnv, flow, isAlive, Instance} from 'mobx-state-tree';
+import {
+  types,
+  getEnv,
+  flow,
+  isAlive,
+  Instance,
+  addDisposer
+} from 'mobx-state-tree';
+import {reaction} from 'mobx';
 import debounce from 'lodash/debounce';
 import throttle from 'lodash/throttle';
 import toPairs from 'lodash/toPairs';
@@ -38,6 +46,11 @@ import {isPureVariable} from '../utils/tpl-builtin';
 import {normalizeApiResponseData} from '../utils/api';
 import {createRequestTracker} from './request';
 
+export interface ExternalErrorSource {
+  errors: Record<string, Array<{msg: string; rule?: string}>>;
+  values: Record<string, unknown>;
+}
+
 export const FormStore = ServiceStore.named('FormStore')
   .props({
     inited: false,
@@ -50,7 +63,10 @@ export const FormStore = ServiceStore.named('FormStore')
     persistData: types.optional(types.union(types.string, types.boolean), ''),
     restError: types.optional(types.array(types.string), []) // 没有映射到表达项上的 errors
   })
-  .volatile(() => ({resetVersion: 0}))
+  .volatile(() => ({
+    resetVersion: 0,
+    externalErrorSources: {} as Record<string, ExternalErrorSource>
+  }))
   .views(self => {
     function getItems() {
       const formItems: Array<IFormItemStore> = [];
@@ -109,7 +125,7 @@ export const FormStore = ServiceStore.named('FormStore')
       get errors() {
         let errors: {
           [propName: string]: Array<string>;
-        } = {};
+        } = Object.create(null);
 
         self.items.forEach(item => {
           if (!item.valid) {
@@ -118,6 +134,20 @@ export const FormStore = ServiceStore.named('FormStore')
               : item.errors.concat();
           }
         });
+
+        for (const source of Object.values(self.externalErrorSources)) {
+          for (const [name, messages] of Object.entries(source.errors)) {
+            if (
+              !self.items.some(
+                item => item.name === name || item.itemId === name
+              )
+            ) {
+              errors[name] = (errors[name] || []).concat(
+                messages.map(message => message.msg)
+              );
+            }
+          }
+        }
 
         return errors;
       },
@@ -148,7 +178,8 @@ export const FormStore = ServiceStore.named('FormStore')
       get valid() {
         return (
           self.items.every(item => item.valid) &&
-          (!self.restError || !self.restError.length)
+          (!self.restError || !self.restError.length) &&
+          !Object.keys(self.externalErrorSources).length
         );
       },
 
@@ -178,6 +209,130 @@ export const FormStore = ServiceStore.named('FormStore')
     };
   })
   .actions(self => {
+    let externalPristine = self.pristine;
+    let externalFields = new Set<IFormItemStore>();
+    const externalTag = `external:${JSON.stringify(self.id)}:`;
+
+    function getErrorItems(key: string): IFormItemStore[] {
+      const item = self.getItemById(key);
+      if (item) {
+        return [item];
+      }
+      const named = self.getItemsByName(key);
+      return named.length ? named : getItemsByPath(key) || [];
+    }
+
+    function getErrorInput(key: string) {
+      const item = self.getItemById(key);
+      const name = item?.name || key;
+      const paths = keyToPath(name);
+      const arrays = paths.flatMap((part, index) =>
+        /^\d+$/.test(String(part))
+          ? [getVariable(self.data, paths.slice(0, index).join('.'))]
+          : []
+      );
+      return {value: getVariable(self.data, name), arrays};
+    }
+
+    function syncExternalErrors() {
+      const byItem = new Map<
+        IFormItemStore,
+        Array<{msg: string; rule?: string; tag: string}>
+      >();
+      for (const [source, record] of Object.entries(
+        self.externalErrorSources
+      )) {
+        for (const [key, messages] of Object.entries(record.errors)) {
+          for (const item of getErrorItems(key)) {
+            byItem.set(
+              item,
+              (byItem.get(item) || []).concat(
+                messages.map(message => ({
+                  ...message,
+                  tag: `${externalTag}${source}`
+                }))
+              )
+            );
+          }
+        }
+      }
+      const fields = new Set([...externalFields, ...byItem.keys()]);
+      fields.forEach(item => {
+        if (isAlive(item) && !item.disposed) {
+          item.syncExternalErrors(externalTag, byItem.get(item) || []);
+        }
+      });
+      externalFields = new Set(byItem.keys());
+    }
+
+    function setExternalErrors(errors: FormErrors, source = 'external') {
+      const fields = Object.fromEntries(
+        Object.entries(errors)
+          .map(([key, value]) => [
+            key,
+            (Array.isArray(value) ? value : [value]).map(message =>
+              typeof message === 'string' ? {msg: message} : {...message}
+            )
+          ])
+          .filter(([, messages]) => messages.length)
+      );
+      const next = Object.assign(
+        Object.create(null),
+        self.externalErrorSources
+      );
+      if (Object.keys(fields).length) {
+        next[source] = {
+          errors: fields,
+          values: Object.fromEntries(
+            Object.keys(fields).map(key => [key, getErrorInput(key)])
+          )
+        };
+      } else {
+        delete next[source];
+      }
+      externalPristine = self.pristine;
+      self.externalErrorSources = next;
+      syncExternalErrors();
+    }
+
+    function clearExternalErrors(source?: string) {
+      const next = Object.assign(
+        Object.create(null),
+        self.externalErrorSources
+      );
+      source === undefined
+        ? Object.keys(next).forEach(key => delete next[key])
+        : delete next[source];
+      self.externalErrorSources = next;
+      syncExternalErrors();
+    }
+
+    function reconcileExternalErrors() {
+      if (!Object.keys(self.externalErrorSources).length) {
+        externalPristine = self.pristine;
+        return;
+      }
+      if (!isEqual(externalPristine, self.pristine)) {
+        externalPristine = self.pristine;
+        clearExternalErrors();
+        return;
+      }
+      const next: Record<string, ExternalErrorSource> = Object.create(null);
+      for (const [source, record] of Object.entries(
+        self.externalErrorSources
+      )) {
+        const errors = Object.fromEntries(
+          Object.entries(record.errors).filter(([key]) =>
+            isEqual(record.values[key], getErrorInput(key))
+          )
+        );
+        if (Object.keys(errors).length) {
+          next[source] = {...record, errors};
+        }
+      }
+      self.externalErrorSources = next;
+      syncExternalErrors();
+    }
     const requests = createRequestTracker(self, () => {
       self.submiting = false;
     });
@@ -725,6 +880,10 @@ export const FormStore = ServiceStore.named('FormStore')
             !item.validated ||
             item.rules.equals ||
             item.rules.equalsField ||
+            item.rules.notEquals ||
+            item.rules.notEqualsField ||
+            item.rules.notIn ||
+            item.rules.notMatchRegexp ||
             item.unique ||
             forceValidate ||
             !!item.validateApi ||
@@ -772,7 +931,8 @@ export const FormStore = ServiceStore.named('FormStore')
             self.items.some(item =>
               item.errorData.some(e => e.tag !== 'remote')
             ) ||
-            self.restError.length
+            self.restError.length ||
+            Object.keys(self.externalErrorSources).length
           ) {
             let msg = failedMessage ?? self.__('Form.validateFailed');
             let dispatcher: any = validateErrCb && validateErrCb();
@@ -856,6 +1016,7 @@ export const FormStore = ServiceStore.named('FormStore')
 
     function reset(cb?: (data: any) => void, resetData: boolean = true) {
       if (resetData) {
+        clearExternalErrors();
         // 父级的数据可能已经被修改，__super不应该被修改
         self.data = createObject(self.data.__super, self.pristine);
         self.resetVersion++;
@@ -882,6 +1043,7 @@ export const FormStore = ServiceStore.named('FormStore')
     }
 
     function clear(cb?: (data: any) => void) {
+      clearExternalErrors();
       const toClear: any = {};
       self.items.forEach(item => {
         if (item.name && item.type !== 'hidden') {
@@ -940,6 +1102,9 @@ export const FormStore = ServiceStore.named('FormStore')
     }
 
     return {
+      setExternalErrors,
+      clearExternalErrors,
+      reconcileExternalErrors,
       setInited,
       setValues,
       setValueByName,
@@ -970,7 +1135,30 @@ export const FormStore = ServiceStore.named('FormStore')
         toastValidateError.cancel();
       }
     };
-  });
+  })
+  .views(self => ({
+    get unmatchedExternalErrors() {
+      return Object.values(self.externalErrorSources).flatMap(source =>
+        Object.entries(source.errors).flatMap(([key, messages]) => {
+          const matched =
+            self.getItemById(key) ||
+            self.getItemsByName(key).length ||
+            self.getItemsByPath(key)?.length;
+          return matched ? [] : messages.map(message => message.msg);
+        })
+      );
+    }
+  }))
+  .actions(self => ({
+    afterCreate() {
+      const dispose = reaction(
+        () => [self.data, self.pristine, self.items],
+        () => self.reconcileExternalErrors()
+      );
+      addDisposer(self, dispose);
+      addDisposer(self, self.addDisposeListener(dispose));
+    }
+  }));
 
 export type IFormStore = Instance<typeof FormStore>;
 export {IFormItemStore};
