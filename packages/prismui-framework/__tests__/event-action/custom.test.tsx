@@ -3,6 +3,19 @@ import '../../src';
 import {render as amisRender} from '../../src';
 import {makeEnv} from '../helper';
 
+test('EventAction:custom preserves callable scripts and runs them with action context', async () => {
+  const script = jest.fn();
+  const {getByRole} = render(amisRender({
+    type: 'button',
+    label: 'Run function',
+    onEvent: {click: {actions: [{actionType: 'custom', args: {script}}]}}
+  }));
+  fireEvent.click(getByRole('button', {name: 'Run function'}));
+  await waitFor(() => expect(script).toHaveBeenCalledTimes(1));
+  expect(typeof script.mock.calls[0][1]).toBe('function');
+  expect(script.mock.calls[0][2].type).toBe('click');
+});
+
 test('EventAction:custom', async () => {
   const fetcher = jest.fn().mockImplementation(() =>
     Promise.resolve({

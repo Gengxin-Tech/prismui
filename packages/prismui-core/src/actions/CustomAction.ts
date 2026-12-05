@@ -7,6 +7,7 @@ import {
   ListenerAction,
   ListenerContext,
   registerAction,
+  registerActionMappingIgnoreKey,
   runActions
 } from './Action';
 import {AMISFunction} from '../schema';
@@ -80,3 +81,4 @@ export class CustomAction implements RendererAction {
 }
 
 registerAction('custom', new CustomAction());
+registerActionMappingIgnoreKey('custom', ['script']);
