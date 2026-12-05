@@ -652,7 +652,7 @@ Ouroboros 的 cooperative rendering、lazy row、静态文本 cell 都有潜在�
 
 ## UI 截图验收证据
 
-新增组件和组件增强必须至少保留一张成功状态截图，存在加载、错误、取消或恢复状态时同时保留对应状态截图。当前截图索引位于 [新增组件与增强验收证据](../../../docs/zh-CN/extend/adoption-evidence.md)，包括列编辑器、JSON 结构值编辑器、InputTable Dialog/Drawer、外部错误、异步 Modal schema、负向验证和语言设备投影。录屏因验证环境未安装 `ffmpeg` 未生成，截图与行为测试共同作为本轮证据。
+新增组件和组件增强必须至少保留一张成功状态截图，存在加载、错误、取消或恢复状态时同时保留对应状态截图。当前截图索引位于 [新增组件与增强验收证据](./evidence/index.md)，包括列编辑器、JSON 结构值编辑器、InputTable Dialog/Drawer、外部错误、异步 Modal schema、负向验证和语言设备投影。录屏因验证环境未安装 `ffmpeg` 未生成，截图与行为测试共同作为本轮证据。
 
 ## 本轮实现与验证结果
 
