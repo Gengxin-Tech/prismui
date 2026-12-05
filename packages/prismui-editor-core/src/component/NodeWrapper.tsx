@@ -1,4 +1,9 @@
-import {RendererProps, isObject, mergeRefs} from 'prismui-core';
+import {
+  RendererProps,
+  getReactElementRef,
+  isObject,
+  mergeRefs
+} from 'prismui-core';
 import {observer} from 'mobx-react';
 import {isAlive} from 'mobx-state-tree';
 import React from 'react';
@@ -119,7 +124,7 @@ export class NodeWrapper extends React.Component<NodeWrapperProps> {
     }
 
     if ($$editor.renderRenderer) {
-      return $$editor.renderRenderer.call(
+      const rendered = $$editor.renderRenderer.call(
         $$editor.plugin,
         {
           ...rest,
@@ -136,6 +141,12 @@ export class NodeWrapper extends React.Component<NodeWrapperProps> {
         },
         $$editor
       );
+      if (React.isValidElement(rendered) && typeof rendered.type === 'string') {
+        return React.cloneElement(rendered, {
+          ref: mergeRefs(getReactElementRef(rendered), this.rootRef)
+        } as any);
+      }
+      return rendered;
     }
     const Component = renderer.component!;
 
