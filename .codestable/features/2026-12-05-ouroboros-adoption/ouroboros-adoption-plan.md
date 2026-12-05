@@ -58,17 +58,17 @@
 
 | 能力 | 接收方现状与实际差量 | 通用价值 | 实施风险 | 当前处理 |
 | --- | --- | --- | --- | --- |
-| JSON 结构值编辑 | 已增加 json-data-editor，复用 Editor，区分合法结构值与非法草稿 | 高 | 中，影响字段有效性和 reset | 已实现，进行合并前验证 |
+| JSON 结构值编辑 | 已增加 json-data-editor，复用 Editor，区分合法结构值与非法草稿 | 高 | 中，影响字段有效性和 reset | 已实现并验证，待合并 |
 | 静态多选 | 已覆盖本轮五类输入 | 基础能力已有 | 待验证差异 | 复用现有，继续核对异步选项和未匹配值 |
 | InputTable Dialog/Drawer 行编辑 | 已接入标准 Form、Dialog/Drawer 与原有保存链，草稿确认后写回 | 高 | 高，涉及排序、删除、重置和异步保存 | 已实现，行为、浏览器、类型及构建已验证 |
-| 按来源管理外部错误 | FormStore 与 Form renderer 已增加来源替换、独立清理、晚注册和摘要 | 高 | 高，影响 valid 和提交 | 已实现，进行合并前验证 |
+| 按来源管理外部错误 | FormStore 与 Form renderer 已增加来源替换、独立清理、晚注册和摘要 | 高 | 高，影响 valid 和提交 | 已实现并验证，待合并 |
 | 弹窗 URL/schemaId 内容 | 已有 lazySchema 和部分 thenable 接纳 | 高 | 高，涉及异步结果和动作归属 | 与动态加载复用设计一起推进 |
 | 动态 Form actions/title | 已有 inline Form 面板及 footer 处理 | 高 | 中，影响提交目标和数据域 | 并入动态弹窗内容合同 |
 | Dialog resize | Modal 已有 draggable，Drawer 已有 resizable | 高 | 中，涉及几何和受控状态 | 独立候选，扩展 Modal/Dialog 正式 API |
 | Dialog 预设尺寸切换 | 已有 size 和全屏 | 高 | 中，涉及全屏互斥及恢复 | 可与 resize 分别选择 |
 | 选择关系附加数据编辑 | 候选项编辑已有，关系数据提交语义待明确 | 高 | 高，可能写错对象或丢失字段 | 先确定操作目标和完整输出 |
 | 三段式关联选择 | Transfer associated 已有分类、候选和结果区 | 高 | 差异待验证 | 比较动态分类、补全、字段映射、搜索和标签布局 |
-| 列固定/宽度设置及持久化 | 已迁入同行勾选、拖拽、左右固定、列宽及恢复默认，沿用 Column 和 persistKey | 高 | 中，涉及旧记录及稳定列身份 | 已实现，进行合并前验证 |
+| 列固定/宽度设置及持久化 | 已迁入同行勾选、拖拽、左右固定、列宽及恢复默认，沿用 Column 和 persistKey | 高 | 中，涉及旧记录及稳定列身份 | 已实现并验证，待合并 |
 | 导出范围 | 已有 export-excel/API 导出，缺少明确的 current/all/selected | 高 | 高，可能漏行或导错范围 | 锁定取数与完整性合同后实施 |
 | 分组导出菜单 | 已有 toolbar 和 dropdown-button | 中 | 中 | 单独评估入口与动作复用 |
 | 多级表头、合并单元格导出 | 已有基础 workbook 和部分合并处理 | 高 | 差量待验证 | 建立数据和 workbook 对照 |
@@ -83,7 +83,7 @@
 
 | 能力组 | 现有基础 | 实际工作与依赖 | 当前处理 |
 | --- | --- | --- | --- |
-| 设备与语言投影修正 | locale、mobile/pc、envOverwrite、replaceText | 配置位置遍历、业务数据保真、显式设备优先、组合覆写、根和 Service 统一入口 | 已实现，进行合并前验证 |
+| 设备与语言投影修正 | locale、mobile/pc、envOverwrite、replaceText | 配置位置遍历、业务数据保真、显式设备优先、组合覆写、根和 Service 统一入口 | 已实现并验证，待合并 |
 | schemaId 加载 | 标准 API、Service/schemaApi | 默认 ID API、特殊协议 loader、ServiceStore 复用 | 保留需求，先定复用边界 |
 | URL 弹窗解析 | Dialog/Drawer、lazySchema | env 路由解析、操作归属和关闭重开 | 依赖动态内容生命周期 |
 | schema 派生与覆盖 | adaptor、数据映射、环境投影 | 保留原始结果、replace/merge 顺序、避免重复转换 | 随动态内容设计 |
@@ -636,9 +636,7 @@ Ouroboros 的 cooperative rendering、lazy row、静态文本 cell 都有潜在�
 | 新动态 renderer | 复用既有 Service 请求、事件和刷新能力 | renderer 形态、来源属性、完成通知 |
 | env.schema | ID 默认请求与应用 schema 变换通过显式 env 注入 | 与 Service/schemaApi 和根投影的调用边界 |
 | env.modal.resolveUrl | 业务路由解析归宿主 | 动态内容生命周期与错误呈现 |
-| InputTable addMode/editMode 等 | 已实现并沿用同义属性 | 公共文档、类型、编辑器模式选项与行为测试已同步，待最终产物验收 |
 | 关系编辑配置 | 共享 valueField 和序列化，明确 value 与候选项归属 | 操作入口、完整输出及必要 API |
-| 列设置 | 已实现 mode=settings，复用原 Column、ColumnToggler 和 persistKey | columnSettings 对象提案已收回，当前 toolbar 参数和持久化数组分别承担配置与状态 |
 | smartLayout、移动记录视图 | 先证明既有布局不足 | 真实差量及命名 |
 | CREATEOBJECT、REDUCE、Filter 和新规则 | 保留主干公式与验证合同 | 兼容收益、输入范围与正确实现 |
 
@@ -650,3 +648,26 @@ Ouroboros 的 cooperative rendering、lazy row、静态文本 cell 都有潜在�
 本轮公共 schema 默认为原有行内模式，弹窗行编辑可通过 addMode/editMode 恢复 inline。列编辑器可通过 columns-toggler 的 mode=simple 使用原菜单。列持久化记录保留既有字段，新版忽略无法唯一识别的列设置，旧版继续读取其已有字段。
 
 源码按能力分批提交，可按依赖逆序 revert 对应批次。外部错误来源、原始 schema 和编辑事务均为运行态数据，回退无需迁移业务记录。JSON 编辑器和新验证规则的 schema 使用方应随对应功能一起回退。
+
+
+## 本轮实现与验证结果
+
+以下能力已按独立批次提交并完成合并前验证。
+
+| 能力 | 实现提交 | 验证重点 |
+| --- | --- | --- |
+| 同行列编辑器 | d7ea87446 | 显隐、拖拽、键盘排序、固定、列宽、确认取消、恢复默认、旧持久化记录及浏览器刷新恢复 |
+| Modal 异步 schema | 7cf91317f | PromiseLike、关闭重开、取消、旧结果失效、失败重试及 Dialog/Drawer 正式入口 |
+| 负向验证规则 | 1134d49cb | notEquals、notEqualsField、notIn、notMatchRegexp，假值、空值、正则状态及关联字段复验 |
+| JSON 结构值编辑 | 093baaae8 | 非法草稿、结构值输出、reset/clear、Monaco model schema 生命周期、minimal 与 editor 注册 |
+| 按来源管理外部错误 | fd21a9611 | 来源隔离、嵌套表单、动态字段、数组路径、内置校验及提交状态 |
+| InputTable 弹窗行编辑 | 172b3728c、0150dfb77 | 独立草稿、API 失败重试、复制和子行、排序、外部重置及异步 change 期间并发更新 |
+| 设备与语言投影 | 38bbcb040 | 已知配置位置、业务数据保真、pc 显式优先、组合覆写、根/Service、原始资源与编辑数据保留 |
+
+正式运行时验收同时修正 custom action 函数脚本被数据映射提前调用的问题，提交为 3dc577981。
+
+最终源码全仓 Jest 结果为 317 个套件、2239 项测试、649 个快照全部通过。类型检查、受影响 core/ui/framework/editor 构建、完整与 minimal schema 属性检查及三项 SDK 检查通过。PostCSS 的 Node 测试和 7 项包入口测试通过。
+
+7.0.1 的 11 个 tarball 已在独立 React 18.3.1 和 React 19.3.1 消费工程中安装验证，两个工程使用相同校验和的包。消费验证包含 CJS/ESM 入口、严格类型检查、生成声明，以及本轮新增 schema、外部错误、环境投影、renderer 注册和翻译词条。浏览器验收覆盖列设置、真实 Monaco、Dialog/Drawer 行编辑及环境切换期间保留表单值。
+
+构建保留已有的循环依赖、eval、sourceMap 配置和 PDF 外部模块提示，命令均成功结束。动态 schema 新容器、关系编辑 API、Cron/REDUCE/Filter 兼容语义与性能策略继续按候选章节评审。

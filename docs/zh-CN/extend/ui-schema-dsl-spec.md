@@ -228,7 +228,7 @@ input-table 的行呈现使用 addMode/editMode，表单字段复用 addControls
 | `autoFillHeight`    | `boolean`/配置对象                                             | `false` 或由 renderer 默认策略决定 | Table、InputTable、布局容器              | Stable   | 让内容填充可用高度；由现有布局能力实现                                             |
 | `lazyRenderAfter`   | `number`                                                       | Table/Table2 默认为 `100`          | Table、Table2                            | Stable   | 超过阈值后延迟渲染；与虚拟列表的 `virtualThreshold` 分开                           |
 | `addButtonPosition` | `'top-left' \| 'top-right' \| 'bottom-left' \| 'bottom-right'` | 由 InputTable 默认值决定           | InputTable                               | Proposed | 新增行按钮的位置                                                                   |
-| `lazySchema` | `(props) => SchemaCollection \| PromiseLike<SchemaCollection>` | 无 | Dialog、Drawer framework props | Proposed（异步已实现待发布） | 复用现有同步回调，拟扩充异步结果，外部来源使用 url/schemaId |
+| `lazySchema` | `(props) => SchemaCollection \| PromiseLike<SchemaCollection>` | 无 | Dialog、Drawer framework props | Stable（同步）/Proposed（异步已实现待发布） | 接纳同步及 PromiseLike 结果，关闭、替换和卸载使旧结果失效。url/schemaId 仍为独立提案 |
 
 ### 显示与交互能力
 
