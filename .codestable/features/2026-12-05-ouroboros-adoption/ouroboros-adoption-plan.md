@@ -60,7 +60,7 @@
 | --- | --- | --- | --- | --- |
 | JSON 结构值编辑 | 已增加 json-data-editor，复用 Editor，区分合法结构值与非法草稿 | 高 | 中，影响字段有效性和 reset | 已实现，进行合并前验证 |
 | 静态多选 | 已覆盖本轮五类输入 | 基础能力已有 | 待验证差异 | 复用现有，继续核对异步选项和未匹配值 |
-| InputTable Dialog/Drawer 行编辑 | 已有行操作和确认/即时编辑，缺少 overlay 呈现 | 高 | 高，涉及排序、删除、重置和异步保存 | 作为完整行编辑功能，可分 Dialog、Drawer 两步实施 |
+| InputTable Dialog/Drawer 行编辑 | 已接入标准 Form、Dialog/Drawer 与原有保存链，草稿确认后写回 | 高 | 高，涉及排序、删除、重置和异步保存 | 已实现，行为、浏览器、类型及构建已验证 |
 | 按来源管理外部错误 | FormStore 与 Form renderer 已增加来源替换、独立清理、晚注册和摘要 | 高 | 高，影响 valid 和提交 | 已实现，进行合并前验证 |
 | 弹窗 URL/schemaId 内容 | 已有 lazySchema 和部分 thenable 接纳 | 高 | 高，涉及异步结果和动作归属 | 与动态加载复用设计一起推进 |
 | 动态 Form actions/title | 已有 inline Form 面板及 footer 处理 | 高 | 中，影响提交目标和数据域 | 并入动态弹窗内容合同 |
@@ -83,7 +83,7 @@
 
 | 能力组 | 现有基础 | 实际工作与依赖 | 当前处理 |
 | --- | --- | --- | --- |
-| 设备与语言投影修正 | locale、mobile、envOverwrite、replaceText | 业务数据保真、显式设备优先、组合覆写、根和 Service 统一入口 | 已证实缺口，可独立实施 |
+| 设备与语言投影修正 | locale、mobile/pc、envOverwrite、replaceText | 配置位置遍历、业务数据保真、显式设备优先、组合覆写、根和 Service 统一入口 | 已实现，进行合并前验证 |
 | schemaId 加载 | 标准 API、Service/schemaApi | 默认 ID API、特殊协议 loader、ServiceStore 复用 | 保留需求，先定复用边界 |
 | URL 弹窗解析 | Dialog/Drawer、lazySchema | env 路由解析、操作归属和关闭重开 | 依赖动态内容生命周期 |
 | schema 派生与覆盖 | adaptor、数据映射、环境投影 | 保留原始结果、replace/merge 顺序、避免重复转换 | 随动态内容设计 |
@@ -247,7 +247,7 @@ CRUD 查询、选择和分页状态归 CRUDStore。智能布局、分组菜单�
 - 普通外部 value 同步保留未被替换的本地草稿，显式 reset/clear 及记录身份变化重新建立草稿。即使 reset 值与上次已发送值深相等，也要清掉非法草稿。
 - static 模式复用只读展示，Monaco 的提示和诊断按 model 注册及释放。提示状态与表单提交校验分别验证。
 
-必须补齐 `SchemaFull`、`minimal`、类型声明和单元测试。dev-next 已修正原始文本与结构值的比较，迁移时覆盖非法草稿、父级回显、外部 reset、可选空值和 JSON Schema 注册更新/释放。代码智能的宿主订阅、接口和窗口调试变量由应用适配器维护。
+`SchemaFull`、`minimal`、类型声明和单元测试已接入。非法草稿、父级回显、外部 reset、可选空值和 JSON Schema 注册更新/释放已覆盖，并完成真实 Monaco 浏览器验证。代码智能的宿主订阅、接口和窗口调试变量由应用适配器维护。
 
 ### 1.2 静态多选复用
 
@@ -324,7 +324,7 @@ setExternalErrors 替换指定来源的完整集合，空集合清除此来源�
 
 来源为 renderers/patch/InputTable 下的 inputTableOverlay.ts、inputTableOperation.ts 和 inputTableRendererAdapter.tsx。
 
-建议的公共 schema 形状：
+已实现的公共 schema 形状如下。
 
 ```json
 {
@@ -334,27 +334,19 @@ setExternalErrors 替换指定来源的完整集合，空集合清除此来源�
   "addControls": [],
   "editControls": [],
   "addDialog": {"size": "md"},
-  "editDrawer": {"position": "right"},
-  "operationButtons": {
-    "default": [],
-    "adding": [],
-    "editing": []
-  }
+  "editDrawer": {"position": "right"}
 }
 ```
 
-addMode/editMode 是拟扩充的直接属性，表单字段复用 addControls/editControls，Dialog 配置复用 addDialog/editDialog，Drawer 配置采用 addDrawer/editDrawer，目标 InputTable 的支持仍为 Proposed。来源 addFormItems/editFormItems 和 *DialogProps/*DrawerProps 在旧组件适配器中转换。新 InputTable 未声明字段时从列派生，显式空数组使用空表单。已有 OptionsControl 对空 controls 回退默认字段的行为作为历史差异保留，扩充时覆盖并说明该差异。
+addMode/editMode 已接入现有 InputTable，表单字段复用 addControls/editControls，Dialog 配置复用 addDialog/editDialog，Drawer 配置采用 addDrawer/editDrawer。显式 overlay 模式始终确认，needConfirm 继续控制行内编辑。来源 addFormItems/editFormItems 和 *DialogProps/*DrawerProps 在旧组件适配器中转换。新 InputTable 未声明字段时从列派生，显式空数组使用空表单。已有 OptionsControl 对空 controls 回退默认字段的行为作为历史差异保留，扩充时覆盖并说明该差异。
 
 弹窗配置描述外观和用户 actions。编辑拥有者保留提交、取消、行身份和异步完成归属，通过既有事件与回调组合接入。显式 actions: [] 清空默认按钮，但公开行操作仍可调用。重复提交合并到当前操作，远端 addApi/updateApi 失败保留草稿，成功后只写回一次。disabled/static、确认/即时编辑、嵌套父行、排序、删除及外部 value 重置均需验证。
 
-Ouroboros 现有的数组形态 `operationButtons`、`addingOperationButtons`、`editingOperationButtons` 可在旧组件适配器的 schema normalization 边界归并为分组对象的 `operationButtons.default`、`operationButtons.adding`、`operationButtons.editing`。行编辑的新属性仍为 Proposed，按前述复用规则实施。
+Ouroboros 现有的数组形态 `operationButtons`、`addingOperationButtons`、`editingOperationButtons` 可在旧组件适配器的 schema normalization 边界归并为分组对象的 `operationButtons.default`、`operationButtons.adding`、`operationButtons.editing`。操作按钮分组与 addButtonPosition 仍为独立候选。
 
-实施顺序：
+行编辑已接入现有 renderer 的稳定行身份、独立草稿和原保存 API。15 项行为用例覆盖 Dialog/Drawer、校验、确认取消、失败重试、重复提交、复制、子行、排序及重置。公开文档、编辑器模式选项和浏览器验证已完成。
 
-1. 迁移 mode、form item、operation button 的纯函数并测试非法枚举、空数组、quickEdit=false 和操作可用性。
-2. 通过公开行操作建立 add/edit session，调用现有 Dialog/Drawer renderer。
-3. 接入 `addButtonPosition`，统一为 `top-left`、`top-right`、`bottom-left`、`bottom-right`。
-4. 再评估方向键跨行导航、row aggregate、lazy render threshold 和 loading max duration。
+操作按钮分组、`addButtonPosition`、方向键跨行导航、row aggregate 和 lazy render threshold 继续按独立候选评估。
 
 新增功能不能破坏现有 `childrenAddable`、`copyable`、`needConfirm`、quick edit 和拖拽排序。
 
@@ -610,8 +602,8 @@ Ouroboros 的 cooperative rendering、lazy row、静态文本 cell 都有潜在�
 
 ### 已证实缺口的设计与实现
 
-- [ ] 核心环境投影的配置边界、显式设备、语言组合及根/Service 统一入口。
-- [x] JSON 结构值编辑及 Editor 复用、类型、minimal 和编辑器插件。行为与浏览器已验证，进行完整表单回归。
+- [x] 核心环境投影的配置边界、显式设备、语言组合及根/Service 统一入口。Service 在 volatile schemaRaw 保留原始资源，重投影保留编辑数据与完成事件次数，原 Store 快照合同保持兼容。
+- [x] JSON 结构值编辑及 Editor 复用、类型、minimal 和编辑器插件。行为、真实 Monaco 和现有表单回归已验证。
 - [x] FormStore 与 Form renderer 外部错误来源管理，保留已有 setErrors 合同。覆盖嵌套来源隔离、动态字段、数据变化与提交状态。
 - [x] InputTable Dialog/Drawer 行编辑，复用列、quickEdit、API、Form 与既有事件。覆盖草稿隔离、确认取消、复制和子行、排序、重置及迟到请求。
 - [x] ModalStore thenable 的完成归属、关闭重开失效与错误处理。复用 request tracker，独立 schemaLoading 保留取消操作，Dialog/Drawer 公开入口覆盖失败重试和关闭重开。
@@ -624,7 +616,8 @@ Ouroboros 的 cooperative rendering、lazy row、静态文本 cell 都有潜在�
 - [ ] Dialog resize 与预设尺寸切换，按独立选择实现。
 - [x] 列固定/宽度设置、持久化及恢复默认的实现，完整同行交互迁入现有入口。
 - [ ] 导出范围、分组菜单、表头合并、数值格式的独立合同。
-- [ ] 负向验证规则、Cron、REDUCE 和 Filter 兼容收益及输入语义。
+- [x] notEquals、notEqualsField、notIn、notMatchRegexp，覆盖假值、空值、正则状态及关联字段重新校验。
+- [ ] Cron、REDUCE 和 Filter 兼容收益及输入语义。
 
 ### 需要先验证差异或收益的候选
 
@@ -645,8 +638,15 @@ Ouroboros 的 cooperative rendering、lazy row、静态文本 cell 都有潜在�
 | env.modal.resolveUrl | 业务路由解析归宿主 | 动态内容生命周期与错误呈现 |
 | InputTable addMode/editMode 等 | 已实现并沿用同义属性 | 公共文档、类型、编辑器模式选项与行为测试已同步，待最终产物验收 |
 | 关系编辑配置 | 共享 valueField 和序列化，明确 value 与候选项归属 | 操作入口、完整输出及必要 API |
-| columnSettings | 复用原 Column、ColumnToggler 和 persistKey | 哪些 toolbar 参数已足够，固定/宽度差量如何配置 |
+| 列设置 | 已实现 mode=settings，复用原 Column、ColumnToggler 和 persistKey | columnSettings 对象提案已收回，当前 toolbar 参数和持久化数组分别承担配置与状态 |
 | smartLayout、移动记录视图 | 先证明既有布局不足 | 真实差量及命名 |
 | CREATEOBJECT、REDUCE、Filter 和新规则 | 保留主干公式与验证合同 | 兼容收益、输入范围与正确实现 |
 
 每项公共属性完成定稿后，再同步 UI Schema DSL 规范中的 Proposed 表、类型和组件文档。上述未决形状继续为设计候选。
+
+
+## 本轮实现的回退方式
+
+本轮公共 schema 默认为原有行内模式，弹窗行编辑可通过 addMode/editMode 恢复 inline。列编辑器可通过 columns-toggler 的 mode=simple 使用原菜单。列持久化记录保留既有字段，新版忽略无法唯一识别的列设置，旧版继续读取其已有字段。
+
+源码按能力分批提交，可按依赖逆序 revert 对应批次。外部错误来源、原始 schema 和编辑事务均为运行态数据，回退无需迁移业务记录。JSON 编辑器和新验证规则的 schema 使用方应随对应功能一起回退。

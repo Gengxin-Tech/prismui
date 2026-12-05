@@ -197,6 +197,8 @@ export const AppStore = ServiceStore.named('AppStore')
         document.title = page.label;
       }
 
+      self.cancelFetch('schema');
+      self.schemaRaw = null;
       if (page.schema) {
         self.schema = page.schema;
         self.schemaKey = '' + Date.now();

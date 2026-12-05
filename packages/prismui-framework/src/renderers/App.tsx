@@ -11,9 +11,8 @@ import {Layout} from 'prismui-ui';
 import {
   Renderer,
   RendererProps,
-  envOverwrite,
+  projectSchema,
   filter,
-  replaceText,
   AMISSchemaBase
 } from 'prismui-core';
 import {BaseSchema, SchemaApi, AMISClassName} from '../Schema';
@@ -223,6 +222,7 @@ export class App extends React.Component<AppProps, object> {
     const props = this.props;
     const store = props.store;
 
+    if (store.schemaRaw) store.reprojectSchema();
     store.syncProps(props, prevProps, ['pages']);
 
     if (isApiOutdated(prevProps.api, props.api, prevProps.data, props.data)) {
@@ -264,18 +264,14 @@ export class App extends React.Component<AppProps, object> {
     if (isEffectiveApi(api, store.data)) {
       const json = await store.fetchInitData(api, store.data, {});
 
-      if (env.replaceText) {
-        json.data = replaceText(
-          json.data,
-          env.replaceText,
-          env.replaceTextIgnoreKeys
-        );
-      }
-
-      if (json?.data.pages) {
-        json.data = envOverwrite(json.data, locale);
-
-        store.setPages(json.data.pages);
+      if (json?.data?.pages) {
+        const schema = projectSchema(json.data, {
+          locale,
+          device: env.isMobile() ? 'mobile' : 'pc',
+          replaceText: env.replaceText,
+          replaceTextIgnoreKeys: env.replaceTextIgnoreKeys
+        });
+        store.setPages(schema.pages);
         store.updateActivePage(
           Object.assign({}, env ?? {}, {
             showFullBreadcrumbPath,

@@ -118,7 +118,7 @@ import ScopedRootRenderer, {
   RootRenderProps,
   AMISPartialPropsContext
 } from './Root';
-import {envOverwrite} from './envOverwrite';
+import {envOverwrite, projectSchema} from './envOverwrite';
 import {EnvContext} from './env';
 import type {RendererEnv} from './env';
 import React from 'react';
@@ -313,6 +313,7 @@ export {
   enableDebug,
   disableDebug,
   envOverwrite,
+  projectSchema,
   getGlobalOptions,
   setGlobalOptions,
   wrapFetcher,
@@ -390,6 +391,10 @@ function AMISSchema({
       const env = getEnv(store);
       Object.assign(env, {
         ...options,
+        replaceText: options.replaceText,
+        replaceTextIgnoreKeys:
+          options.replaceTextIgnoreKeys ?? defaultOptions.replaceTextIgnoreKeys,
+        isMobile: options.isMobile ?? defaultOptions.isMobile,
         fetcher: options.fetcher
           ? wrapFetcher(options.fetcher, options.tracker)
           : env.fetcher,
@@ -401,7 +406,7 @@ function AMISSchema({
 
     (window as any).amisStore = store; // 为了方便 debug.
     return store;
-  }, Object.keys(options).concat(Object.values(options)).concat(locale));
+  }, [options, locale, translate]);
 
   const env = getEnv(store);
   let theme = normalizeThemeName(props.theme || options.theme || defaultTheme);
@@ -422,17 +427,17 @@ function AMISSchema({
     props.mobileUI = env.isMobile();
   }
 
-  // 根据环境覆盖 schema，这个要在最前面做，不然就无法覆盖 validations
-  schema = React.useMemo(() => {
-    schema = envOverwrite(schema, locale, env.isMobile() ? 'mobile' : 'pc');
-    // todo 和 envOverwrite 一起处理，减少循环次数
-    schema = replaceText(
-      schema,
-      options.replaceText,
-      env.replaceTextIgnoreKeys
-    );
-    return schema;
-  }, [schema, locale, options.replaceText]);
+  const device = env.isMobile() ? 'mobile' : 'pc';
+  schema = React.useMemo(
+    () =>
+      projectSchema(schema, {
+        locale,
+        device,
+        replaceText: env.replaceText,
+        replaceTextIgnoreKeys: env.replaceTextIgnoreKeys
+      }),
+    [schema, locale, device, env.replaceText, env.replaceTextIgnoreKeys]
+  );
 
   React.useEffect(() => {
     env.pageMetaEffect?.(schema?.meta || {});

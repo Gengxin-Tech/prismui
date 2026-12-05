@@ -206,8 +206,9 @@ input-table 的行呈现使用 addMode/editMode，表单字段复用 addControls
 | `env.isMobile` | `() => boolean` | 由宿主提供或使用当前默认检测 | 根渲染环境 | Stable | 设备投影的环境来源，显式环境优先于视口回退 |
 | `useMobileUI` | `boolean` | 使用当前 env 默认值 | 输入控件外观 | Stable | 控制移动端原生控件外观，与设备 schema 投影分别处理 |
 | `mobile` | schema 覆写对象 | 无 | 已声明的配置位置 | Stable | 移动端配置覆写，业务 data/value 中同名字段保留原意 |
+| `pc` | schema 覆写对象 | 无 | 已声明的配置位置 | Proposed（已实现待发布） | 桌面端配置覆写，env.isMobile 返回 false 时选中 |
 
-上述 locale、env.isMobile 和 mobile 名称已经存在。配置边界、显式设备优先级及组合投影的修正仍属于待实现扩充，详见“设备与语言投影的扩充合同”。
+配置边界、显式设备优先级及组合投影修正已实现待发布，详见“设备与语言投影的扩充合同”。
 
 ### 渲染方式、模式与尺寸
 
@@ -684,13 +685,13 @@ locale 变化通过现有 LocaleContext/根 props 触发重新派生，异步词
 
 公共设备来源为 env.isMobile()，加载上下文的 device 统一使用 pc/mobile。显式环境优先，视口检测仅作默认来源。useMobileUI 控制输入控件外观，不能代替设备数据环境。
 
-设备覆写先执行，locale 覆写随后执行，最后应用 replaceText。根 schema、Service/schemaApi、动态 ID/API 内容和弹窗加载的内容使用同一投影入口。设备/语言投影保留 data、defaultData、defaultParams、value、API 参数和静态业务 records 中同名业务字段的含义。配置识别依据声明的遍历位置。
+设备覆写先执行，locale 覆写随后执行，最后应用 replaceText。根 schema 和 Service/schemaApi 已接入共享 projectSchema，Service 保留 schemaRaw 并缓存派生结果。动态 ID/API 内容和新弹窗 URL/schemaId 入口仍按 Proposed 设计接入。设备/语言投影保留 data、defaultData、defaultParams、value、API 参数和静态业务 records 中同名业务字段的含义。配置识别依据声明的遍历位置。
 
 显式 replaceText 仍按既有字符串映射与 replaceTextIgnoreKeys 合同执行，业务文本可由该映射改写。设备/语言投影的数据保真要求针对覆写对象的解释和合并。
 
 原始 schema 及原始成功响应应保留。环境变化后从原始来源重新派生，单纯重投影不重复写入初始化数据或发布新的请求完成事件。来源包 schemaEnvironment 是刷新通知机制，本规范不将其新增为必填的业务 schema 属性。
 
-自定义 renderer 的子 schema 位置需要能扩充到投影机制，未知对象默认保留。该扩展入口与 Schema 类型、renderer 注册及 editor 配置共同验证后稳定，不能用覆盖全部 JSON 对象的递归代替配置边界。
+当前遍历 body、columns、tabs、actions、dialog/drawer、form/controls、options、Each.items、VBox.rows 等已有配置位置。definitions、mapping、onEvent 按字典逐项遍历，字典键保持原义。Table/CRUD/List/Cards 的 items/rows 作为业务记录保留，未知元数据保留。自定义 renderer 复用标准子配置位置，或在消费专用位置时调用公开 envOverwrite。新的自动位置注册 API 继续待设计。
 
 每个资源边界只派生一次。动态 renderer 的原始 inline 来源、远端结果和 Service schemaApi 响应保留在对应拥有者，父级遍历对这些原始资源保持边界。派生结果经 scoped render 接入，禁止重复执行会增量改写的 replaceText 或应用 resolver。切换语言/设备时只重投影显示部分，已有 schemaApi 初始化数据与完成事件维持原有加载语义。
 

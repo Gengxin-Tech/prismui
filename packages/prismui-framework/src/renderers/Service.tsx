@@ -224,6 +224,7 @@ export default class Service extends React.Component<ServiceProps> {
     const props = this.props;
     const store = props.store;
     const {fetchSuccess, fetchFailed} = props.messages!;
+    if (store.schemaRaw) store.reprojectSchema();
 
     if (props.dataProvider !== prevProps.dataProvider) {
       this.runDataProviderUnsubscribe();

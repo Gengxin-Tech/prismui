@@ -2,6 +2,7 @@ import {destroy, getEnv, isAlive} from 'mobx-state-tree';
 import {ServiceStore} from '../../src/store/service';
 import {FormStore, IFormStore} from '../../src/store/form';
 import {CRUDStore} from '../../src/store/crud';
+import {AppStore} from '../../src/store/app';
 
 function deferred() {
   let resolve!: (value: any) => void;
@@ -292,4 +293,100 @@ it('tolerates physical destruction from a logical-disposal cancellation callback
   requests[0].resolve({ok: true, data: {late: true}});
   await expect(pending).resolves.toBeUndefined();
   expect(canceled).toHaveBeenCalledTimes(1);
+});
+
+it('retains raw schema and reprojects current locale/device without reinitializing data', async () => {
+  const {store, requests} = setup();
+  const env = getEnv(store);
+  env.isMobile = () => false;
+  const response = {
+    ok: true,
+    data: {
+      type: 'wrapper',
+      data: {name: 'Initial'},
+      body: {
+        'type': 'tpl',
+        'tpl': 'Base',
+        'mobile': {tpl: 'Mobile'},
+        'en-US': {tpl: 'English'},
+        'zh-CN': {tpl: '中文'}
+      }
+    }
+  };
+  const pending = store.fetchSchema('/schema', {});
+  requests[0].resolve(response);
+  await pending;
+  expect(store.schema.body.tpl).toBe('English');
+  expect(store.schemaRaw.body.tpl).toBe('Base');
+  expect(response.data.body.tpl).toBe('Base');
+  store.updateData({name: 'Edited'});
+  const key = store.schemaKey;
+  env.locale = 'zh-CN';
+  env.isMobile = () => true;
+  store.reprojectSchema();
+  expect(store.schema.body.tpl).toBe('中文');
+  expect(store.schemaKey).toBe(key);
+  expect(store.data.name).toBe('Edited');
+  expect(requests).toHaveLength(1);
+  env.locale = 'unmatched';
+  store.reprojectSchema();
+  expect(store.schema.body.tpl).toBe('Mobile');
+  env.isMobile = () => false;
+  store.reprojectSchema();
+  expect(store.schema.body.tpl).toBe('Base');
+});
+
+it('reprojects replaceText from the raw response once per environment change', async () => {
+  const {store, requests} = setup();
+  const env = getEnv(store);
+  env.replaceText = {A: 'AA'};
+  env.replaceTextIgnoreKeys = [];
+  const pending = store.fetchSchema('/schema', {});
+  requests[0].resolve({ok: true, data: {type: 'tpl', tpl: 'A', name: 'A'}});
+  await pending;
+  expect(store.schema.tpl).toBe('AA');
+  const projected = store.schema;
+  store.reprojectSchema();
+  expect(store.schema).toBe(projected);
+  expect(store.schema.tpl).toBe('AA');
+  env.replaceTextIgnoreKeys = ['name'];
+  store.reprojectSchema();
+  expect(store.schema.name).toBe('A');
+  expect(store.schema.tpl).toBe('AA');
+  env.replaceText = {A: 'AAA'};
+  store.reprojectSchema();
+  expect(store.schema.tpl).toBe('AAA');
+});
+
+it('invalidates a remote page schema when App switches to an inline page', async () => {
+  const request = deferred();
+  const env = {
+    translate: (key: string) => key,
+    locale: 'en-US',
+    isMobile: () => false,
+    isCancel: () => false,
+    notify: jest.fn(),
+    fetcher: () => request.promise
+  };
+  const store = AppStore.create(
+    {
+      id: 'app-schema-test',
+      storeType: AppStore.name,
+      pages: [],
+      activePage: null
+    },
+    env
+  );
+  nodes.push(store);
+  const pending = store.fetchSchema('/old-page', {});
+  store.setActivePage(
+    {id: 'inline', schema: {type: 'tpl', tpl: 'Inline'}},
+    env as any
+  );
+  request.resolve({ok: true, data: {type: 'tpl', tpl: 'Late'}});
+  await pending;
+  store.reprojectSchema();
+  expect(store.schema.tpl).toBe('Inline');
+  expect(store.schemaRaw).toBeNull();
+  expect(store.initializing).toBe(false);
 });

@@ -5,7 +5,8 @@ import {
   getPropValue,
   AMISSchemaBase,
   AMISVariableName,
-  AMISSchemaCollection
+  AMISSchemaCollection,
+  envOverwrite
 } from 'prismui-core';
 import React from 'react';
 import {BaseSchema, SchemaObject, SchemaIcon} from '../Schema';
@@ -53,6 +54,12 @@ export class AMISRenderer extends React.Component<RendererProps> {
       }
     }
 
-    return render('amis', value, props);
+    // value 在数据域中保持原样，到消费 schema 时再解释环境变体。
+    const {env, locale} = this.props;
+    return render(
+      'amis',
+      envOverwrite(value, locale, env.isMobile() ? 'mobile' : 'pc'),
+      props
+    );
   }
 }

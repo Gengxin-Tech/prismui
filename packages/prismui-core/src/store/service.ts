@@ -4,9 +4,9 @@ import {Api, ApiObject, Payload, fetchOptions} from '../types';
 import {extendObject, isEmpty, isObject} from '../utils/helper';
 import {ServerError} from '../utils/errors';
 import {normalizeApiResponseData} from '../utils/api';
-import {replaceText} from '../utils/replaceText';
 import {concatData} from '../utils/concatData';
-import {envOverwrite} from '../envOverwrite';
+import {projectSchema, SchemaProjectionOptions} from '../envOverwrite';
+import cloneDeep from 'lodash/cloneDeep';
 import {filter} from '../utils';
 import {createRequestTracker} from './request';
 
@@ -23,6 +23,7 @@ export const ServiceStore = iRendererStore
     schema: types.optional(types.frozen(), null),
     schemaKey: ''
   })
+  .volatile(() => ({schemaRaw: null as any}))
   .views(self => ({
     get loading() {
       return self.fetching || self.saving || self.busying || self.initializing;
@@ -386,6 +387,43 @@ export const ServiceStore = iRendererStore
       }
     });
 
+    let projectionInputs: any[] = [];
+    let projectedSchema: any;
+
+    function reprojectSchema() {
+      if (!self.schemaRaw) return self.schema;
+      const env = getEnv(self);
+      const options: SchemaProjectionOptions = {
+        locale: env.locale,
+        device:
+          typeof env.isMobile === 'function'
+            ? env.isMobile()
+              ? 'mobile'
+              : 'pc'
+            : undefined,
+        replaceText: env.replaceText,
+        replaceTextIgnoreKeys: env.replaceTextIgnoreKeys
+      };
+      const inputs = [
+        self.schemaRaw,
+        options.locale,
+        options.device,
+        options.replaceText,
+        options.replaceTextIgnoreKeys
+      ];
+      if (inputs.every((value, index) => value === projectionInputs[index]))
+        return projectedSchema;
+      projectedSchema = projectSchema(self.schemaRaw, options);
+      projectionInputs = inputs;
+      self.schema = Array.isArray(projectedSchema)
+        ? projectedSchema
+        : Object.assign(
+            projectedSchema?.type ? {} : {type: 'wrapper', wrap: false},
+            normalizeApiResponseData(projectedSchema)
+          );
+      return projectedSchema;
+    }
+
     const fetchSchema: (
       api: Api,
       data?: object,
@@ -446,29 +484,12 @@ export const ServiceStore = iRendererStore
             );
         } else {
           if (json.data) {
-            const env = getEnv(self);
-            json.data = envOverwrite(json.data, env.locale);
-            json.data = replaceText(
-              json.data,
-              env.replaceText,
-              env.replaceTextIgnoreKeys
-            );
-
-            self.schema = Array.isArray(json.data)
-              ? json.data
-              : Object.assign(
-                  json.data?.type
-                    ? {}
-                    : {
-                        type: 'wrapper',
-                        wrap: false
-                      },
-                  normalizeApiResponseData(json.data)
-                );
+            self.schemaRaw = cloneDeep(json.data);
+            const schema = reprojectSchema();
             self.schemaKey = '' + Date.now();
-            isObject(json.data.data) &&
+            isObject(schema.data) &&
               self.updateData(
-                json.data.data,
+                schema.data,
                 undefined,
                 !!(api as ApiObject).replaceData,
                 (api as ApiObject).concatDataFields,
@@ -490,7 +511,7 @@ export const ServiceStore = iRendererStore
             getEnv(self).notify('success', self.msg);
         }
 
-        return json.data;
+        return json.ok && json.data ? reprojectSchema() : json.data;
       } catch (e) {
         if (!requests.isCurrent(request)) return;
         const env = getEnv(self);
@@ -562,6 +583,7 @@ export const ServiceStore = iRendererStore
       setHasRemoteData,
       saveRemote,
       fetchSchema,
+      reprojectSchema,
       checkRemote,
       cancelFetch(channel: 'data' | 'schema') {
         if (channel === 'data') self.fetching = false;
