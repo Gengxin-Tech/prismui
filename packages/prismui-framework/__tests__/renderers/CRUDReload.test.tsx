@@ -452,6 +452,12 @@ test('CRUD reload drawer1', async () => {
   await wait(300);
   expect(getByText('确认')).toBeInTheDocument();
 
+  await waitFor(() => {
+    expect(
+      container.querySelector('.prismui-Drawer-body input[name="a"]')
+    ).toBeInTheDocument();
+  });
+
   fireEvent.click(getByText('确认'));
   await wait(500);
 

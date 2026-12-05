@@ -5,6 +5,8 @@ import {
   detach,
   setLivelinessChecking,
   isAlive,
+  addDisposer,
+  destroy,
   Instance
 } from 'mobx-state-tree';
 import {iRendererStore, SIRendererStore} from './iRenderer';
@@ -90,33 +92,50 @@ export const RendererStore = types
       return getStores();
     }
   }))
-  .actions(self => ({
-    addStore(store: {
-      storeType: string;
-      id: string;
-      path: string;
-      parentId?: string;
-      [propName: string]: any;
-    }): IStoreNode {
-      const env = getStoreEnv(self);
+  .actions(self => {
+    const ownedStores = new Set<IStoreNode>();
+    return {
+      addStore(store: {
+        storeType: string;
+        id: string;
+        path: string;
+        parentId?: string;
+        [propName: string]: any;
+      }): IStoreNode {
+        const registered = getStoreById(store.id);
+        if (registered) {
+          return registered;
+        }
+        const env = getStoreEnv(self);
 
-      if (store.storeType === RootStore.name) {
-        return addStore(RootStore.create(store, env));
+        const factory =
+          store.storeType === RootStore.name
+            ? RootStore
+            : find(allowedStoreList, item => item.name === store.storeType)!;
+        const created = factory.create(store as any, env);
+        const instance = addStore(created);
+        if (instance === created) {
+          ownedStores.add(instance);
+          addDisposer(instance, () => ownedStores.delete(instance));
+        } else if (created !== store) {
+          destroy(created);
+        }
+        return instance;
+      },
+
+      removeStore(store: IStoreNode) {
+        // store.dispose();
+        removeStore(store);
+      },
+
+      beforeDestroy() {
+        // Renderer stores are independent MST roots, including abandoned renders.
+        Array.from(ownedStores).forEach(store => {
+          if (isAlive(store)) removeStore(store);
+        });
       }
-
-      const factory = find(
-        allowedStoreList,
-        item => item.name === store.storeType
-      )!;
-
-      return addStore(factory.create(store as any, env));
-    },
-
-    removeStore(store: IStoreNode) {
-      // store.dispose();
-      removeStore(store);
-    }
-  }));
+    };
+  });
 
 export type IRendererStore = Instance<typeof RendererStore>;
 export {iRendererStore, IIRendererStore};

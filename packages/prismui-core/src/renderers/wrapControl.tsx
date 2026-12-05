@@ -606,17 +606,17 @@ export function wrapControl<
           disposeModel() {
             const {formStore: form, formItem, rootStore} = this.props;
 
-            if (
-              this.model &&
-              this.model.unique &&
-              form?.parentStore &&
-              form?.parentStore.storeType === ComboStore.name
-            ) {
-              const combo = form.parentStore as IComboStore;
-              combo.unBindUniuqueItem(this.model);
-            }
-
             if (this.model && isAlive(this.model)) {
+              if (
+                this.model.unique &&
+                form &&
+                isAlive(form) &&
+                form.parentStore?.storeType === ComboStore.name
+              ) {
+                const combo = form.parentStore as IComboStore;
+                combo.unBindUniuqueItem(this.model);
+              }
+
               formItem &&
                 isAlive(formItem) &&
                 formItem.removeSubFormItem(this.model);

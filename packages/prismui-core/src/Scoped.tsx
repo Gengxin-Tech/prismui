@@ -483,9 +483,6 @@ function createScopedTools(
 
   !parent.children && (parent.children = []);
 
-  // 把孩子带上
-  parent.children!.push(self);
-
   return self;
 }
 
@@ -538,9 +535,13 @@ export function HocScoped<
         this.props.env,
         rendererType
       );
+    }
 
-      const scopeRef = props.scopeRef;
-      scopeRef && scopeRef(this.scoped);
+    componentDidMount() {
+      const scoped = this.scoped!;
+      const children = scoped.parent?.children;
+      if (children && !children.includes(scoped)) children.push(scoped);
+      this.props.scopeRef?.(scoped);
     }
 
     getWrappedInstance() {
@@ -559,7 +560,10 @@ export function HocScoped<
     componentWillUnmount() {
       const scopeRef = this.props.scopeRef;
       scopeRef && scopeRef(null);
-      delete this.scoped;
+      const scoped = this.scoped!;
+      const children = scoped.parent?.children;
+      const index = children?.indexOf(scoped) ?? -1;
+      if (index !== -1) children!.splice(index, 1);
     }
 
     render() {

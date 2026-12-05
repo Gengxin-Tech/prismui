@@ -84,6 +84,7 @@ export class Drawer extends React.Component<DrawerProps, DrawerState> {
   resizer = React.createRef<HTMLDivElement>();
   contentDom: HTMLDivElement | null = null;
   resizeCoord: number = 0;
+  enteredTimer?: ReturnType<typeof setTimeout>;
 
   componentDidMount() {
     if (this.props.show) {
@@ -105,13 +106,16 @@ export class Drawer extends React.Component<DrawerProps, DrawerState> {
       prevProps.show !== this.props.show &&
       this.props.show
     ) {
-      setTimeout(() => {
-        this.handleEntered();
+      clearTimeout(this.enteredTimer);
+      this.enteredTimer = setTimeout(() => {
+        this.enteredTimer = undefined;
+        if (this.props.show) this.handleEntered();
       }, 300);
     }
   }
 
   componentWillUnmount() {
+    clearTimeout(this.enteredTimer);
     if (this.props.show) {
       this.handleExited();
     }

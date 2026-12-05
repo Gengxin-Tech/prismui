@@ -435,8 +435,8 @@ function AMISSchema({
   }, [schema, locale, options.replaceText]);
 
   React.useEffect(() => {
-    env.pageMetaEffect?.(schema.meta || {});
-  }, [schema.meta]);
+    env.pageMetaEffect?.(schema?.meta || {});
+  }, [schema?.meta]);
 
   const partialProps = React.useContext(AMISPartialPropsContext);
   const ScopedRootRendererComponent =
