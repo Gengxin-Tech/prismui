@@ -591,6 +591,15 @@ export interface CRUDProps
   pickerMode?: boolean; // 选择模式，用做表单中的选择操作
 }
 
+function resolveMatchFunc(matchFunc: CRUDProps['matchFunc']) {
+  return typeof matchFunc === 'string'
+    ? (str2function(matchFunc, 'items', 'itemsRaw', 'options') as Exclude<
+        CRUDProps['matchFunc'],
+        string
+      >)
+    : matchFunc;
+}
+
 const INNER_EVENTS: Array<CRUDRendererEvent> = [
   'selectedChange',
   'columnSort',
@@ -898,6 +907,7 @@ export default class CRUD<T extends CRUDProps> extends React.Component<T, any> {
       if (!this.lastData || this.lastData !== next) {
         store.initFromScope(props.data, props.source, {
           columns: store.columns ?? props.columns,
+          matchFunc: resolveMatchFunc(props.matchFunc),
           totalField: props.totalField
         });
 
@@ -1216,10 +1226,7 @@ export default class CRUD<T extends CRUDProps> extends React.Component<T, any> {
         '${items}',
         {
           columns: store.columns ?? columns,
-          matchFunc:
-            typeof matchFunc === 'string'
-              ? (str2function(matchFunc) as any)
-              : matchFunc,
+          matchFunc: resolveMatchFunc(matchFunc),
           totalField
         }
       );
@@ -1539,15 +1546,7 @@ export default class CRUD<T extends CRUDProps> extends React.Component<T, any> {
       );
     this.lastQuery = store.query;
     const data = createObject(store.data, store.query);
-    const matchFunc =
-      this.props?.matchFunc && typeof this.props.matchFunc === 'string'
-        ? (str2function(
-            this.props.matchFunc,
-            'items',
-            'itemsRaw',
-            'options'
-          ) as any)
-        : undefined;
+    const matchFunc = resolveMatchFunc(this.props.matchFunc);
     if (isEffectiveApi(api, data)) {
       const value = await store.fetchInitData(api, data, {
         successMessage: messages && messages.fetchSuccess,

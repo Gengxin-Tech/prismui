@@ -1533,7 +1533,7 @@ export function applyFilters<T extends any>(
   }
 ) {
   if (options.matchFunc && typeof options.matchFunc === 'function') {
-    items = options.matchFunc(items, items, options);
+    items = options.matchFunc(items, items, {...options, matchSorter});
   } else {
     if (Array.isArray(options.columns)) {
       options.columns.forEach((column: any) => {
