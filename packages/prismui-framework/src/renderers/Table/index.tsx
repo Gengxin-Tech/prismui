@@ -1319,6 +1319,10 @@ export default class Table<
       item.path
     );
 
+    if (!saveImmediately && !this.props.saveImmediately) {
+      return;
+    }
+
     if (!onSave) {
       const api = getQuickEditApi(saveImmediately);
 
