@@ -11,7 +11,7 @@ title: UI Schema DSL 规范
 
 本文只定义通用 DSL 和运行时扩展点，不定义组织、人员、工作流、模型元数据等业务组件。
 
-2026-12-05 的对照来源为 Ouroboros `dev-next@02dc6158421fc73edbc62b74e916931819a46516`，接收方为 PrismUI `b7be11d902b5512bc5d1a7a09b6abd4bcb9e8186`。来源能力位于 `frontends/web/ouroboros-amis-runtime/src`。本次按既有 API 修订了列状态、持久化、导出和选择器身份的扩充方案，具体事实与验收依据见[吸纳方案](./ouroboros-adoption-plan)。Proposed 属性仍表示待实施的设计。
+Stable 属性以所属组件已经发布的类型和行为为准。Proposed 属性仍处于设计评审或实现阶段，其名称、默认值和适用范围可能调整，采用时应核对具体版本的支持情况。
 
 ## 规范级别
 
