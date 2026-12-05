@@ -650,6 +650,10 @@ Ouroboros 的 cooperative rendering、lazy row、静态文本 cell 都有潜在�
 源码按能力分批提交，可按依赖逆序 revert 对应批次。外部错误来源、原始 schema 和编辑事务均为运行态数据，回退无需迁移业务记录。JSON 编辑器和新验证规则的 schema 使用方应随对应功能一起回退。
 
 
+## UI 截图验收证据
+
+新增组件和组件增强必须至少保留一张成功状态截图，存在加载、错误、取消或恢复状态时同时保留对应状态截图。当前截图索引位于 [新增组件与增强验收证据](../../../docs/zh-CN/extend/adoption-evidence.md)，包括列编辑器、JSON 结构值编辑器、InputTable Dialog/Drawer、外部错误、异步 Modal schema、负向验证和语言设备投影。录屏因验证环境未安装 `ffmpeg` 未生成，截图与行为测试共同作为本轮证据。
+
 ## 本轮实现与验证结果
 
 以下能力已按独立批次提交并完成合并前验证。
