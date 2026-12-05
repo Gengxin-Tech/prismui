@@ -301,7 +301,7 @@ export default class ColumnSettings extends React.Component<
                     }
                   }}
                 >
-                  <Icon icon="vxe-drag-handle" className="icon" />
+                  <Icon icon="drag-bar" className="icon" />
                 </button>
               )}
               <span className={cx('EnhancedColumnToggler-label')}>
