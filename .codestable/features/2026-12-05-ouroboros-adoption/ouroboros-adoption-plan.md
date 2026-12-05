@@ -344,7 +344,7 @@ addMode/editMode 已接入现有 InputTable，表单字段复用 addControls/edi
 
 Ouroboros 现有的数组形态 `operationButtons`、`addingOperationButtons`、`editingOperationButtons` 可在旧组件适配器的 schema normalization 边界归并为分组对象的 `operationButtons.default`、`operationButtons.adding`、`operationButtons.editing`。操作按钮分组与 addButtonPosition 仍为独立候选。
 
-行编辑已接入现有 renderer 的稳定行身份、独立草稿和原保存 API。15 项行为用例覆盖 Dialog/Drawer、校验、确认取消、失败重试、重复提交、复制、子行、排序及重置。公开文档、编辑器模式选项和浏览器验证已完成。
+行编辑已接入现有 renderer 的稳定行身份、独立草稿和原保存 API。16 项行为用例覆盖 Dialog/Drawer、校验、确认取消、失败重试、重复提交、复制、子行、排序、重置及异步 change 期间的并发更新。公开文档、编辑器模式选项和浏览器验证已完成。
 
 操作按钮分组、`addButtonPosition`、方向键跨行导航、row aggregate 和 lazy render threshold 继续按独立候选评估。
 

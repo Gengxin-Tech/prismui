@@ -145,6 +145,10 @@ async function verify() {
     render: renderSchema
   } = require('prismui-core');
   const core = require('prismui-core');
+  require('prismui-ui/lib/locale/zh-CN');
+  const translate = core.makeTranslator('zh-CN');
+  assert.equal(translate('JsonDataEditor.syntaxError'), 'JSON 格式错误');
+  assert.equal(translate('validate.notEquals'), '输入的数据不能与 $1 相同');
   const rawSchema = {
     'type': 'tpl',
     'tpl': 'Base',
