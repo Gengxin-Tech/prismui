@@ -1,4 +1,6 @@
 import React from 'react';
+import {reaction} from 'mobx';
+import cloneDeep from 'lodash/cloneDeep';
 import {
   FormItem,
   FormControlProps,
@@ -34,7 +36,9 @@ import {
   evalExpression,
   injectObjectChain,
   AMISSchemaCollection,
-  AMISFunction
+  AMISFunction,
+  AMISDialogSchemaBase,
+  AMISDrawerSchemaBase
 } from 'prismui-core';
 import {Button, Icon} from 'prismui-ui';
 import omit from 'lodash/omit';
@@ -66,6 +70,18 @@ export interface AMISInputTableSchema extends FormBaseControl, BaseTableSchema {
    * 可新增
    */
   addable?: boolean | string;
+
+  /** 新增、编辑行的呈现方式，默认 inline。 */
+  addMode?: 'inline' | 'dialog' | 'drawer';
+  editMode?: 'inline' | 'dialog' | 'drawer';
+  /** 未声明时从列及 quickEdit 派生，显式 [] 表示空表单。 */
+  addControls?: AMISSchemaCollection;
+  editControls?: AMISSchemaCollection;
+  /** 行编辑弹窗的外观和动作，body 由行表单提供。 */
+  addDialog?: AMISDialogSchemaBase;
+  editDialog?: AMISDialogSchemaBase;
+  addDrawer?: AMISDrawerSchemaBase;
+  editDrawer?: AMISDrawerSchemaBase;
 
   /**
    * 是否可新增子项
@@ -286,7 +302,19 @@ export interface TableProps
       'type' | 'className' | 'descriptionClassName' | 'inputClassName'
     > {}
 
+interface RowEditOverlay {
+  id: number;
+  mode: 'dialog' | 'drawer';
+  isNew: boolean;
+  rowId?: string;
+  parentId?: string;
+  afterId?: string;
+  data: TableDataItem;
+  busy?: boolean;
+}
+
 export interface TableState {
+  overlay?: RowEditOverlay;
   items: Array<TableDataItem>;
   filteredItems: Array<TableDataItem>;
   columns: Array<any>;
@@ -355,7 +383,15 @@ export default class FormTable<
     'canAccessSuperData',
     'formStore',
     'footerActions',
-    'toolbarClassName'
+    'toolbarClassName',
+    'addMode',
+    'editMode',
+    'addControls',
+    'editControls',
+    'addDialog',
+    'editDialog',
+    'addDrawer',
+    'editDrawer'
   ];
 
   entries: SimpleMap<any, number>;
@@ -365,6 +401,10 @@ export default class FormTable<
   rowPrinstine: Array<any> = [];
   editting: any = {};
   table: any;
+  private overlay?: RowEditOverlay;
+  private overlayId = 0;
+  private pendingRowEdit = 0;
+  private mounted = true;
   toDispose: Array<() => void> = [];
 
   lazyEmitValue = debounce(this.emitValue.bind(this), 50, {
@@ -403,6 +443,17 @@ export default class FormTable<
 
     if (addHook) {
       this.toDispose.push(addHook(this.flush, 'flush'));
+    }
+  }
+
+  componentDidMount() {
+    const form = this.props.formStore;
+    if (form) {
+      const dispose = reaction(
+        () => [form.resetVersion, form.pristine],
+        () => this.closeRowOverlay()
+      );
+      this.toDispose.push(dispose, form.addDisposeListener(dispose));
     }
   }
 
@@ -448,10 +499,26 @@ export default class FormTable<
       };
     }
 
+    if (
+      (props.value !== prevProps.value && props.value !== this.emittedValue) ||
+      (props.disabled && !prevProps.disabled) ||
+      (props.static && !prevProps.static) ||
+      (props.readOnly && !prevProps.readOnly) ||
+      props.addMode !== prevProps.addMode ||
+      props.editMode !== prevProps.editMode ||
+      (this.overlay && !this.getOverlayIndexes(this.overlay))
+    ) {
+      this.pendingRowEdit++;
+      this.overlay = undefined;
+      toUpdate = {...toUpdate, overlay: undefined};
+    }
     toUpdate && this.setState(toUpdate);
   }
 
   componentWillUnmount() {
+    this.mounted = false;
+    this.pendingRowEdit++;
+    this.overlay = undefined;
     this.entries.dispose();
     this.lazyEmitValue.cancel();
     this.toDispose.forEach(fn => fn());
@@ -573,7 +640,7 @@ export default class FormTable<
     const maxLength = this.resolveVariableProps(this.props, 'maxLength');
 
     // todo: 如果当前正在编辑中，表单提交了，应该先让正在编辑的东西提交然后再做验证。
-    if (this.state.editIndex) {
+    if (this.state.editIndex || this.overlay) {
       return __('Table.editing');
     }
 
@@ -787,6 +854,20 @@ export default class FormTable<
     const originItems = items;
     const src = getTree(items, indexes);
     const item = dataMapping(copyData, createObject(data, src));
+    if (this.getRowEditMode(true) !== 'inline') {
+      if (this.props.disabled || this.props.static || this.props.readOnly)
+        return;
+      const operation = ++this.pendingRowEdit;
+      const prevented = await this.dispatchEvent('add', {
+        index: next[next.length - 1],
+        indexPath: next.join('.'),
+        item
+      });
+      if (!prevented && this.mounted && operation === this.pendingRowEdit) {
+        this.openRowOverlay(item, true, indexes);
+      }
+      return;
+    }
     if (needConfirm === false) {
       items = spliceTree(items, next, 0, item);
     } else {
@@ -902,6 +983,26 @@ export default class FormTable<
         : null)
     };
 
+    if (this.getRowEditMode(true) !== 'inline') {
+      if (this.props.disabled || this.props.static || this.props.readOnly)
+        return false;
+      Reflect.deleteProperty(value, PLACE_HOLDER);
+      const operation = ++this.pendingRowEdit;
+      if (
+        isDispatch &&
+        (await this.dispatchEvent('add', {
+          index: next[next.length - 1],
+          indexPath: next.join('.'),
+          item: value
+        }))
+      )
+        return false;
+      if (!this.mounted || operation !== this.pendingRowEdit) return false;
+      this.openRowOverlay(value, true, indexes);
+      callback?.();
+      return false;
+    }
+
     let originHost = items;
     items = spliceTree(items, next, 0, value);
     this.reUseRowId(items, originHost, next);
@@ -973,12 +1074,27 @@ export default class FormTable<
     const {items} = this.state;
     const indexes = index.split('.').map(item => parseInt(item, 10));
     const item = getTree(items, indexes);
+    if (!item) return;
+    const operation = ++this.pendingRowEdit;
+    const rowId = this.getEntryId(item);
     const isPrevented = await this.dispatchEvent('edit', {
       index: indexes[indexes.length - 1],
       indexPath: indexes.join('.'),
       item
     });
-    !isPrevented && this.startEdit(index, true);
+    if (
+      !isPrevented &&
+      this.mounted &&
+      operation === this.pendingRowEdit &&
+      this.findRowPath(rowId) &&
+      !this.props.disabled &&
+      !this.props.static &&
+      !this.props.readOnly
+    ) {
+      this.getRowEditMode(false) === 'inline'
+        ? this.startEdit(index, true)
+        : this.openRowOverlay(item, false, indexes);
+    }
   }
 
   /**
@@ -1011,8 +1127,6 @@ export default class FormTable<
   }
 
   async confirmEdit() {
-    const {addApi, updateApi, data, env, translate: __} = this.props;
-
     // form 是 lazyChange 的，先让他们 flush, 即把未提交的数据提交。
     const subForms: Array<any> = [];
     Object.keys(this.subForms).forEach(
@@ -1048,45 +1162,9 @@ export default class FormTable<
       ...getTree(items, indexes)
     };
     const isNew = item.hasOwnProperty(PLACE_HOLDER);
-    const confirmEventName = isNew ? 'addConfirm' : 'editConfirm';
-    let isPrevented = await this.dispatchEvent(confirmEventName, {
-      index: indexes[indexes.length - 1],
-      indexPath: indexes.join('.'),
-      item
-    });
-    if (isPrevented) {
-      return;
-    }
-
-    let remote: Payload | null = null;
-    let apiMsg = undefined;
-    if (isNew && isEffectiveApi(addApi, createObject(data, item))) {
-      remote = await env.fetcher(addApi, createObject(data, item));
-      apiMsg = (addApi as ApiObject)?.messages?.failed;
-    } else if (!isNew && isEffectiveApi(updateApi, createObject(data, item))) {
-      remote = await env.fetcher(updateApi, createObject(data, item));
-      apiMsg = (updateApi as ApiObject)?.messages?.failed;
-    }
-
-    if (remote && !remote.ok) {
-      !((isNew ? addApi : updateApi) as ApiObject)?.silent &&
-        env.notify('error', apiMsg ?? (remote.msg || __('saveFailed')));
-      const failEventName = isNew ? 'addFail' : 'editFail';
-      this.dispatchEvent(failEventName, {
-        index: indexes[indexes.length - 1],
-        indexPath: indexes.join('.'),
-        item,
-        error: remote
-      });
-      return;
-    } else if (remote && remote.ok) {
-      item = {
-        ...(((isNew ? addApi : updateApi) as ApiObject).replaceData
-          ? {}
-          : item),
-        ...remote.data
-      };
-    }
+    const saved = await this.saveRow(item, indexes, isNew);
+    if (!saved) return;
+    item = saved;
 
     Reflect.deleteProperty(item, PLACE_HOLDER);
 
@@ -1112,6 +1190,268 @@ export default class FormTable<
           indexPath: indexes.join('.'),
           item
         });
+      }
+    );
+  }
+
+  private getRowEditMode(isNew: boolean): 'inline' | 'dialog' | 'drawer' {
+    const mode = isNew ? this.props.addMode : this.props.editMode;
+    return mode === 'dialog' || mode === 'drawer' ? mode : 'inline';
+  }
+
+  private findRowPath(id?: string) {
+    return id === undefined
+      ? undefined
+      : findTreeIndex(this.state.items, item => this.getEntryId(item) === id);
+  }
+
+  private getOverlayIndexes(overlay: RowEditOverlay) {
+    if (!overlay.isNew) return this.findRowPath(overlay.rowId);
+    if (overlay.parentId) {
+      const parent = this.findRowPath(overlay.parentId);
+      return parent?.concat(0);
+    }
+    if (overlay.afterId) {
+      const after = this.findRowPath(overlay.afterId);
+      if (!after) return;
+      const next = after.slice();
+      next[next.length - 1]++;
+      return next;
+    }
+    return [0];
+  }
+
+  private openRowOverlay(
+    item: TableDataItem,
+    isNew: boolean,
+    indexes: number[]
+  ) {
+    const mode = this.getRowEditMode(isNew);
+    if (mode === 'inline') return;
+    const parent =
+      indexes.length > 1 && getTree(this.state.items, indexes.slice(0, -1));
+    const after = getTree(this.state.items, indexes);
+    this.overlay = {
+      id: ++this.overlayId,
+      mode,
+      isNew,
+      data: cloneDeep(item),
+      rowId: isNew ? undefined : this.getEntryId(item),
+      parentId:
+        isNew && indexes[indexes.length - 1] === -1 && parent
+          ? this.getEntryId(parent)
+          : undefined,
+      afterId: isNew && after ? this.getEntryId(after) : undefined
+    };
+    this.setState({overlay: this.overlay});
+  }
+
+  @autobind
+  private closeRowOverlay() {
+    this.pendingRowEdit++;
+    this.overlay = undefined;
+    if (this.mounted) this.setState({overlay: undefined});
+  }
+
+  private async saveRow(
+    item: TableDataItem,
+    indexes: number[],
+    isNew: boolean,
+    current: () => boolean = () => true
+  ) {
+    const {addApi, updateApi, data, env, translate: __} = this.props;
+    const confirmEventName = isNew ? 'addConfirm' : 'editConfirm';
+    let isPrevented = await this.dispatchEvent(confirmEventName, {
+      index: indexes[indexes.length - 1],
+      indexPath: indexes.join('.'),
+      item
+    });
+    if (!current() || isPrevented) {
+      return;
+    }
+
+    let remote: Payload | null = null;
+    let apiMsg = undefined;
+    if (isNew && isEffectiveApi(addApi, createObject(data, item))) {
+      remote = await env.fetcher(addApi, createObject(data, item));
+      apiMsg = (addApi as ApiObject)?.messages?.failed;
+    } else if (!isNew && isEffectiveApi(updateApi, createObject(data, item))) {
+      remote = await env.fetcher(updateApi, createObject(data, item));
+      apiMsg = (updateApi as ApiObject)?.messages?.failed;
+    }
+
+    if (!current()) return;
+    if (remote && !remote.ok) {
+      !((isNew ? addApi : updateApi) as ApiObject)?.silent &&
+        env.notify('error', apiMsg ?? (remote.msg || __('saveFailed')));
+      const failEventName = isNew ? 'addFail' : 'editFail';
+      this.dispatchEvent(failEventName, {
+        index: indexes[indexes.length - 1],
+        indexPath: indexes.join('.'),
+        item,
+        error: remote
+      });
+      return;
+    } else if (remote && remote.ok) {
+      item = {
+        ...(((isNew ? addApi : updateApi) as ApiObject).replaceData
+          ? {}
+          : item),
+        ...remote.data
+      };
+    }
+
+    return item;
+  }
+
+  private async submitRowOverlay(
+    overlay: RowEditOverlay,
+    values: TableDataItem
+  ) {
+    const current = () =>
+      this.mounted &&
+      this.overlay === overlay &&
+      !this.props.disabled &&
+      !this.props.static &&
+      !this.props.readOnly &&
+      !!this.getOverlayIndexes(overlay);
+    if (!current() || overlay.busy) return false;
+    overlay.busy = true;
+    this.forceUpdate();
+    try {
+      const indexes = this.getOverlayIndexes(overlay)!;
+      const item = await this.saveRow(
+        cloneDeep({...values}),
+        indexes,
+        overlay.isNew,
+        current
+      );
+      if (!item || !current()) return false;
+      Reflect.deleteProperty(item, PLACE_HOLDER);
+      const target = this.getOverlayIndexes(overlay)!;
+      const origin = this.state.items;
+      const items = spliceTree(origin, target, overlay.isNew ? 0 : 1, item);
+      if ((await this.dispatchEvent('change', {value: items})) || !current())
+        return false;
+      this.reUseRowId(
+        items,
+        origin,
+        overlay.isNew ? target.slice(0, -1) : target
+      );
+      this.overlay = undefined;
+      this.emittedValue = items;
+      this.setState(
+        {items, overlay: undefined, ...this.transformState(items)},
+        () => {
+          this.props.onChange?.(items);
+          this.dispatchEvent(overlay.isNew ? 'addSuccess' : 'editSuccess', {
+            index: target[target.length - 1],
+            indexPath: target.join('.'),
+            item
+          });
+        }
+      );
+    } catch (error) {
+      if (current()) {
+        this.props.env.notify(
+          'error',
+          error.message || this.props.translate('saveFailed')
+        );
+        this.dispatchEvent(overlay.isNew ? 'addFail' : 'editFail', {
+          item: values,
+          error
+        });
+      }
+    } finally {
+      overlay.busy = false;
+      if (current()) this.forceUpdate();
+    }
+    return false;
+  }
+
+  private renderRowOverlay() {
+    const overlay = this.state.overlay;
+    if (!overlay) return null;
+    const {render, translate: __} = this.props;
+    const config = overlay.isNew
+      ? overlay.mode === 'dialog'
+        ? this.props.addDialog
+        : this.props.addDrawer
+      : overlay.mode === 'dialog'
+      ? this.props.editDialog
+      : this.props.editDrawer;
+    const configured = overlay.isNew
+      ? this.props.addControls
+      : this.props.editControls;
+    const body =
+      configured !== undefined
+        ? configured
+        : (this.props.columns || []).flatMap(column => {
+            const quickEdit =
+              !overlay.isNew &&
+              Object.prototype.hasOwnProperty.call(column, 'quickEditOnUpdate')
+                ? column.quickEditOnUpdate
+                : column.quickEdit;
+            if (
+              !column.name ||
+              column.type === 'operation' ||
+              quickEdit === false
+            )
+              return [];
+            const quickEditConfig =
+              typeof quickEdit === 'object' && quickEdit !== null
+                ? quickEdit
+                : {};
+            return [
+              {
+                ...this.columnToQuickEdit(column),
+                ...quickEditConfig,
+                name: column.name,
+                label:
+                  'label' in quickEditConfig
+                    ? quickEditConfig.label
+                    : column.label
+              }
+            ];
+          });
+    return render(
+      'row-editor',
+      {
+        title: __(overlay.isNew ? 'Table.add' : 'Table.editRow'),
+        ...config,
+        type: overlay.mode,
+        body: {
+          type: 'form',
+          wrapWithPanel: false,
+          actions: [],
+          canAccessSuperData: false,
+          inheritData: false,
+          body,
+          data: overlay.data,
+          onSubmit: (values: TableDataItem) =>
+            this.submitRowOverlay(overlay, values)
+        },
+        actions: config?.actions ?? [
+          {
+            type: 'button',
+            actionType: overlay.mode === 'drawer' ? 'close' : 'cancel',
+            label: __('cancel')
+          },
+          {
+            type: 'button',
+            actionType: 'confirm',
+            label: __('confirm'),
+            primary: true,
+            disabled: !!overlay.busy
+          }
+        ]
+      },
+      {
+        key: overlay.id,
+        data: overlay.data,
+        show: true,
+        onClose: this.closeRowOverlay,
+        onConfirm: () => {}
       }
     );
   }
@@ -1290,7 +1630,10 @@ export default class FormTable<
       ? minLength < this.state.items.length
       : true;
 
-    if (this.props.needConfirm === false) {
+    if (
+      this.props.needConfirm === false &&
+      this.getRowEditMode(false) === 'inline'
+    ) {
       rowProps.quickEditEnabled = true;
       return rowProps;
     } else if (
@@ -1329,7 +1672,7 @@ export default class FormTable<
     const __ = this.props.translate;
     const needConfirm = this.props.needConfirm;
     const isStatic = this.props.static;
-    const disabled = this.props.disabled;
+    const disabled = this.props.disabled || this.props.readOnly;
 
     let btns = [];
     if (!isStatic && props.addable && props.showTableAddBtn !== false) {
@@ -1473,7 +1816,10 @@ export default class FormTable<
       });
     }
 
-    if (props.needConfirm === false) {
+    if (
+      props.needConfirm === false &&
+      this.getRowEditMode(false) === 'inline'
+    ) {
       columns = columns.map(column => {
         const quickEdit = column.quickEdit;
 
@@ -1989,8 +2335,8 @@ export default class FormTable<
   }
 
   computedAddBtnDisabled() {
-    const {disabled} = this.props;
-    return disabled || !!this.state.editIndex;
+    const {disabled, readOnly} = this.props;
+    return disabled || readOnly || !!this.state.editIndex || !!this.overlay;
   }
 
   filterItemIndex(index: number | string) {
@@ -2052,6 +2398,7 @@ export default class FormTable<
 
     return (
       <div className={cx('InputTable', className)}>
+        {this.renderRowOverlay()}
         {render(
           'body',
           {

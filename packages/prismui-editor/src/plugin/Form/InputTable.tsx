@@ -1180,6 +1180,17 @@ export class TableControlPlugin extends BasePlugin {
                 required: true
               }),
               getSchemaTpl('label'),
+              ...['addMode', 'editMode'].map((name, index) => ({
+                type: 'select',
+                name,
+                label: index === 0 ? '新增行方式' : '编辑行方式',
+                pipeIn: defaultValue('inline'),
+                options: [
+                  {label: '行内', value: 'inline'},
+                  {label: '对话框', value: 'dialog'},
+                  {label: '抽屉', value: 'drawer'}
+                ]
+              })),
               {
                 type: 'ae-switch-more',
                 name: 'needConfirm',

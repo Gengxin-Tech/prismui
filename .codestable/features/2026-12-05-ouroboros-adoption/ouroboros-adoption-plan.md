@@ -613,7 +613,7 @@ Ouroboros 的 cooperative rendering、lazy row、静态文本 cell 都有潜在�
 - [ ] 核心环境投影的配置边界、显式设备、语言组合及根/Service 统一入口。
 - [x] JSON 结构值编辑及 Editor 复用、类型、minimal 和编辑器插件。行为与浏览器已验证，进行完整表单回归。
 - [x] FormStore 与 Form renderer 外部错误来源管理，保留已有 setErrors 合同。覆盖嵌套来源隔离、动态字段、数据变化与提交状态。
-- [ ] InputTable overlay 编辑事务与纯规则，Dialog/Drawer 可分别实施。
+- [x] InputTable Dialog/Drawer 行编辑，复用列、quickEdit、API、Form 与既有事件。覆盖草稿隔离、确认取消、复制和子行、排序、重置及迟到请求。
 - [x] ModalStore thenable 的完成归属、关闭重开失效与错误处理。复用 request tracker，独立 schemaLoading 保留取消操作，Dialog/Drawer 公开入口覆盖失败重试和关闭重开。
 
 ### 需要先明确契约的候选
@@ -643,7 +643,7 @@ Ouroboros 的 cooperative rendering、lazy row、静态文本 cell 都有潜在�
 | 新动态 renderer | 复用既有 Service 请求、事件和刷新能力 | renderer 形态、来源属性、完成通知 |
 | env.schema | ID 默认请求与应用 schema 变换通过显式 env 注入 | 与 Service/schemaApi 和根投影的调用边界 |
 | env.modal.resolveUrl | 业务路由解析归宿主 | 动态内容生命周期与错误呈现 |
-| InputTable addMode/editMode 等 | 表单和弹窗命名优先复用已有同义属性 | 确认/即时编辑、显式空表单和远端保存的兼容 |
+| InputTable addMode/editMode 等 | 已实现并沿用同义属性 | 公共文档、类型、编辑器模式选项与行为测试已同步，待最终产物验收 |
 | 关系编辑配置 | 共享 valueField 和序列化，明确 value 与候选项归属 | 操作入口、完整输出及必要 API |
 | columnSettings | 复用原 Column、ColumnToggler 和 persistKey | 哪些 toolbar 参数已足够，固定/宽度差量如何配置 |
 | smartLayout、移动记录视图 | 先证明既有布局不足 | 真实差量及命名 |

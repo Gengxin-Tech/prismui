@@ -71,6 +71,7 @@ export interface DrawerState {
 }
 
 export default class Drawer extends React.Component<DrawerProps> {
+  isDead = false;
   static propsList: Array<string> = [
     'title',
     'size',
@@ -155,6 +156,7 @@ export default class Drawer extends React.Component<DrawerProps> {
   // }
 
   componentWillUnmount() {
+    this.isDead = true;
     if (isAlive(this.props.store)) {
       this.props.store.cancelSchema();
     }
@@ -802,6 +804,7 @@ export class DrawerRendererBase extends Drawer {
         )
       )
         .then(values => {
+          if (this.isDead || !isAlive(store)) return;
           if (
             (action.type === 'submit' ||
               action.actionType === 'submit' ||
@@ -817,6 +820,7 @@ export class DrawerRendererBase extends Drawer {
           store.markBusying(false);
         })
         .catch(reason => {
+          if (this.isDead || !isAlive(store)) return;
           store.updateMessage(reason.message, true);
           store.markBusying(false);
 
@@ -824,6 +828,7 @@ export class DrawerRendererBase extends Drawer {
           // if (reason.constructor?.name === ValidateError.name) {
           clearTimeout(this.clearErrorTimer);
           this.clearErrorTimer = setTimeout(() => {
+            if (this.isDead || !isAlive(store)) return;
             store.updateMessage('');
           }, 3000);
           // }

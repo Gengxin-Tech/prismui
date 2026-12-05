@@ -912,6 +912,7 @@ export class DialogRendererBase extends Dialog {
         )
       )
         .then(values => {
+          if (this.isDead || !isAlive(store)) return;
           if (
             (action.type === 'submit' ||
               action.actionType === 'submit' ||

@@ -1120,11 +1120,48 @@ order: 54
 }
 ```
 
+## 弹窗行编辑
+
+设置 `addMode` 和 `editMode` 可分别选择 `inline`、`dialog` 或 `drawer`，默认使用行内编辑。弹窗模式在确认前保留独立草稿，取消时丢弃。显式选择弹窗模式后，每次新增或编辑都需要确认，`needConfirm` 继续控制行内模式。
+
+```schema: scope="body"
+{
+  "type": "form",
+  "data": {"rows": [{"name": "示例", "count": 1}]},
+  "body": [{
+    "type": "input-table",
+    "name": "rows",
+    "addable": true,
+    "editable": true,
+    "addMode": "dialog",
+    "editMode": "drawer",
+    "addDialog": {"title": "新增条目", "size": "md"},
+    "editDrawer": {"title": "编辑条目", "position": "right"},
+    "columns": [
+      {"name": "name", "label": "名称", "quickEdit": {"type": "input-text", "required": true}},
+      {"name": "count", "label": "数量", "quickEdit": {"type": "input-number", "min": 0}}
+    ]
+  }]
+}
+```
+
+未配置 `addControls` 或 `editControls` 时，表单从有 `name` 的列派生，并复用 `quickEdit`。编辑时优先使用 `quickEditOnUpdate`。操作列和对应 quickEdit 为 `false` 的列会被排除。自定义字段可通过 `addControls`、`editControls` 提供，显式空数组表示空表单。
+
+`addDialog`、`editDialog`、`addDrawer`、`editDrawer` 复用对应弹窗的标题、尺寸、方位和 footer actions，表单 body 由 InputTable 提供。`actions: []` 隐藏默认按钮。自定义动作使用 `confirm` 提交，Dialog 使用 `cancel` 取消，Drawer 使用 `close` 取消。
+
+确认后先校验表单，再触发 `addConfirm` 或 `editConfirm`，然后调用 `addApi` 或 `updateApi`。API 失败会保留草稿，成功时按原有 `replaceData` 规则合并返回值，触发 `change` 并一次写回，最后触发成功事件。复制使用新增模式，子行新增保留 scaffold 中的 `parent` 数据域。带 payload 或 addApi 的已有直接新增动作沿用其原行为。
+
+父表单重置、外部 value 替换、目标行删除或组件卸载会使当前事务失效，迟到的保存结果会被忽略。编辑期间提交父表单会显示正在编辑的校验提示。异步请求已发出后的服务端结果由宿主 API 处理。
+
 ## 属性表
 
 | 属性名                       | 类型                                      | 默认值          | 说明                                                                                                 |
 | ---------------------------- | ----------------------------------------- | --------------- | ---------------------------------------------------------------------------------------------------- |
 | type                         | `string`                                  | `"input-table"` | 指定为 Table 渲染器                                                                                  |
+| addMode / editMode | `'inline' \| 'dialog' \| 'drawer'` | `inline` | 新增、编辑行的呈现方式 |
+| addControls / editControls | SchemaCollection | 从列派生 | 弹窗表单字段，显式 [] 表示空表单 |
+| addDialog / editDialog | Dialog 配置对象 | - | 新增、编辑的对话框配置 |
+| addDrawer / editDrawer | Drawer 配置对象 | - | 新增、编辑的抽屉配置 |
 | addable                      | `boolean` \| `string`                     | `false`         | 是否可增加一行，支持数据映射                                                                         |
 | copyable                     | `boolean` \| `string`                     | `false`         | 是否可复制一行，支持数据映射                                                                         |
 | copyData                     | `PlainObject`                             |                 | 控制复制时的数据映射，不配置时复制整行数据                                                           |

@@ -151,7 +151,7 @@ Schema 节点的 `type` 选择 renderer，交互模式使用所属组件的模�
 
 actionType 表示动作语义，type: 'button' 表示动作的渲染器。Dialog/Drawer 的操作栏使用 actions，拟扩充的 InputTable 行操作使用 operationButtons。Operation、dropdown-button 和 button-toolbar 已有 buttons，继续遵循各自作用域。新增组件应先复用相同语义的既有容器名称。
 
-input-table 的行呈现使用拟扩充的 addMode/editMode，表单字段复用 addControls/editControls，弹窗配置复用 addDialog/editDialog。目标组件的支持仍为 Proposed，操作按钮按生命周期分组。
+input-table 的行呈现使用 addMode/editMode，表单字段复用 addControls/editControls，弹窗配置复用 addDialog/editDialog。行编辑已实现待发布，操作按钮分组仍为 Proposed。
 
 ```json
 {
@@ -227,7 +227,7 @@ input-table 的行呈现使用拟扩充的 addMode/editMode，表单字段复用
 | `autoFillHeight`    | `boolean`/配置对象                                             | `false` 或由 renderer 默认策略决定 | Table、InputTable、布局容器              | Stable   | 让内容填充可用高度；由现有布局能力实现                                             |
 | `lazyRenderAfter`   | `number`                                                       | Table/Table2 默认为 `100`          | Table、Table2                            | Stable   | 超过阈值后延迟渲染；与虚拟列表的 `virtualThreshold` 分开                           |
 | `addButtonPosition` | `'top-left' \| 'top-right' \| 'bottom-left' \| 'bottom-right'` | 由 InputTable 默认值决定           | InputTable                               | Proposed | 新增行按钮的位置                                                                   |
-| `lazySchema` | `(props) => SchemaCollection \| Promise<SchemaCollection>` | 无 | Dialog、Drawer framework props | Stable（同步）/Proposed（异步） | 复用现有同步回调，拟扩充异步结果，外部来源使用 url/schemaId |
+| `lazySchema` | `(props) => SchemaCollection \| PromiseLike<SchemaCollection>` | 无 | Dialog、Drawer framework props | Proposed（异步已实现待发布） | 复用现有同步回调，拟扩充异步结果，外部来源使用 url/schemaId |
 
 ### 显示与交互能力
 
@@ -303,14 +303,14 @@ input-table 的行呈现使用拟扩充的 addMode/editMode，表单字段复用
 | `operationButtons`         | 对象                               | 由生命周期分组         | InputTable                     | Proposed | 操作按钮；可分为 `default`、`adding`、`editing`           |
 | `wrapWithPanel`            | `boolean`                          | 由 Form renderer 决定  | Form、Dialog、Drawer 中的 Form | Stable   | 是否由 Form 自己包裹 Panel；弹窗表单通常由外层处理        |
 | `submitText`               | `string`/`false`                   | 由 Form 默认值决定     | Form、Dialog、Drawer 中的 Form | Stable   | Form 自带提交按钮文本；弹窗 footer actions 归外层统一生成 |
-| `addMode`                  | `'inline' \| 'dialog' \| 'drawer'` | `inline`               | framework InputTable                     | Proposed | 新增行的编辑呈现模式，采用直接属性 |
-| `editMode`                 | `'inline' \| 'dialog' \| 'drawer'` | `inline`               | framework InputTable                     | Proposed | 编辑行的编辑呈现模式，采用直接属性 |
-| `addControls` | Schema 数组 | 未声明时由列派生，空数组表示空表单 | InputTable | Proposed | 复用选项新增的字段名称 |
-| `editControls` | Schema 数组 | 未声明时由可编辑列派生，空数组表示空表单 | InputTable | Proposed | 复用选项编辑的字段名称 |
-| `addDialog` | Dialog 配置对象 | 无 | addMode=dialog | Proposed（InputTable） | 复用选项新增弹窗名称 |
-| `editDialog` | Dialog 配置对象 | 无 | editMode=dialog | Proposed（InputTable） | 复用选项编辑弹窗名称 |
-| `addDrawer` | Drawer 配置对象 | 无 | addMode=drawer | Proposed | 新增行抽屉配置 |
-| `editDrawer` | Drawer 配置对象 | 无 | editMode=drawer | Proposed | 编辑行抽屉配置 |
+| `addMode`                  | `'inline' \| 'dialog' \| 'drawer'` | `inline`               | framework InputTable                     | Proposed（已实现待发布） | 新增行的编辑呈现模式，采用直接属性 |
+| `editMode`                 | `'inline' \| 'dialog' \| 'drawer'` | `inline`               | framework InputTable                     | Proposed（已实现待发布） | 编辑行的编辑呈现模式，采用直接属性 |
+| `addControls` | Schema 数组 | 未声明时由列派生，空数组表示空表单 | InputTable | Proposed（已实现待发布） | 复用选项新增的字段名称 |
+| `editControls` | Schema 数组 | 未声明时由可编辑列派生，空数组表示空表单 | InputTable | Proposed（已实现待发布） | 复用选项编辑的字段名称 |
+| `addDialog` | Dialog 配置对象 | 无 | addMode=dialog | Proposed（已实现待发布） | 复用选项新增弹窗名称 |
+| `editDialog` | Dialog 配置对象 | 无 | editMode=dialog | Proposed（已实现待发布） | 复用选项编辑弹窗名称 |
+| `addDrawer` | Drawer 配置对象 | 无 | addMode=drawer | Proposed（已实现待发布） | 新增行抽屉配置 |
+| `editDrawer` | Drawer 配置对象 | 无 | editMode=drawer | Proposed（已实现待发布） | 编辑行抽屉配置 |
 | `operationButtons.default` | `Schema[]`                         | 未配置时使用内置操作   | InputTable                     | Proposed | 非编辑状态的操作按钮                                      |
 | `operationButtons.adding`  | `Schema[]`                         | 未配置时使用内置操作   | InputTable                     | Proposed | 新增状态的操作按钮                                        |
 | `operationButtons.editing` | `Schema[]`                         | 未配置时使用内置操作   | InputTable                     | Proposed | 编辑状态的操作按钮                                        |
@@ -355,7 +355,7 @@ input-table 的行呈现使用拟扩充的 addMode/editMode，表单字段复用
 | `env.schema` | SchemaRuntimeConfig | 无 | 环境配置 | Proposed | ID 请求与应用 schema 变换 |
 | `env.schema.api`           | `Api`                                                                | 使用 `schemaId` 时与 `loader` 互斥且必须二选一；无 `schemaId` 时可省略 | 环境配置           | Proposed | 通过 `${schemaId}` 映射标识；使用标准 AMIS `Payload.data` 响应 |
 | `env.schema.loader`        | `(schemaId, context) => Promise<SchemaCollection>`                   | 使用 `schemaId` 时与 `api` 互斥且必须二选一；无 `schemaId` 时可省略    | 环境配置           | Proposed | 完全接管 schemaId 的请求协议和响应提取                         |
-| `env.schema.resolver`      | `(schema, context) => SchemaCollection \| Promise<SchemaCollection>` | 无                                                                     | 环境配置           | Proposed | 应用级 schema 业务转换                                         |
+| `env.schema.resolver`      | `(schema, context) => SchemaCollection \| PromiseLike<SchemaCollection>` | 无                                                                     | 环境配置           | Proposed | 应用级 schema 业务转换                                         |
 | `env.schema.api.cache` | number | 默认不启用 | 拟扩充 env.schema 内的标准 Api | Proposed，Api.cache 已有 | 单位毫秒，共享缓存需满足身份与消费者隔离 |
 | `env.modal`                | `ModalRuntimeConfig`                                                 | 无                                                                     | 环境配置           | Proposed | Dialog/Drawer 外部 URL 的解析配置                              |
 | `env.modal.resolveUrl`     | `(request) => Promise<SchemaCollection>`                             | 配置 `url` 时必填；缺少时诊断并进入 `error`                            | 环境配置           | Proposed | 将 URL 解析为标准 schema 或已注册嵌入 renderer                 |
