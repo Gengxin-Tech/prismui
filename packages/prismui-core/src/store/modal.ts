@@ -1,6 +1,7 @@
 import {ServiceStore} from './service';
-import {types, SnapshotIn, Instance, isAlive} from 'mobx-state-tree';
+import {types, SnapshotIn, Instance, flow} from 'mobx-state-tree';
 import {createObject} from '../utils/helper';
+import {createRequestTracker} from './request';
 
 export const ModalStore = ServiceStore.named('ModalStore')
   .props({
@@ -9,6 +10,7 @@ export const ModalStore = ServiceStore.named('ModalStore')
     dragging: false,
     resizeCoord: 0,
     schema: types.frozen(),
+    schemaLoading: false,
     isFullscreen: false
   })
   .views(self => {
@@ -22,8 +24,45 @@ export const ModalStore = ServiceStore.named('ModalStore')
     };
   })
   .actions(self => {
+    const schemas = createRequestTracker(self, () => {
+      self.schemaLoading = false;
+    });
+
+    function cancelSchema() {
+      schemas.invalidate('schema');
+      self.schemaLoading = false;
+    }
+
+    const loadSchema = flow(function* (schema: PromiseLike<any>) {
+      const request = schemas.start('schema');
+      self.schema = undefined;
+      self.schemaLoading = true;
+      self.clearMessage();
+      try {
+        const value = yield Promise.resolve(schema);
+        if (schemas.isCurrent(request)) {
+          self.schema = value;
+        }
+      } catch (error) {
+        if (schemas.isCurrent(request)) {
+          self.updateMessage(
+            error instanceof Error ? error.message : String(error),
+            true
+          );
+        }
+      } finally {
+        if (schemas.finish(request)) {
+          self.schemaLoading = false;
+        }
+      }
+    });
+
     return {
+      cancelSchema,
       setEntered(value: boolean) {
+        if (!value) {
+          cancelSchema();
+        }
         self.entered = value;
       },
       setDragging(value: boolean) {
@@ -33,6 +72,7 @@ export const ModalStore = ServiceStore.named('ModalStore')
         self.form = obj;
       },
       reset() {
+        cancelSchema();
         self.form = {};
         self.reInitData({}, true);
       },
@@ -42,14 +82,14 @@ export const ModalStore = ServiceStore.named('ModalStore')
       },
 
       setSchema(schema: any) {
-        if (schema && schema.then) {
-          schema.then(
-            (value: any) => isAlive(self) && (self as any).setSchema(value)
-          );
-          return;
+        if (schema && typeof schema.then === 'function') {
+          return loadSchema(schema);
         }
 
+        cancelSchema();
+        self.clearMessage();
         self.schema = schema;
+        return undefined;
       },
       setFullScreen(isFullscreen: boolean = false) {
         self.isFullscreen = isFullscreen;

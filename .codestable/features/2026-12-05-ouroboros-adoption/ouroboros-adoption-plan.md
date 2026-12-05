@@ -614,7 +614,7 @@ Ouroboros 的 cooperative rendering、lazy row、静态文本 cell 都有潜在�
 - [ ] JSON 结构值编辑，确定新 renderer 或 Editor 扩展形态后实现。
 - [ ] FormStore 外部错误来源管理，保留已有 setErrors 合同。
 - [ ] InputTable overlay 编辑事务与纯规则，Dialog/Drawer 可分别实施。
-- [ ] ModalStore thenable 的完成归属、关闭重开失效与错误处理。
+- [x] ModalStore thenable 的完成归属、关闭重开失效与错误处理。复用 request tracker，独立 schemaLoading 保留取消操作，Dialog/Drawer 公开入口覆盖失败重试和关闭重开。
 
 ### 需要先明确契约的候选
 

@@ -59,7 +59,9 @@ export interface DialogProps
   store: IModalStore;
   show?: boolean;
   lazyRender?: boolean;
-  lazySchema?: (props: DialogProps) => AMISSchemaCollection;
+  lazySchema?: (
+    props: DialogProps
+  ) => AMISSchemaCollection | PromiseLike<AMISSchemaCollection>;
   wrapperComponent: React.ElementType;
 }
 
@@ -126,7 +128,7 @@ export default class Dialog extends React.Component<DialogProps> {
 
     const store = props.store;
     this.reaction = reaction(
-      () => `${store.loading}${store.error}`,
+      () => `${store.loading}${store.schemaLoading}${store.error}`,
       () => this.forceUpdate()
     );
   }
@@ -144,8 +146,25 @@ export default class Dialog extends React.Component<DialogProps> {
   // }
 
   componentWillUnmount() {
+    if (isAlive(this.props.store)) {
+      this.props.store.cancelSchema();
+    }
     this.reaction && this.reaction();
     this.isDead = true;
+  }
+
+  componentDidUpdate(prevProps: DialogProps) {
+    const {show, lazySchema, store} = this.props;
+    if (prevProps.show && !show) {
+      store.cancelSchema();
+    } else if (
+      prevProps.show &&
+      show &&
+      lazySchema !== prevProps.lazySchema &&
+      typeof lazySchema === 'function'
+    ) {
+      store.setSchema(lazySchema(this.props));
+    }
   }
 
   buildActions(): Array<AMISButtonSchema> {
@@ -482,7 +501,11 @@ export default class Dialog extends React.Component<DialogProps> {
                   )
                 : undefined,
             key,
-            disabled: action.disabled || store.loading || !show
+            disabled:
+              action.disabled ||
+              store.loading ||
+              !show ||
+              (store.schemaLoading && action.actionType === 'confirm')
           })
         )}
       </div>
@@ -705,7 +728,7 @@ export default class Dialog extends React.Component<DialogProps> {
             })
           : null}
 
-        {(!store.entered && lazyRender) || (lazySchema && !body) ? (
+        {(!store.entered && lazyRender) || store.schemaLoading ? (
           <div
             className={cx(
               'Modal-body',
@@ -768,7 +791,9 @@ export default class Dialog extends React.Component<DialogProps> {
           </div>
         ) : null}
 
-        {body ? this.renderFooter() : null}
+        {body || store.schemaLoading || store.error
+          ? this.renderFooter()
+          : null}
 
         {body
           ? render(

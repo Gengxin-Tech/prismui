@@ -10,6 +10,8 @@ order: 41
 
 Dialog 弹框 主要由 [Action](./action) 触发，主要展示一个对话框以供用户操作。
 
+JavaScript/SDK 可通过 `lazySchema(props)` 延迟提供内容，返回同步配置或 `PromiseLike`。异步加载时显示加载状态并保留取消操作，确认按钮在内容就绪后启用。关闭、卸载、重置或替换加载函数后，旧结果会失效。加载失败通过弹窗错误信息展示，更换加载函数或重新打开可重试。
+
 ## 基本用法
 
 ```schema: scope="body"

@@ -55,7 +55,9 @@ export interface DrawerProps
   ) => void;
   children?: React.ReactNode | ((props?: any) => React.ReactNode);
   wrapperComponent: React.ElementType;
-  lazySchema?: (props: DrawerProps) => AMISSchemaCollection;
+  lazySchema?: (
+    props: DrawerProps
+  ) => AMISSchemaCollection | PromiseLike<AMISSchemaCollection>;
   store: IModalStore;
   show?: boolean;
   drawerContainer?: () => HTMLElement;
@@ -137,7 +139,7 @@ export default class Drawer extends React.Component<DrawerProps> {
 
     const store = props.store;
     this.reaction = reaction(
-      () => `${store.loading}${store.error}`,
+      () => `${store.loading}${store.schemaLoading}${store.error}`,
       () => this.forceUpdate()
     );
   }
@@ -153,8 +155,25 @@ export default class Drawer extends React.Component<DrawerProps> {
   // }
 
   componentWillUnmount() {
+    if (isAlive(this.props.store)) {
+      this.props.store.cancelSchema();
+    }
     this.reaction && this.reaction();
     clearTimeout(this.clearErrorTimer);
+  }
+
+  componentDidUpdate(prevProps: DrawerProps) {
+    const {show, lazySchema, store} = this.props;
+    if (prevProps.show && !show) {
+      store.cancelSchema();
+    } else if (
+      prevProps.show &&
+      show &&
+      lazySchema !== prevProps.lazySchema &&
+      typeof lazySchema === 'function'
+    ) {
+      store.setSchema(lazySchema(this.props));
+    }
   }
 
   buildActions(): Array<AMISButtonSchema> {
@@ -445,7 +464,10 @@ export default class Drawer extends React.Component<DrawerProps> {
             btnDisabled: store.loading,
             data: store.formData,
             key,
-            disabled: action.disabled || store.loading
+            disabled:
+              action.disabled ||
+              store.loading ||
+              (store.schemaLoading && action.actionType === 'confirm')
           })
         )}
       </div>
@@ -602,7 +624,7 @@ export default class Drawer extends React.Component<DrawerProps> {
           </div>
         ) : null}
 
-        {!store.entered ? (
+        {!store.entered || store.schemaLoading ? (
           <div
             className={cx(
               'Drawer-body',
