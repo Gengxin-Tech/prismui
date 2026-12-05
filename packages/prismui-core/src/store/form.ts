@@ -527,10 +527,23 @@ export const FormStore = ServiceStore.named('FormStore')
       }
     });
 
-    function setFormItemErrors(errors: FormErrors, tag = 'remote') {
+    function setFormItemErrors(
+      errors: FormErrors | string | ReadonlyArray<string>,
+      tag = 'remote'
+    ) {
+      if (typeof errors === 'string') {
+        setRestError([errors]);
+        return;
+      }
+      if (Array.isArray(errors)) {
+        setRestError(errors.slice());
+        return;
+      }
+      // Array.isArray does not exclude readonly arrays from the remaining type.
+      const fieldErrors = errors as FormErrors;
       const unmatched: string[] = [];
-      Object.keys(errors).forEach((key: string) => {
-        const messages = errors[key];
+      Object.keys(fieldErrors).forEach((key: string) => {
+        const messages = fieldErrors[key];
         const item = self.getItemById(key);
         const items = self.getItemsByName(key);
 

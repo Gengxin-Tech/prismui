@@ -96,7 +96,7 @@ export interface fetcherResult {
     status: number;
     msg: string;
     msgTimeout?: number;
-    errors?: FormErrors;
+    errors?: unknown;
     type?: string;
     [propName: string]: any; // 为了兼容其他返回格式
   };
@@ -123,7 +123,7 @@ export interface Payload {
   msgTimeout?: number;
   data: any;
   status: number;
-  errors?: FormErrors;
+  errors?: FormErrors | string | ReadonlyArray<string>;
 }
 
 export interface Schema extends AMISSchemaBase {

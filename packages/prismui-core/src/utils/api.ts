@@ -4,6 +4,8 @@ import {
   ApiObject,
   EventTrack,
   fetcherResult,
+  FormErrorMessage,
+  FormErrors,
   Payload,
   RequestAdaptor,
   ResponseAdaptor
@@ -421,6 +423,30 @@ export function callStrFunction(
   }
 }
 
+function isFormErrorMessage(value: unknown): value is FormErrorMessage {
+  return (
+    typeof value === 'string' ||
+    (typeof value === 'object' &&
+      value !== null &&
+      'msg' in value &&
+      typeof value.msg === 'string' &&
+      (!('rule' in value) ||
+        value.rule === undefined ||
+        typeof value.rule === 'string'))
+  );
+}
+
+function isFormErrors(value: unknown): value is FormErrors {
+  return (
+    isPlainObject(value) &&
+    Object.values(value as object).every((messages: unknown) =>
+      Array.isArray(messages)
+        ? messages.every(isFormErrorMessage)
+        : isFormErrorMessage(messages)
+    )
+  );
+}
+
 export function responseAdaptor(ret: fetcherResult, api: ApiObject) {
   let data = ret.data;
   let hasStatusField = true;
@@ -506,7 +532,15 @@ export function responseAdaptor(ret: fetcherResult, api: ApiObject) {
   }
 
   if (payload.status == 422) {
-    payload.errors = data.errors;
+    const errors = data.errors;
+    if (
+      typeof errors === 'string' ||
+      (Array.isArray(errors) &&
+        errors.every(message => typeof message === 'string')) ||
+      isFormErrors(errors)
+    ) {
+      payload.errors = errors;
+    }
   }
 
   debug('api', 'response', payload);

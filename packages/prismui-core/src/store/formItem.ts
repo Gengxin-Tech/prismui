@@ -562,7 +562,7 @@ export const FormItemStore = StoreNode.named('FormItemStore')
             );
             if (!current()) return false;
 
-            if (!json.ok && json.status === 422 && json.errors) {
+            if (!json.ok && json.status === 422) {
               addError(
                 String(
                   (self.validateApi as ApiObject)?.messages?.failed ??
