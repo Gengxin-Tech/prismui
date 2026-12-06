@@ -7,7 +7,13 @@ import {
   waitFor,
   within
 } from '@testing-library/react';
-import {clearStoresCache, render as renderSchema} from '../../../src';
+import {
+  clearStoresCache,
+  registerRenderer,
+  resolveRenderer,
+  render as renderSchema
+} from '../../../src';
+import '../../../src/renderers/Form/Picker';
 import {makeEnv} from '../../helper';
 
 const rows = [
@@ -185,6 +191,75 @@ test('quickEditOnUpdate false omits the column while configured controls take pr
   expect(within(dialog).getByRole('textbox')).toBeTruthy();
   expect(within(dialog).getByText('Custom')).toBeTruthy();
 });
+
+test.each(['add', 'edit'])(
+  '%s derives a picker column as a picker control',
+  async operation => {
+    setup({
+      columns: [
+        {
+          name: 'picker',
+          type: 'picker',
+          label: 'Picker',
+          quickEdit: {source: '/api/options'}
+        }
+      ]
+    });
+    const dialog = await (operation === 'add' ? add() : edit());
+    expect(dialog.querySelector('.prismui-PickerControl')).toBeTruthy();
+  }
+);
+
+test('an explicit quickEdit type overrides the picker column type', async () => {
+  setup({
+    columns: [
+      {
+        name: 'picker',
+        type: 'picker',
+        label: 'Picker',
+        quickEdit: {type: 'input-text'}
+      }
+    ]
+  });
+  const dialog = await add();
+  expect(dialog.querySelector('.prismui-PickerControl')).toBeNull();
+  expect(within(dialog).getByRole('textbox')).toBeTruthy();
+});
+
+test.each(['add', 'edit'])(
+  '%s preserves a picker whose renderer name differs from its type',
+  async operation => {
+    const picker = resolveRenderer('', {type: 'picker'})!;
+    const originalName = picker.name;
+    registerRenderer({
+      ...picker,
+      name: 'CustomPicker',
+      component: picker.Renderer,
+      override: true
+    });
+    try {
+      setup({
+        columns: [
+          {
+            name: 'picker',
+            type: 'picker',
+            label: 'Picker',
+            quickEdit: {source: '/api/options'}
+          }
+        ]
+      });
+      const dialog = await (operation === 'add' ? add() : edit());
+      expect(dialog.querySelector('.prismui-PickerControl')).toBeTruthy();
+    } finally {
+      registerRenderer({
+        ...picker,
+        name: originalName,
+        component: picker.Renderer,
+        override: true
+      });
+    }
+  }
+);
 
 test('explicit overlay mode still confirms when needConfirm is false', async () => {
   const {onSubmit} = setup({needConfirm: false});

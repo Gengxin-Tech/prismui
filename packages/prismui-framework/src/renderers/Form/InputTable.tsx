@@ -23,7 +23,7 @@ import {
   isExpression,
   isPureVariable,
   resolveVariableAndFilter,
-  getRendererByName,
+  resolveRenderer,
   resolveEventData,
   ListenerAction,
   evalExpressionWithConditionBuilderAsync,
@@ -1860,7 +1860,7 @@ export default class FormTable<
             ? column.quickEditOnUpdate
             : column.quickEdit;
 
-        const render = getRendererByName(column?.type);
+        const render = resolveRenderer(column.type || '', column);
 
         return {
           ...(quickEdit === false
@@ -2007,7 +2007,7 @@ export default class FormTable<
         });
     } else {
       columns = columns.map(column => {
-        const render = getRendererByName(column?.type);
+        const render = resolveRenderer(column.type || '', column);
         if (!!render?.isFormItem) {
           return {
             ...column,
@@ -2119,7 +2119,7 @@ export default class FormTable<
     };
 
     if (
-      getRendererByName(column?.type)?.isFormItem ||
+      resolveRenderer(column.type || '', column)?.isFormItem ||
       ~['group'].indexOf(column.type)
     ) {
       return {
