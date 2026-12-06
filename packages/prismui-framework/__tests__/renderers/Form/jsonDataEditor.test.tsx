@@ -1,6 +1,12 @@
 import React from 'react';
 import {act, fireEvent, render, screen, waitFor} from '@testing-library/react';
-import {clearStoresCache, render as renderSchema} from '../../../src';
+import {
+  clearStoresCache,
+  registerFormItem,
+  unRegisterRenderer,
+  render as renderSchema
+} from '../../../src';
+import JsonDataEditorControl from '../../../src/renderers/Form/JsonDataEditor';
 import {
   setupIntersectionMocking,
   resetIntersectionMocking
@@ -79,6 +85,45 @@ it('keeps invalid syntax as a draft and blocks submission', async () => {
   fireEvent.click(screen.getByRole('button', {name: 'Submit'}));
   await waitFor(() => expect(onSubmit).toHaveBeenCalled());
   expect(onSubmit.mock.calls[0][0].json).toEqual({fixed: true});
+});
+
+it('awaits diagnostics from a derived JSON control and preserves base validation', async () => {
+  const diagnose = jest.fn().mockResolvedValue('Host code error');
+  class DiagnosedJsonControl extends JsonDataEditorControl {
+    async validate(): Promise<string> {
+      return (await super.validate()) || diagnose();
+    }
+  }
+  const renderer = registerFormItem({
+    type: 'diagnosed-json-test',
+    component: DiagnosedJsonControl
+  });
+  try {
+    const {onSubmit} = setup({type: 'diagnosed-json-test'});
+    fireEvent.click(screen.getByRole('button', {name: 'Submit'}));
+    await waitFor(() =>
+      expect(screen.getAllByText('Host code error').length).toBeGreaterThan(0)
+    );
+    expect(onSubmit).not.toHaveBeenCalled();
+
+    await change('{invalid');
+    diagnose.mockClear();
+    fireEvent.click(screen.getByRole('button', {name: 'Submit'}));
+    await waitFor(() =>
+      expect(screen.getAllByText('JSON 格式错误').length).toBeGreaterThan(0)
+    );
+    expect(diagnose).not.toHaveBeenCalled();
+    expect(onSubmit).not.toHaveBeenCalled();
+
+    diagnose.mockResolvedValue('');
+    await change('{"fixed":true}');
+    fireEvent.click(screen.getByRole('button', {name: 'Submit'}));
+    await waitFor(() => expect(onSubmit).toHaveBeenCalled());
+    expect(diagnose).toHaveBeenCalled();
+    expect(onSubmit.mock.calls[0][0].json).toEqual({fixed: true});
+  } finally {
+    unRegisterRenderer(renderer);
+  }
 });
 
 it('rejects prohibited types before changing the form value', async () => {

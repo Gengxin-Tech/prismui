@@ -150,7 +150,7 @@ export default class JsonDataEditorControl extends EditorControl {
       : {error: this.props.translate('JsonDataEditor.typeError')};
   }
 
-  validate() {
+  validate(): string | Promise<string> {
     return this.parse(this.getEditorValue()).error || '';
   }
 

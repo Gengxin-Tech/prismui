@@ -192,8 +192,16 @@ export {
 
 // New schema contracts must remain available from installed package declarations.
 import type {AMISInputTableSchema} from 'prismui-framework/lib/renderers/Form/InputTable';
-import type {AMISJsonDataEditorSchema} from 'prismui-framework/lib/renderers/Form/JsonDataEditor';
+import JsonDataEditorControl, {
+  AMISJsonDataEditorSchema
+} from 'prismui-framework/lib/renderers/Form/JsonDataEditor';
 import {projectSchema} from 'prismui-core';
+
+export class AsyncJsonDataEditor extends JsonDataEditorControl {
+  async validate(): Promise<string> {
+    return await super.validate();
+  }
+}
 
 export const rowEditorSchema: AMISInputTableSchema = {
   type: 'input-table',
