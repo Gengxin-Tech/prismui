@@ -151,7 +151,7 @@ Schema 节点的 `type` 选择 renderer，交互模式使用所属组件的模�
 
 actionType 表示动作语义，type: 'button' 表示动作的渲染器。Dialog/Drawer 的操作栏使用 actions，拟扩充的 InputTable 行操作使用 operationButtons。Operation、dropdown-button 和 button-toolbar 已有 buttons，继续遵循各自作用域。新增组件应先复用相同语义的既有容器名称。
 
-input-table 的行呈现使用 addMode/editMode，表单字段复用 addControls/editControls，弹窗配置复用 addDialog/editDialog。行编辑已实现待发布，操作按钮分组仍为 Proposed。
+input-table 的行呈现使用 addMode/editMode，表单字段复用 addControls/editControls，弹窗配置复用 addDialog/editDialog。行编辑自 7.1.0 支持，操作按钮分组仍为 Proposed。
 
 ```json
 {
@@ -206,9 +206,9 @@ input-table 的行呈现使用 addMode/editMode，表单字段复用 addControls
 | `env.isMobile` | `() => boolean` | 由宿主提供或使用当前默认检测 | 根渲染环境 | Stable | 设备投影的环境来源，显式环境优先于视口回退 |
 | `useMobileUI` | `boolean` | 使用当前 env 默认值 | 输入控件外观 | Stable | 控制移动端原生控件外观，与设备 schema 投影分别处理 |
 | `mobile` | schema 覆写对象 | 无 | 已声明的配置位置 | Stable | 移动端配置覆写，业务 data/value 中同名字段保留原意 |
-| `pc` | schema 覆写对象 | 无 | 已声明的配置位置 | Proposed（已实现待发布） | 桌面端配置覆写，env.isMobile 返回 false 时选中 |
+| `pc` | schema 覆写对象 | 无 | 已声明的配置位置 | Stable（7.1.0） | 桌面端配置覆写，env.isMobile 返回 false 时选中 |
 
-配置边界、显式设备优先级及组合投影修正已实现待发布，详见“设备与语言投影的扩充合同”。
+配置边界、显式设备优先级及组合投影修正自 7.1.0 生效，详见“设备与语言投影的扩充合同”。
 
 ### 渲染方式、模式与尺寸
 
@@ -228,7 +228,7 @@ input-table 的行呈现使用 addMode/editMode，表单字段复用 addControls
 | `autoFillHeight`    | `boolean`/配置对象                                             | `false` 或由 renderer 默认策略决定 | Table、InputTable、布局容器              | Stable   | 让内容填充可用高度；由现有布局能力实现                                             |
 | `lazyRenderAfter`   | `number`                                                       | Table/Table2 默认为 `100`          | Table、Table2                            | Stable   | 超过阈值后延迟渲染；与虚拟列表的 `virtualThreshold` 分开                           |
 | `addButtonPosition` | `'top-left' \| 'top-right' \| 'bottom-left' \| 'bottom-right'` | 由 InputTable 默认值决定           | InputTable                               | Proposed | 新增行按钮的位置                                                                   |
-| `lazySchema` | `(props) => SchemaCollection \| PromiseLike<SchemaCollection>` | 无 | Dialog、Drawer framework props | Stable（同步）/Proposed（异步已实现待发布） | 接纳同步及 PromiseLike 结果，关闭、替换和卸载使旧结果失效。url/schemaId 仍为独立提案 |
+| `lazySchema` | `(props) => SchemaCollection \| PromiseLike<SchemaCollection>` | 无 | Dialog、Drawer framework props | Stable（异步自 7.1.0 支持） | 接纳同步及 PromiseLike 结果，关闭、替换和卸载使旧结果失效。url/schemaId 仍为独立提案 |
 
 ### 显示与交互能力
 
@@ -272,8 +272,8 @@ input-table 的行呈现使用 addMode/editMode，表单字段复用 addControls
 | `extractValue` | boolean | 遵循所属控件默认值 | 选择器、Transfer 系列 | Stable | 按既有合同输出标量/值数组或完整选项对象 |
 | `joinValues` | boolean | 沿用所属控件默认值 | 选择器、Transfer 系列 | Stable | 多值连接为字符串，扩充能力保留原控件的输出合同 |
 | `delimiter`       | `string`                  | 由控件决定                 | `joinValues` 为真时；上述选择器均适用                       | Stable   | 多值字符串的分隔符；不新增 `separator`/`joiner`          |
-| `allowValueTypes` | `string[]`，兼容逗号字符串 | `['object']` | `json-data-editor` | Proposed（已实现待发布） | 允许输出的 JSON 类型，array 和 null 分别识别，非法草稿阻止提交 |
-| `jsonSchema` | JSON Schema 对象 | 无 | `json-data-editor` | Proposed（已实现待发布） | 提供编辑器提示与诊断，按当前 model 注册、更新和释放 |
+| `allowValueTypes` | `string[]`，兼容逗号字符串 | `['object']` | `json-data-editor` | Stable（7.1.0） | 允许输出的 JSON 类型，array 和 null 分别识别，非法草稿阻止提交 |
+| `jsonSchema` | JSON Schema 对象 | 无 | `json-data-editor` | Stable（7.1.0） | 提供编辑器提示与诊断，按当前 model 注册、更新和释放 |
 
 ### 值转换与自定义校验
 
@@ -281,10 +281,10 @@ input-table 的行呈现使用 addMode/editMode，表单字段复用 addControls
 
 | 属性 | 类型/取值 | 默认值或约束 | 适用范围 | 级别 | 说明 |
 | --- | --- | --- | --- | --- | --- |
-| `validations.notEquals` | 比较值或单参数数组 | false 关闭规则，比较 false 用 `[false]` | FormItem | Proposed（已实现待发布） | 比较语义沿用 equals，0/false 参与比较 |
-| `validations.notEqualsField` | 字段名 | 无 | FormItem | Proposed（已实现待发布） | 在当前数据域按字段名定位 |
-| `validations.notIn` | 字符串、列表表达式或位置参数数组 | 数组列表使用 `[[...]]` | FormItem | Proposed（已实现待发布） | 文本列表按分隔符拆分，数组保留元素类型 |
-| `validations.notMatchRegexp` | 字符串，JS props 可为 RegExp | 无 | FormItem | Proposed（已实现待发布） | 不匹配正则，重复验证保留输入正则状态，非法模式产生校验错误 |
+| `validations.notEquals` | 比较值或单参数数组 | false 关闭规则，比较 false 用 `[false]` | FormItem | Stable（7.1.0） | 比较语义沿用 equals，0/false 参与比较 |
+| `validations.notEqualsField` | 字段名 | 无 | FormItem | Stable（7.1.0） | 在当前数据域按字段名定位 |
+| `validations.notIn` | 字符串、列表表达式或位置参数数组 | 数组列表使用 `[[...]]` | FormItem | Stable（7.1.0） | 文本列表按分隔符拆分，数组保留元素类型 |
+| `validations.notMatchRegexp` | 字符串，JS props 可为 RegExp | 无 | FormItem | Stable（7.1.0） | 不匹配正则，重复验证保留输入正则状态，非法模式产生校验错误 |
 
 | 属性 | 类型/取值 | 默认值或约束 | 适用范围 | 级别 | 说明 |
 | --- | --- | --- | --- | --- | --- |
@@ -304,14 +304,14 @@ input-table 的行呈现使用 addMode/editMode，表单字段复用 addControls
 | `operationButtons`         | 对象                               | 由生命周期分组         | InputTable                     | Proposed | 操作按钮；可分为 `default`、`adding`、`editing`           |
 | `wrapWithPanel`            | `boolean`                          | 由 Form renderer 决定  | Form、Dialog、Drawer 中的 Form | Stable   | 是否由 Form 自己包裹 Panel；弹窗表单通常由外层处理        |
 | `submitText`               | `string`/`false`                   | 由 Form 默认值决定     | Form、Dialog、Drawer 中的 Form | Stable   | Form 自带提交按钮文本；弹窗 footer actions 归外层统一生成 |
-| `addMode`                  | `'inline' \| 'dialog' \| 'drawer'` | `inline`               | framework InputTable                     | Proposed（已实现待发布） | 新增行的编辑呈现模式，采用直接属性 |
-| `editMode`                 | `'inline' \| 'dialog' \| 'drawer'` | `inline`               | framework InputTable                     | Proposed（已实现待发布） | 编辑行的编辑呈现模式，采用直接属性 |
-| `addControls` | Schema 数组 | 未声明时由列派生，空数组表示空表单 | InputTable | Proposed（已实现待发布） | 复用选项新增的字段名称 |
-| `editControls` | Schema 数组 | 未声明时由可编辑列派生，空数组表示空表单 | InputTable | Proposed（已实现待发布） | 复用选项编辑的字段名称 |
-| `addDialog` | Dialog 配置对象 | 无 | addMode=dialog | Proposed（已实现待发布） | 复用选项新增弹窗名称 |
-| `editDialog` | Dialog 配置对象 | 无 | editMode=dialog | Proposed（已实现待发布） | 复用选项编辑弹窗名称 |
-| `addDrawer` | Drawer 配置对象 | 无 | addMode=drawer | Proposed（已实现待发布） | 新增行抽屉配置 |
-| `editDrawer` | Drawer 配置对象 | 无 | editMode=drawer | Proposed（已实现待发布） | 编辑行抽屉配置 |
+| `addMode`                  | `'inline' \| 'dialog' \| 'drawer'` | `inline`               | framework InputTable                     | Stable（7.1.0） | 新增行的编辑呈现模式，采用直接属性 |
+| `editMode`                 | `'inline' \| 'dialog' \| 'drawer'` | `inline`               | framework InputTable                     | Stable（7.1.0） | 编辑行的编辑呈现模式，采用直接属性 |
+| `addControls` | Schema 数组 | 未声明时由列派生，空数组表示空表单 | InputTable | Stable（7.1.0） | 复用选项新增的字段名称 |
+| `editControls` | Schema 数组 | 未声明时由可编辑列派生，空数组表示空表单 | InputTable | Stable（7.1.0） | 复用选项编辑的字段名称 |
+| `addDialog` | Dialog 配置对象 | 无 | addMode=dialog | Stable（7.1.0） | 复用选项新增弹窗名称 |
+| `editDialog` | Dialog 配置对象 | 无 | editMode=dialog | Stable（7.1.0） | 复用选项编辑弹窗名称 |
+| `addDrawer` | Drawer 配置对象 | 无 | addMode=drawer | Stable（7.1.0） | 新增行抽屉配置 |
+| `editDrawer` | Drawer 配置对象 | 无 | editMode=drawer | Stable（7.1.0） | 编辑行抽屉配置 |
 | `operationButtons.default` | `Schema[]`                         | 未配置时使用内置操作   | InputTable                     | Proposed | 非编辑状态的操作按钮                                      |
 | `operationButtons.adding`  | `Schema[]`                         | 未配置时使用内置操作   | InputTable                     | Proposed | 新增状态的操作按钮                                        |
 | `operationButtons.editing` | `Schema[]`                         | 未配置时使用内置操作   | InputTable                     | Proposed | 编辑状态的操作按钮                                        |
@@ -404,10 +404,10 @@ input-table 的行呈现使用 addMode/editMode，表单字段复用 addControls
 | 属性                               | 类型/取值                              | 默认值或约束     | 适用范围                                                                                        | 级别     | 说明                                                         |
 | ---------------------------------- | -------------------------------------- | ---------------- | ----------------------------------------------------------------------------------------------- | -------- | ------------------------------------------------------------ |
 | `columnsTogglable` | `boolean \| 'auto'` | 沿用当前组件默认值 | Table、CRUD | Stable | 现有列设置入口开关 |
-| `mode` | `'settings' \| 'simple'` | settings | `columns-toggler` toolbar | Proposed（已实现待发布） | 同行列设置面板或原有显隐菜单，按工具栏作用域解释 |
-| `draggable` | boolean | settings 为 true，simple 为 false | `columns-toggler` toolbar | Stable（默认值调整待发布） | 复用排序开关，手柄支持键盘上下排序 |
-| `maxFixedLeft` / `maxFixedRight` | number | 3 | `columns-toggler` toolbar | Proposed（已实现待发布） | 允许固定到对应侧的列数，0 禁止新增该侧固定 |
-| `locked` | boolean | 操作列默认 true | Table 列 | Proposed（已实现待发布） | 锁定顺序和固定位置，toggable=false 的列也锁定 |
+| `mode` | `'settings' \| 'simple'` | settings | `columns-toggler` toolbar | Stable（7.1.0） | 同行列设置面板或原有显隐菜单，按工具栏作用域解释 |
+| `draggable` | boolean | settings 为 true，simple 为 false | `columns-toggler` toolbar | Stable（7.1.0 调整默认值） | 复用排序开关，手柄支持键盘上下排序 |
+| `maxFixedLeft` / `maxFixedRight` | number | 3 | `columns-toggler` toolbar | Stable（7.1.0） | 允许固定到对应侧的列数，0 禁止新增该侧固定 |
+| `locked` | boolean | 操作列默认 true | Table 列 | Stable（7.1.0） | 锁定顺序和固定位置，toggable=false 的列也锁定 |
 | `scope` | `'current' \| 'all' \| 'selected'` | 未声明时保留现有 API/当前页行为 | `type: 'export-excel'` toolbar | Proposed | all 支持本地完整数据或全集 API，selected 需涵盖跨页选择 |
 | `matchFunc` | `AMISFunction<(items, itemsRaw, options) => items>` | 无 | CRUD、Picker.pickerSchema 的 CRUD | Stable | 自定义过滤，字符串与函数值共享三参数合同，options 提供 query、columns、matchSorter |
 | `creatable` | boolean | 沿用 OptionsControl 默认值 | 选项控件 | Stable | 既有选项新增能力，目标 Picker/Transfer 的选中项 UI 接入为 Proposed |
@@ -709,8 +709,8 @@ InputTable 的 addMode/editMode 只改变表单呈现方式。确认/即时编�
 
 | 动作 | 参数及结果 | 适用范围 | 级别 | 合同 |
 | --- | --- | --- | --- | --- |
-| `setExternalErrors` | errors: FormErrors，source?: string，返回 void | FormStore、Form JS/SDK | Proposed（已实现待发布） | 替换指定来源的完整集合，空集合清除此来源，默认来源为 external |
-| `clearExternalErrors` | source?: string，返回 void | FormStore、Form JS/SDK | Proposed（已实现待发布） | 清除指定来源，省略来源清除全部外部错误，内置错误保留 |
+| `setExternalErrors` | errors: FormErrors，source?: string，返回 void | FormStore、Form JS/SDK | Stable（7.1.0） | 替换指定来源的完整集合，空集合清除此来源，默认来源为 external |
+| `clearExternalErrors` | source?: string，返回 void | FormStore、Form JS/SDK | Stable（7.1.0） | 清除指定来源，省略来源清除全部外部错误，内置错误保留 |
 
 输入支持已有 FormErrors 的只读和结构化消息。按来源、字段路径、消息及 rule 管理，字段 errors、errorData、valid 和未匹配摘要读取同一合成结果。内置校验刷新保留当前外部来源，全量 clearErrors/reset/clear 清理来源记录。
 
