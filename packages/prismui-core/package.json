@@ -79,6 +79,7 @@
     "esm"
   ],
   "dependencies": {
+    "@babel/runtime": "^7.22.6",
     "@rc-component/mini-decimal": "^1.0.1",
     "@uiw/react-json-view": "1.12.0",
     "classnames": "2.3.2",

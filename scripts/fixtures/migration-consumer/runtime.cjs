@@ -48,6 +48,14 @@ globalThis.IntersectionObserver = class {
 globalThis.IS_REACT_ACT_ENVIRONMENT = true;
 
 async function verify() {
+  const coreRequire = createRequire(require.resolve('prismui-core'));
+  const jsonViewerRequire = createRequire(
+    coreRequire.resolve('@uiw/react-json-view')
+  );
+  assert.equal(
+    typeof jsonViewerRequire('@babel/runtime/helpers/regeneratorRuntime'),
+    'function'
+  );
   assert.equal(typeof plugin, 'function');
   assert.equal(plugin().name, 'vite-plugin-prismui');
   const resolveId = plugin().resolveId;
