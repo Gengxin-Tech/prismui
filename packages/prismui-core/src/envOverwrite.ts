@@ -7,6 +7,8 @@ import {replaceText} from './utils/replaceText';
 // 只沿已知配置位置解释变体，业务值和自定义元数据保持原样。
 const configKeys = new Set([
   'body',
+  'left',
+  'right',
   'aside',
   'header',
   'footer',
@@ -36,6 +38,7 @@ const configKeys = new Set([
   'listItem',
   'schema',
   'itemSchema',
+  'activeItemSchema',
   'cardSchema',
   'itemTitleSchema',
   'nodeDisplayTpl',
@@ -78,6 +81,7 @@ const configKeys = new Set([
   'dropdown',
   'expendButton',
   'collapseButton',
+  'overflowSuffix',
   'inTag',
   'addOn',
   'asideBefore',
@@ -165,7 +169,8 @@ export function envOverwrite(
         if (entries.some(([name, item]) => item !== child[name]))
           child = Object.fromEntries(entries);
       } else if (
-        configKeys.has(key) &&
+        (configKeys.has(key) ||
+          (key === 'overflow' && result.type === 'nav')) &&
         !(key === 'schema' && result.type === 'amis') &&
         !(
           (key === 'items' || key === 'rows') &&

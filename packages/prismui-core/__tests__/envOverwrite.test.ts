@@ -179,6 +179,18 @@ it.each([
   ],
   ['switch onText', {type: 'switch', onText: nestedTemplate}, ['onText']],
   ['switch offText', {type: 'switch', offText: nestedTemplate}, ['offText']],
+  ['slider left', {type: 'slider', left: nestedTemplate}, ['left']],
+  ['slider right', {type: 'slider', right: nestedTemplate}, ['right']],
+  [
+    'selected list option',
+    {type: 'list-select', activeItemSchema: nestedTemplate},
+    ['activeItemSchema']
+  ],
+  [
+    'navigation overflow',
+    {type: 'nav', overflow: {overflowSuffix: nestedTemplate}},
+    ['overflow', 'overflowSuffix']
+  ],
   [
     'table view cells',
     {type: 'table-view', trs: [{tds: [{body: nestedTemplate}]}]},
