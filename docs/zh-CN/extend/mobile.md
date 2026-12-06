@@ -48,7 +48,7 @@ prismui.embed(
     "label": "邮箱：",
     "mobile": {
       "name": "phone",
-      "type": "text",
+      "type": "input-text",
       "label": "电话：",
       "validations": {
         "isPhoneNumber": true
@@ -60,7 +60,7 @@ prismui.embed(
 
 请点击上方切换到移动端预览效果。
 
-`mobile` 属性可以出现在配置中的任意地方，替换父节点的任意属性，比如前面的例子可以写成放在 `form` 上替换所有 `body`
+`mobile` 可以放在表单、表单项等 UI 配置节点上，覆盖当前节点的属性。例如，放在 `form` 上可以替换整个 `body`。
 
 ```schema: scope="body"
 {
@@ -83,4 +83,12 @@ prismui.embed(
 }
 ```
 
-> 注意这里对于移动端的判断是根据页面宽度，和 CSS 保持一致，所以即便是在 PC 上，如果页面宽度很小也会切换到 mobile 配置
+默认按页面宽度判断设备，桌面浏览器的窄视口也会采用 `mobile` 配置。宿主可通过 `env.isMobile()` 指定设备，返回 `true` 采用 `mobile`，返回 `false` 采用 `pc`。`pc` 对象可用于配置桌面端专用属性。
+
+```javascript
+renderPrismUI(schema, {}, {
+  isMobile: () => false
+});
+```
+
+切换设备后重新渲染根节点即可更新配置。设备覆写应用于 UI 配置位置，`data.mobile`、`value.mobile` 等业务字段保持各自的值。设备和语言配置的组合方式见[设备与语言配置组合](./i18n#设备与语言配置组合)。

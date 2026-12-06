@@ -604,9 +604,15 @@ order: 67
 
 默认 `columnsTogglable` 配置为 `auto`，当列超过 5 列后，就会在工具栏多渲染出来一个列展示与否的开关。你可以设置成 `true` 或者 `false` 来强制开或者关。在列配置中可以通过配置 `toggled` 为 `false` 默认不展示这列，比如下面这个例子中 ID 这一栏。
 
-列设置面板在同一行提供显示开关、拖拽排序和左右固定。开启 `resizable` 时还可输入列宽。拖拽手柄获得焦点后，可用上下方向键调整顺序。操作列默认锁定顺序和固定位置，可在该列设置 `locked: false` 允许调整。
+列设置面板提供全选、列显示开关、拖拽排序和左右固定。拖拽手柄获得焦点后，可用上下方向键在同一固定分组内调整顺序。点击已选中的固定图标可取消该侧固定。操作列默认锁定顺序和固定位置，可在该列设置 `locked: false` 允许调整。
 
-修改后点击“确认”应用并保存，点击“取消”、按 Esc 或点击面板外部丢弃本次草稿。“恢复默认”经过确认后恢复当前 schema 中的列配置。显隐、顺序、固定位置和列宽沿用 `persistKey` 对应的浏览器存储记录，旧版显隐与顺序记录可继续读取。列的 `uid` 应保持唯一和稳定，重复身份的列不恢复宽度与固定设置。
+修改后点击“确认”应用并保存，点击“取消”、按 Esc 或点击面板外部丢弃本次草稿。“恢复默认”恢复当前配置中的列显示、顺序、固定位置和列宽，并清除已保存的列设置。
+
+列宽通过表头拖拽调整，由表格的 `resizable` 控制。列显示、顺序、固定位置和列宽使用 `persistKey` 对应的浏览器本地存储。需要分别保存多张表格的设置时，为每张表格配置不同的 `persistKey`。列身份依次使用 `uid`、`name`、`label` 和原始位置，建议为列指定唯一且稳定的 `uid`，以便列名或标题变化后恢复设置。
+
+也支持读取旧版保存的列显示与顺序记录。列身份重复时，会跳过该列的固定位置和列宽恢复。
+
+CRUD 工具栏中可进一步配置排序开关和左右固定数量，详见 [columns-toggler 属性表](./crud#columns-toggler-属性表)。
 
 ```schema: scope="body"
 {
@@ -617,6 +623,7 @@ order: 67
             "type": "table",
             "source": "$rows",
             "className": "m-b-none",
+            "persistKey": "table-column-settings-demo",
             "columns": [
                 {
                     "name": "engine",
@@ -2021,7 +2028,7 @@ popOver 的其它配置请参考 [popover](./popover)
 | deferApi         | [API](../../docs/types/api)                              |                           | 当行数据中有 defer 属性时，用此接口进一步加载内容                                                                                                                                                      |
 | affixHeader      | `boolean`                                                | `true`                    | 是否固定表头                                                                                                                                                                                           |                                   |
 | affixFooter      | `boolean`                                                | `false`                   | 是否固定表格底部工具栏                                                                                                                                                                                 |                                   |
-| columnsTogglable | `auto` 或者 `boolean`                                    | `auto`                    | 展示列显示开关, 自动即：列数量大于或等于 5 个时自动开启                                                                                                                                                |                                   |
+| columnsTogglable | `auto` 或者 `boolean`                                    | `auto`                    | 是否显示列设置入口，auto 在业务列数量超过 5 个时开启                                                                                                                                                |                                   |
 | placeholder      | `string` 或者 `SchemaTpl`                                | `暂无数据`                | 当没数据的时候的文字提示                                                                                                                                                                               |                                   |
 | className        | `string`                                                 | `panel-default`           | 外层 CSS 类名                                                                                                                                                                                          |                                   |
 | showIndex        | `boolean`                                                |                           | 是否展示序号                                                                                                                                                                                           | 6.11.0                            |
@@ -2047,7 +2054,7 @@ popOver 的其它配置请参考 [popover](./popover)
 | lazyRenderAfter  | `number`                                                 | `100`                     | 用来控制从第几行开始懒渲染行，用来渲染大表格时有用                                                                                                                                                     |                                   |
 | tableLayout      | `auto` \| `fixed`                                        | `auto`                    | 当配置为 fixed 时，内容将不会撑开表格，自动换行                                                                                                                                                        |                                   |
 | reUseRow         | `false` \| `match`                                       |                           | 默认，当 API 返回数据与当前一致时，不会触发表格行重渲染（省性能但可能导致数据渲染不同步）；为 false，则总会触发重渲染；为 match，尽量复用返回数据中 id 一致的对象，性能可认为是默认和 false 两者的折中 |                                   |
-| persistKey       | `string`                                                 |                           | 用于配置列排序、列显示的本地缓存所使用的 key                                                                                                                                                           |                                   |
+| persistKey       | `string`                                                 |                           | 保存列显示、顺序、固定位置和列宽的浏览器本地存储 key                                                                                                                                                           |                                   |
 
 ### 列配置属性表
 
@@ -2055,6 +2062,10 @@ popOver 的其它配置请参考 [popover](./popover)
 | ------------ | --------------------------------------------- | --------- | -------------------------------------------------------------------------------------------------------------- | -------- |
 | label        | [模板](../../docs/concepts/template)          |           | 表头文本内容                                                                                                   |          |
 | name         | `string`                                      |           | 通过名称关联数据                                                                                               |          |
+| uid          | `string`                                      |           | 列的稳定标识，用于恢复列设置，同一表格内应保持唯一                                                               |          |
+| toggled      | `boolean`                                     | `true`    | 默认是否显示当前列                                                                                             |          |
+| toggable     | `boolean`                                     | `true`    | 是否允许切换当前列的显示状态，false 时同时锁定顺序和固定位置                                                     |          |
+| locked       | `boolean`                                     | 操作列为 `true` | 是否锁定列顺序和固定位置，操作列可配置 false 允许调整                                                       |          |
 | width        | `number` \| `string`                          |           | 列宽                                                                                                           |          |
 | remark       |                                               |           | 提示信息                                                                                                       |          |
 | fixed        | `left` \| `right` \| `none`                   |           | 是否固定当前列                                                                                                 |          |

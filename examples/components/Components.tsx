@@ -417,6 +417,15 @@ export const components = [
         )
       },
       {
+        label: 'JSON 值编辑器',
+        path: '/zh-CN/components/form/json-data-editor',
+        component: React.lazy(() =>
+          import('../../docs/zh-CN/components/form/json-data-editor.md').then(
+            wrapDoc
+          )
+        )
+      },
+      {
         label: 'FieldSet 表单项集合',
         path: '/zh-CN/components/form/fieldset',
         component: React.lazy(() =>

@@ -10,6 +10,8 @@ order: 19
 
 用于实现代码编辑，如果要实现富文本编辑请使用 [Rich-Text](./input-rich-text)。
 
+需要向表单输出对象、数组等 JSON 值时，可以使用 [JSON 值编辑器](./json-data-editor)。该组件支持允许的数据类型、非法 JSON 草稿校验和 JSON Schema 提示。
+
 ## 基本用法
 
 ```schema: scope="body"

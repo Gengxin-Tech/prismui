@@ -1147,7 +1147,51 @@ order: 54
 
 未配置 `addControls` 或 `editControls` 时，表单从有 `name` 的列派生，并复用 `quickEdit`。编辑时优先使用 `quickEditOnUpdate`。操作列和对应 quickEdit 为 `false` 的列会被排除。自定义字段可通过 `addControls`、`editControls` 提供，显式空数组表示空表单。
 
-`addDialog`、`editDialog`、`addDrawer`、`editDrawer` 复用对应弹窗的标题、尺寸、方位和 footer actions，表单 body 由 InputTable 提供。`actions: []` 隐藏默认按钮。自定义动作使用 `confirm` 提交，Dialog 使用 `cancel` 取消，Drawer 使用 `close` 取消。
+### 自定义编辑表单
+
+通过 `addControls`、`editControls` 分别配置新增和编辑时的表单项。例如，新增时允许填写名称和数量，编辑时只修改数量。
+
+```schema: scope="body"
+{
+  "type": "form",
+  "debug": true,
+  "data": {
+    "rows": [{"name": "示例", "count": 1}]
+  },
+  "body": [
+    {
+      "type": "input-table",
+      "name": "rows",
+      "addable": true,
+      "editable": true,
+      "addMode": "dialog",
+      "editMode": "drawer",
+      "addControls": [
+        {"type": "input-text", "name": "name", "label": "名称", "required": true},
+        {"type": "input-number", "name": "count", "label": "数量", "min": 0}
+      ],
+      "editControls": [
+        {"type": "input-number", "name": "count", "label": "数量", "min": 0}
+      ],
+      "editDrawer": {
+        "title": "修改数量",
+        "actions": [
+          {"type": "button", "actionType": "close", "label": "取消"},
+          {"type": "button", "actionType": "confirm", "label": "保存", "primary": true}
+        ]
+      },
+      "columns": [
+        {"name": "name", "label": "名称"},
+        {"name": "count", "label": "数量"}
+      ]
+    }
+  ]
+}
+```
+
+`addDialog`、`editDialog`、`addDrawer`、`editDrawer` 复用对应弹窗的标题、尺寸、方位和底部 `actions`，表单 `body` 由 InputTable 提供。`actions: []` 隐藏默认按钮。自定义动作使用 `confirm` 提交，Dialog 使用 `cancel` 取消，Drawer 使用 `close` 取消。完整弹窗配置见 [Dialog](../dialog) 和 [Drawer](../drawer)。
+
+### 保存与取消
 
 确认后先校验表单，再触发 `addConfirm` 或 `editConfirm`，然后调用 `addApi` 或 `updateApi`。API 失败会保留草稿，成功时按原有 `replaceData` 规则合并返回值，触发 `change` 并一次写回，最后触发成功事件。复制使用新增模式，子行新增保留 scaffold 中的 `parent` 数据域。带 payload 或 addApi 的已有直接新增动作沿用其原行为。
 
@@ -1158,10 +1202,14 @@ order: 54
 | 属性名                       | 类型                                      | 默认值          | 说明                                                                                                 |
 | ---------------------------- | ----------------------------------------- | --------------- | ---------------------------------------------------------------------------------------------------- |
 | type                         | `string`                                  | `"input-table"` | 指定为 Table 渲染器                                                                                  |
-| addMode / editMode | `'inline' \| 'dialog' \| 'drawer'` | `inline` | 新增、编辑行的呈现方式 |
-| addControls / editControls | SchemaCollection | 从列派生 | 弹窗表单字段，显式 [] 表示空表单 |
-| addDialog / editDialog | Dialog 配置对象 | - | 新增、编辑的对话框配置 |
-| addDrawer / editDrawer | Drawer 配置对象 | - | 新增、编辑的抽屉配置 |
+| addMode | `'inline' \| 'dialog' \| 'drawer'` | `inline` | 新增行的呈现方式 |
+| editMode | `'inline' \| 'dialog' \| 'drawer'` | `inline` | 编辑行的呈现方式 |
+| addControls | [SchemaCollection](../../../docs/types/schemanode) | 从列派生 | 弹窗新增表单的字段，显式 [] 表示空表单 |
+| editControls | [SchemaCollection](../../../docs/types/schemanode) | 从列派生 | 弹窗编辑表单的字段，显式 [] 表示空表单 |
+| addDialog | [Dialog](../dialog) 配置对象 | - | addMode 为 dialog 时的对话框配置 |
+| editDialog | [Dialog](../dialog) 配置对象 | - | editMode 为 dialog 时的对话框配置 |
+| addDrawer | [Drawer](../drawer) 配置对象 | - | addMode 为 drawer 时的抽屉配置 |
+| editDrawer | [Drawer](../drawer) 配置对象 | - | editMode 为 drawer 时的抽屉配置 |
 | addable                      | `boolean` \| `string`                     | `false`         | 是否可增加一行，支持数据映射                                                                         |
 | copyable                     | `boolean` \| `string`                     | `false`         | 是否可复制一行，支持数据映射                                                                         |
 | copyData                     | `PlainObject`                             |                 | 控制复制时的数据映射，不配置时复制整行数据                                                           |
@@ -1189,7 +1237,7 @@ order: 54
 | confirmBtnIcon               | `string`                                  | `"check"`       | 确认编辑按钮图标                                                                                     |
 | cancelBtnLabel               | `string`                                  | `""`            | 取消编辑按钮名称                                                                                     |
 | cancelBtnIcon                | `string`                                  | `"times"`       | 取消编辑按钮图标                                                                                     |
-| needConfirm                  | `boolean`                                 | `true`          | 是否需要确认操作，可用来控制表格的操作交互                                                           |
+| needConfirm                  | `boolean`                                 | `true`          | 行内新增、编辑时是否需要确认，dialog 和 drawer 模式通过弹窗确认保存                                                           |
 | canAccessSuperData           | `boolean`                                 | `false`         | 是否可以访问父级数据，也就是表单中的同级数据，通常需要跟 strictMode 搭配使用                         |
 | strictMode                   | `boolean`                                 | `true`          | 为了性能，默认其他表单项项值变化不会让当前表格更新，有时候为了同步获取其他表单项字段，需要开启这个。 |
 | minLength                    | `number`                                  | `0`             | 最小行数, `2.4.1`版本后支持变量                                                                      |
@@ -1206,13 +1254,13 @@ order: 54
 | 事件名称      | 事件参数                                                                                                                                                                                              | 说明                                                                 |
 | ------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------- |
 | add           | `index: number` 新增行记录索引 <br />`indexPath: string` 新增行记录索引路径 <br /> `item: object` 新增行记录 <br/> `value: object[]` 列表记录                                                         | 点击左下角添加按钮 或 某一行右侧操作栏添加按钮时触发                 |
-| addConfirm    | `index: number` 新增行记录索引 <br /> `item: object` 新增行记录 <br/>`indexPath: string` 新增行记录索引路径 <br /> `value: object[]`列表记录                                                          | 开启`needConfirm`，点击添加按钮，填入数据后点击“保存”按钮后触发      |
-| addSuccess    | `index: number` 新增行记录索引 <br /> `item: object` 新增行记录 <br/>`indexPath: string` 新增行记录索引路径 <br /> `value: object[]`列表记录                                                          | 开启`needConfirm`并且配置`addApi`，点击“保存”后调用接口成功时触发    |
-| addFail       | `index: number` 新增行记录索引 <br /> `item: object` 新增行记录 <br/>`indexPath: string` 新增行记录索引路径 <br /> `value: object[]`列表记录<br />`error: object` `addApi`请求失败后返回的错误信息    | 开启`needConfirm`并且配置`addApi`，点击“保存”后调用接口失败时触发    |
+| addConfirm    | `index: number` 新增行记录索引 <br /> `item: object` 新增行记录 <br/>`indexPath: string` 新增行记录索引路径 <br /> `value: object[]`列表记录                                                          | 新增行校验通过并确认保存时触发，支持行内和弹窗模式      |
+| addSuccess    | `index: number` 新增行记录索引 <br /> `item: object` 新增行记录 <br/>`indexPath: string` 新增行记录索引路径 <br /> `value: object[]`列表记录                                                          | 确认新增行后，addApi 请求成功并写回数据时触发    |
+| addFail       | `index: number` 新增行记录索引 <br /> `item: object` 新增行记录 <br/>`indexPath: string` 新增行记录索引路径 <br /> `value: object[]`列表记录<br />`error: object` `addApi`请求失败后返回的错误信息    | 确认新增行后，addApi 请求失败时触发    |
 | edit          | `index: number` 所在行记录索引 <br /> `item: object` 所在行记录 <br/>`indexPath: string` 所在行记录索引路径 <br /> `value: object[]`列表记录                                                          | 点击某一行右侧操作栏“编辑”按钮时触发                                 |
-| editConfirm   | `index: number` 所在行记录索引 <br /> `item: object` 所在行记录 <br/>`indexPath: string` 所在行记录索引路径 <br /> `value: object[]`列表记录                                                          | 开启`needConfirm`，点击“编辑”按钮，填入数据后点击“保存”按钮后触发    |
-| editSuccess   | `index: number` 所在行记录索引 <br /> `item: object` 所在行记录 <br/>`indexPath: string` 所在行记录索引路径 <br /> `value: object[]`列表记录                                                          | 开启`needConfirm`并且配置`updateApi`，点击“保存”后调用接口成功时触发 |
-| editFail      | `index: number` 所在行记录索引 <br /> `item: object` 所在行记录 <br/>`indexPath: string` 所在行记录索引路径 <br /> `value: object[]`列表记录<br />`error: object` `updateApi`请求失败后返回的错误信息 | 开启`needConfirm`并且配置`updateApi`，点击“保存”后调用接口失败时触发 |
+| editConfirm   | `index: number` 所在行记录索引 <br /> `item: object` 所在行记录 <br/>`indexPath: string` 所在行记录索引路径 <br /> `value: object[]`列表记录                                                          | 编辑行校验通过并确认保存时触发，支持行内和弹窗模式    |
+| editSuccess   | `index: number` 所在行记录索引 <br /> `item: object` 所在行记录 <br/>`indexPath: string` 所在行记录索引路径 <br /> `value: object[]`列表记录                                                          | 确认编辑行后，updateApi 请求成功并写回数据时触发 |
+| editFail      | `index: number` 所在行记录索引 <br /> `item: object` 所在行记录 <br/>`indexPath: string` 所在行记录索引路径 <br /> `value: object[]`列表记录<br />`error: object` `updateApi`请求失败后返回的错误信息 | 确认编辑行后，updateApi 请求失败时触发 |
 | delete        | `index: number` 所在行记录索引 <br /> `item: object` 所在行记录 <br/>`indexPath: string` 所在行记录索引路径 <br /> `value: object[]`列表记录                                                          | 点击某一行右侧操作栏“删除”按钮时触发                                 |
 | deleteSuccess | `index: number` 所在行记录索引 <br /> `item: object` 所在行记录 <br/>`indexPath: string` 所在行记录索引路径 <br /> `value: object[]`列表记录                                                          | 配置了`deleteApi`，调用接口成功时触发                                |
 | deleteFail    | `index: number` 所在行记录索引 <br /> `item: object` 所在行记录 <br/>`indexPath: string` 所在行记录索引路径 <br /> `value: object[]`列表记录<br />`error: object` `deleteApi`请求失败后返回的错误信息 | 配置了`deleteApi`，调用接口失败时触发                                |
@@ -1280,7 +1328,7 @@ order: 54
 
 ### addConfirm
 
-开启`needConfirm`，点击添加按钮，填入数据后点击“保存”按钮后触发。
+新增行校验通过并确认保存时触发，支持行内和弹窗模式。
 
 ```schema: scope="body"
 {
@@ -1333,7 +1381,7 @@ order: 54
 
 ### addSuccess
 
-开启`needConfirm`并且配置`addApi`，点击“保存”后调用接口成功时触发。
+确认新增行后，addApi 请求成功并写回数据时触发。
 
 ```schema: scope="body"
 {
@@ -1387,7 +1435,7 @@ order: 54
 
 ### addFail
 
-开启`needConfirm`并且配置`addApi`，点击“保存”后调用接口失败时触发。
+确认新增行后，addApi 请求失败时触发。
 
 ```schema: scope="body"
 {
@@ -1494,7 +1542,7 @@ order: 54
 
 ### editConfirm
 
-开启`needConfirm`，点击“编辑”按钮，填入数据后点击“保存”按钮后触发.
+编辑行校验通过并确认保存时触发，支持行内和弹窗模式.
 
 ```schema: scope="body"
 {
@@ -1546,7 +1594,7 @@ order: 54
 
 ### editSuccess
 
-开启`needConfirm`并且配置`updateApi`，点击“保存”后调用接口成功时触发。
+确认编辑行后，updateApi 请求成功并写回数据时触发。
 
 ```schema: scope="body"
 {
@@ -1601,7 +1649,7 @@ order: 54
 
 ### editFail
 
-开启`needConfirm`并且配置`updateApi`，点击“保存”后调用接口失败时触发。
+确认编辑行后，updateApi 请求失败时触发。
 
 ```schema: scope="body"
 {

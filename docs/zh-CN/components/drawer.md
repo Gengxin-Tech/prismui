@@ -8,8 +8,6 @@ icon:
 order: 43
 ---
 
-JavaScript/SDK 可通过 `lazySchema(props)` 延迟提供内容，返回同步配置或 `PromiseLike`。异步加载时保留取消操作，确认按钮在内容就绪后启用。关闭、卸载、重置或替换加载函数后，旧结果会失效。加载失败显示错误信息，更换加载函数或重新打开可重试。
-
 ## 基本用法
 
 ```schema: scope="body"
@@ -23,6 +21,46 @@ JavaScript/SDK 可通过 `lazySchema(props)` 延迟提供内容，返回同步�
     }
 }
 ```
+
+## 异步加载内容
+
+JavaScript/SDK 接入时，可通过 renderer props 的 `lazySchema(props)` 返回抽屉配置或 `PromiseLike`。返回对象可包含 `body`、`title`、`actions` 等 Drawer 配置。
+
+```jsx
+import React from 'react';
+import {render as renderUI} from 'prismui-framework';
+
+const drawerSchema = {type: 'drawer', title: '异步详情', position: 'right'};
+
+async function loadContent() {
+  const response = await fetch('/api/drawer-content');
+  if (!response.ok) {
+    throw new Error('加载详情失败');
+  }
+  return response.json();
+}
+
+export function Details() {
+  const [show, setShow] = React.useState(false);
+  return <>
+    <button onClick={() => setShow(true)}>查看详情</button>
+    {renderUI(drawerSchema, {
+      show,
+      lazySchema: loadContent,
+      onClose: () => setShow(false),
+      onConfirm: () => setShow(false)
+    })}
+  </>;
+}
+```
+
+接口返回 Drawer 配置对象，例如 `{"body": [{"type": "tpl", "tpl": "详情内容"}]}`。加载期间显示加载状态，默认确认按钮禁用，取消操作可用。失败时显示错误信息，重新打开抽屉会重试。
+
+抽屉关闭、卸载或重置后，旧请求的结果失效。显示期间替换加载函数会加载新内容，并忽略之前的结果。React 中应保持加载函数引用稳定，例如将函数定义在组件外，或使用 `useCallback`。
+
+| renderer props | 类型 | 说明 |
+| --- | --- | --- |
+| lazySchema | `(props) => SchemaCollection \| PromiseLike<SchemaCollection>` | 抽屉进入后加载内容，props 包含当前 data 和 env |
 
 ## 多级弹框
 

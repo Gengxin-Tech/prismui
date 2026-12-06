@@ -1301,6 +1301,50 @@ PrismUI 会有默认的报错信息，如果你想自定义校验信息，配置
 
 比较目标为 false 时使用 `{"notEquals": [false]}`，直接配置 false 仍按既有约定关闭该规则。`notMatchRegexp` 接受字符串模式，JS props 也可传 RegExp。重复校验不会改变传入正则的 lastIndex，非法模式返回校验错误。
 
+下面的示例中，用户名需要避开指定值，角色需要避开指定名单，备用编号需要与主编号不同，业务编号需要避开 `TEST-` 前缀。点击提交可以查看四条规则的错误提示。
+
+```schema: scope="body"
+{
+  "type": "form",
+  "data": {
+    "username": "blocked",
+    "role": "guest",
+    "primaryCode": "A001",
+    "backupCode": "A001",
+    "code": "TEST-001"
+  },
+  "body": [
+    {
+      "type": "input-text",
+      "name": "username",
+      "label": "用户名",
+      "required": true,
+      "validations": {"notEquals": "blocked"}
+    },
+    {
+      "type": "input-text",
+      "name": "role",
+      "label": "角色",
+      "validations": {"notIn": "guest,anonymous"}
+    },
+    {"type": "input-text", "name": "primaryCode", "label": "主编号"},
+    {
+      "type": "input-text",
+      "name": "backupCode",
+      "label": "备用编号",
+      "validations": {"notEqualsField": "primaryCode"}
+    },
+    {
+      "type": "input-text",
+      "name": "code",
+      "label": "业务编号",
+      "validations": {"notMatchRegexp": "^TEST-"},
+      "validationErrors": {"notMatchRegexp": "请填写正式业务编号"}
+    }
+  ]
+}
+```
+
 #### 验证只允许 http 协议的 url 地址
 
 > 1.4.0 及以上版本

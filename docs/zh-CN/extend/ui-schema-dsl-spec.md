@@ -237,7 +237,7 @@ input-table 的行呈现使用 addMode/editMode，表单字段复用 addControls
 | `showCloseButton` | `boolean` | `true` | Dialog/Drawer 及对应 UI 组件 | Stable | 只控制关闭按钮是否显示 |
 | `allowFullscreen` | `boolean` | `false`                  | Dialog                         | Stable                              | 是否允许用户进入全屏                                  |
 | `draggable`       | `boolean` | `false`                  | UI Modal、Dialog | Stable | 是否允许移动位置，沿用现有能力 |
-| `resizable` | boolean | Table 为 true，Drawer 为 false，Dialog 拟为 false | Table、Dialog/Drawer 及对应 UI 组件 | Stable（Table/Drawer）/Proposed（Dialog） | 控制所属对象的尺寸调整，列设置复用 Table 开关 |
+| `resizable` | boolean | Table 为 true，Drawer 为 false，Dialog 拟为 false | Table、Dialog/Drawer 及对应 UI 组件 | Stable（Table/Drawer）/Proposed（Dialog） | 控制所属对象的尺寸调整，Table 中用于表头拖拽调整列宽 |
 | `allowSizeChange` | boolean | false | Dialog | Proposed | 允许用户切换预设尺寸，全屏时暂时禁用 |
 | `closeOnEsc` | `boolean` | Dialog/Drawer 默认为 false | Dialog、Drawer | Stable | 是否允许 Esc 关闭，关闭确认沿用 cancel 事件机制 |
 | `clearable`       | `boolean` | 由控件决定               | 输入控件、选择器               | Stable                              | 是否允许清空值                                        |

@@ -4031,21 +4031,27 @@ interface CRUDMatchFunc {
 
 `headerToolbar` 中的 `columns-toggler` 默认使用列设置面板，同一行可调整显示、顺序和左右固定。`draggable: false` 关闭排序手柄。手柄获得焦点后，可用上下方向键排序。点击“确认”后应用并持久化，取消、Esc 和点击面板外部会丢弃草稿。
 
-列宽输入沿用表格的 `resizable` 开关，固定数量可通过 `maxFixedLeft`、`maxFixedRight` 配置，默认各为 3。操作列默认锁定，可在列配置中设置 `locked: false` 允许调整顺序和固定位置。配置 `mode: "simple"` 可使用原有显隐菜单及 `draggable` 弹窗。
+点击左固定或右固定图标可切换该列的固定位置，再次点击已选中的图标取消固定。左右固定数量分别通过 `maxFixedLeft`、`maxFixedRight` 配置，默认各为 3。拖拽和键盘排序在同一固定分组内进行。操作列默认锁定，可在列配置中设置 `locked: false` 允许调整顺序和固定位置。
+
+表头拖拽列宽由表格的 `resizable` 控制。使用 `persistKey` 保存列显示、顺序、固定位置和列宽，“恢复默认”恢复当前配置并清除已保存的列设置。列的稳定标识配置见 [Table 列设置](./table#默认是否显示)。
+
+配置 `mode: "simple"` 使用显隐菜单，配合 `draggable: true` 使用显隐与排序弹窗。`modalSize`、`modalWidth`、`modalHeight`、`modalColumnCount`、`overlay` 和 `footerBtnSize` 用于该弹窗。
 
 ```schema: scope="body"
 {
     "type": "crud",
     "api": "/api/mock2/sample",
     "syncLocation": false,
+    "persistKey": "crud-column-settings-demo",
     "headerToolbar": [
         {
             "type": "columns-toggler",
             "align": "right",
+            "mode": "settings",
             "draggable": true,
-            "icon": "fas fa-cog",
-            "overlay": true,
-            "footerBtnSize": "sm"
+            "maxFixedLeft": 2,
+            "maxFixedRight": 1,
+            "icon": "fas fa-cog"
         }
     ],
     "columns": [
@@ -4504,27 +4510,27 @@ itemAction 里的 onClick 还能通过 `data` 参数拿到当前行的数据，�
 | label            | `string`                       |           | 按钮文字                               |
 | tooltip          | `string`                       |           | 按钮提示文字                           |
 | disabledTip      | `string`                       |           | 按钮禁用状态下的提示                   |
-| align            | `"left" \| "right"`            | `"left"`  | 点击内容是否关闭                       |
+| align            | `"left" \| "right"`            | `"left"`  | 菜单对齐方式                       |
 | size             | `"xs" \| "sm" \| "md" \| "lg"` |           | 按钮大小，参考[按钮](./action)         |
-| footerBtnSize    | `"xs" \| "sm" \| "md" \| "lg"` |           | 弹窗底部按钮大小，参考[按钮](./action) |
+| footerBtnSize    | `"xs" \| "sm" \| "md" \| "lg"` |           | simple 模式排序弹窗的底部按钮大小，参考[按钮](./action) |
 | level            | `string`                       | `default` | 按钮样式，参考[按钮](./action)         |
 | mode             | `"settings" \| "simple"`         | `"settings"` | 列设置面板或原有显隐菜单，simple 保留原有弹窗配置 |
-| draggable        | `boolean`                      | settings 为 `true`，simple 为 `false` | 是否允许排序，手柄支持上下方向键 |
+| draggable        | `boolean`                      | settings 为 `true`，simple 为 `false` | 是否允许排序，settings 模式的手柄支持上下方向键 |
 | maxFixedLeft     | `number`                       | `3`       | settings 面板允许固定到左侧的列数，0 表示禁止新增左固定 |
 | maxFixedRight    | `number`                       | `3`       | settings 面板允许固定到右侧的列数，0 表示禁止新增右固定 |
 | defaultIsOpened  | `boolean`                      | `false`   | 默认是否展开                           |
-| hideExpandIcon   | `boolean`                      | `true`    | 是否隐藏展开的图标                     |
-| overlay          | `boolean`                      | `false`   | 是否显示遮罩层                         |
-| closeOnOutside   | `boolean`                      |           | 点击外部是否关闭                       |
-| closeOnClick     | `boolean`                      |           | 点击内容是否关闭                       |
+| hideExpandIcon   | `boolean`                      | `false`   | 是否隐藏展开的图标                     |
+| overlay          | `boolean`                      | `false`   | simple 模式排序弹窗是否显示遮罩层                         |
+| closeOnOutside   | `boolean`                      | `true`    | 点击菜单外部是否关闭并丢弃草稿                       |
+| closeOnClick     | `boolean`                      |           | simple 模式显隐菜单中，点击内容是否关闭                       |
 | iconOnly         | `boolean`                      | `false`   | 是否只显示图标。                       |
 | icon             | `string`                       |           | 按钮的图标                             |
 | className        | `string`                       |           | 外层 CSS 类名                          |
 | btnClassName     | `string`                       |           | 按钮的 CSS 类名                        |
-| modalSize        | `string`                       |           | 弹窗大小，参考[弹窗](./dialog)         |
-| modalWidth       | `string`                       |           | 弹窗宽度                               |
-| modalHeight      | `string`                       |           | 弹窗高度                               |
-| modalColumnCount | `number`                       |           | 弹窗内每行显示的列数                   |
+| modalSize        | `string`                       |           | simple 模式排序弹窗的大小，参考[弹窗](./dialog)         |
+| modalWidth       | `string`                       |           | simple 模式排序弹窗的宽度，modalSize 为 custom 时生效                               |
+| modalHeight      | `string`                       |           | simple 模式排序弹窗的高度，modalSize 为 custom 时生效                               |
+| modalColumnCount | `number`                       |           | simple 模式排序弹窗内每行显示的列数                   |
 
 ## 事件表
 
