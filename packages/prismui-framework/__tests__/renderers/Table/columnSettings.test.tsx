@@ -40,14 +40,12 @@ function openSettings() {
   return within(screen.getByRole('dialog', {name: '列设置'}));
 }
 
-it('edits visibility, pinning and width in a draft, then applies and persists once', async () => {
+it('edits visibility and pinning in a draft, then applies and persists once', async () => {
   const {container} = render(renderSchema(schema));
   const panel = openSettings();
   fireEvent.click(panel.getByRole('checkbox', {name: '显示 A'}));
   fireEvent.click(panel.getByRole('button', {name: '固定 B 到左侧'}));
-  fireEvent.change(panel.getByRole('spinbutton', {name: 'B列宽'}), {
-    target: {value: '180'}
-  });
+  expect(panel.queryByRole('spinbutton', {name: 'B列宽'})).toBeNull();
   expect(headers(container)).toEqual(['A', 'B', 'C', 'Actions']);
   expect(localStorage.getItem(schema.persistKey)).toBeNull();
   fireEvent.click(panel.getByRole('button', {name: '确认'}));
@@ -60,7 +58,7 @@ it('edits visibility, pinning and width in a draft, then applies and persists on
   expect(saved.columnSettings).toContainEqual({
     key: 'b',
     fixed: 'left',
-    width: 180
+    width: 0
   });
   expect(container.querySelector('.prismui-Table-table th')).toHaveClass(
     'is-sticky-left'

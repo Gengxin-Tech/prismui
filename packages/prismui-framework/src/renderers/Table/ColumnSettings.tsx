@@ -13,7 +13,6 @@ import {Button, Checkbox, Icon} from 'prismui-ui';
 interface ColumnSettingsProps extends RendererProps {
   columns: IColumn[];
   draggable?: boolean;
-  resizable?: boolean;
   maxFixedLeft?: number;
   maxFixedRight?: number;
   onClose: () => void;
@@ -224,7 +223,6 @@ export default class ColumnSettings extends React.Component<
       classPrefix: ns,
       translate: __,
       draggable = true,
-      resizable,
       render
     } = this.props;
     const {columns, submitting} = this.state;
@@ -307,28 +305,6 @@ export default class ColumnSettings extends React.Component<
               <span className={cx('EnhancedColumnToggler-label')}>
                 {render('label', column.label)}
               </span>
-              {resizable && (
-                <input
-                  type="number"
-                  className={cx('EnhancedColumnToggler-width')}
-                  aria-label={__('Table.columnWidth', {label: column.label})}
-                  min={column.minWidth}
-                  disabled={submitting}
-                  placeholder="auto"
-                  value={column.width || ''}
-                  onChange={event => {
-                    const width = event.currentTarget.valueAsNumber;
-                    this.updateColumn(column.id, {
-                      width: Number.isFinite(width) ? width : 0
-                    });
-                  }}
-                  onBlur={() => {
-                    if (column.width !== 0 && column.width < column.minWidth) {
-                      this.updateColumn(column.id, {width: column.minWidth});
-                    }
-                  }}
-                />
-              )}
               <div className={cx('EnhancedColumnToggler-fixed')}>
                 {(['left', 'right'] as const).map(side => (
                   <button
