@@ -48,6 +48,10 @@
     text-align: left;
     max-height: 500px;
     overflow: auto;
+
+    &--settings {
+      padding: 0;
+    }
   }
 
   &--alignRight &-menu {
@@ -386,7 +390,6 @@
   text-align: left;
   background: var(--DropDown-menu-bg);
   border-radius: 4px;
-  box-shadow: var(--DropDown-menu-boxShadow);
 
   &-selectAll {
     padding: 6px 4px;

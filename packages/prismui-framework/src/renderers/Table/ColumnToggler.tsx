@@ -336,7 +336,10 @@ export default class ColumnToggler<
         {(ref: any) => {
           return (
             <Container
-              className={cx('ColumnToggler-menu', {'is-mobile': mobileUI})}
+              className={cx('ColumnToggler-menu', {
+                'ColumnToggler-menu--settings': settings,
+                'is-mobile': mobileUI
+              })}
               onClick={!settings && closeOnClick ? this.close : noop}
               ref={ref}
             >
