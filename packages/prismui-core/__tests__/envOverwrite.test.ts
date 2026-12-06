@@ -161,3 +161,84 @@ it('traverses each.items, vbox.rows and matrix row labels as configuration', () 
     ).rows[0].label
   ).toBe('English');
 });
+
+const nestedTemplate = {
+  'type': 'tpl',
+  'tpl': 'Base',
+  'mobile': {tpl: 'Phone'},
+  'zh-CN': {tpl: 'Chinese'}
+};
+
+it.each([
+  ['mapping', {type: 'mapping', map: {open: nestedTemplate}}, ['map', 'open']],
+  ['map alias', {type: 'map', map: {open: nestedTemplate}}, ['map', 'open']],
+  [
+    'combo conditions',
+    {type: 'combo', conditions: [{test: 'true', items: [nestedTemplate]}]},
+    ['conditions', 0, 'items', 0]
+  ],
+  ['switch onText', {type: 'switch', onText: nestedTemplate}, ['onText']],
+  ['switch offText', {type: 'switch', offText: nestedTemplate}, ['offText']],
+  [
+    'table view cells',
+    {type: 'table-view', trs: [{tds: [{body: nestedTemplate}]}]},
+    ['trs', 0, 'tds', 0, 'body']
+  ],
+  [
+    'tree node template',
+    {type: 'input-tree', nodeDisplayTpl: nestedTemplate},
+    ['nodeDisplayTpl']
+  ],
+  [
+    'custom tree node template',
+    {type: 'tree-editor', nodeDisplayTpl: nestedTemplate},
+    ['nodeDisplayTpl']
+  ]
+])('projects supported nested schema in %s', (_name, schema, path) => {
+  const read = (value: any) =>
+    (path as Array<string | number>).reduce((node, key) => node[key], value);
+  const original = JSON.stringify(schema);
+  expect(read(envOverwrite(schema, 'en-US', 'mobile')).tpl).toBe('Phone');
+  expect(read(envOverwrite(schema, 'zh-CN', 'pc')).tpl).toBe('Chinese');
+  expect(JSON.stringify(schema)).toBe(original);
+});
+
+it('preserves mapping keys named after variants and business fields', () => {
+  const keys = ['mobile', 'pc', 'data', 'value', 'map', 'zh-CN'];
+  const schema = {
+    type: 'mapping',
+    map: Object.fromEntries(keys.map(key => [key, nestedTemplate]))
+  };
+  const result = envOverwrite(schema, 'zh-CN', 'mobile');
+  expect(Object.keys(result.map)).toEqual(keys);
+  for (const key of keys) {
+    expect(result.map[key].tpl).toBe('Chinese');
+  }
+});
+
+it('keeps configuration-like keys opaque in business values and unknown metadata', () => {
+  const business = Object.freeze({
+    map: {'mobile': nestedTemplate, 'zh-CN': nestedTemplate},
+    conditions: [{items: [nestedTemplate]}],
+    trs: [{tds: [{body: nestedTemplate}]}],
+    nodeDisplayTpl: nestedTemplate,
+    onText: nestedTemplate,
+    offText: nestedTemplate
+  });
+  const schema = {
+    type: 'custom',
+    data: business,
+    value: business,
+    settings: business,
+    map: business.map,
+    api: {url: '/api', data: business},
+    body: {type: 'switch', onText: nestedTemplate}
+  };
+  const result = envOverwrite(schema, 'zh-CN', 'mobile');
+  expect(result.data).toBe(business);
+  expect(result.value).toBe(business);
+  expect(result.settings).toBe(business);
+  expect(result.map).toBe(business.map);
+  expect(result.api).toBe(schema.api);
+  expect(result.body.onText.tpl).toBe('Chinese');
+});

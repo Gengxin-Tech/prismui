@@ -5,6 +5,75 @@ import {makeEnv} from '../helper';
 
 afterEach(() => clearStoresCache());
 
+const environmentTemplate = {
+  'type': 'tpl',
+  'tpl': 'Base content',
+  'mobile': {tpl: 'Phone content'},
+  'zh-CN': {tpl: 'Chinese content'}
+};
+
+it.each([
+  [
+    'mapping entry',
+    {type: 'mapping', value: 'open', map: {open: environmentTemplate}}
+  ],
+  [
+    'combo condition',
+    {
+      type: 'form',
+      body: [
+        {
+          type: 'combo',
+          name: 'row',
+          conditions: [{test: 'true', items: [environmentTemplate]}]
+        }
+      ]
+    }
+  ],
+  [
+    'switch on text',
+    {
+      type: 'form',
+      body: [
+        {
+          type: 'switch',
+          name: 'enabled',
+          value: true,
+          onText: environmentTemplate
+        }
+      ]
+    }
+  ],
+  [
+    'switch off text',
+    {
+      type: 'form',
+      body: [
+        {
+          type: 'switch',
+          name: 'enabled',
+          value: false,
+          offText: environmentTemplate
+        }
+      ]
+    }
+  ],
+  [
+    'table view cell',
+    {type: 'table-view', trs: [{tds: [{body: environmentTemplate}]}]}
+  ]
+])('renders device and language variants in %s', async (_name, schema) => {
+  const {rerender} = render(
+    renderSchema(schema, {locale: 'en-US'}, makeEnv({isMobile: () => true}))
+  );
+  expect(await screen.findByText('Phone content')).toBeTruthy();
+  rerender(
+    renderSchema(schema, {locale: 'zh-CN'}, makeEnv({isMobile: () => false}))
+  );
+  expect(await screen.findByText('Chinese content')).toBeTruthy();
+  expect(screen.queryByText('Phone content')).toBeNull();
+});
+
 it('updates root projection for a changed device result and replaced or removed text options', async () => {
   let mobile = false;
   const isMobile = () => mobile;

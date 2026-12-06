@@ -23,6 +23,9 @@ const configKeys = new Set([
   'columns',
   'rows',
   'items',
+  'conditions',
+  'trs',
+  'tds',
   'children',
   'steps',
   'tabs',
@@ -35,6 +38,9 @@ const configKeys = new Set([
   'itemSchema',
   'cardSchema',
   'itemTitleSchema',
+  'nodeDisplayTpl',
+  'onText',
+  'offText',
   'item',
   'form',
   'filter',
@@ -146,7 +152,12 @@ export function envOverwrite(
         const slot = result.actionType;
         const projected = visit(child[slot]);
         if (projected !== child[slot]) child = {...child, [slot]: projected};
-      } else if (dictionaryKeys.has(key) && isPlainObject(child)) {
+      } else if (
+        (dictionaryKeys.has(key) ||
+          (key === 'map' &&
+            (result.type === 'mapping' || result.type === 'map'))) &&
+        isPlainObject(child)
+      ) {
         const entries = Object.entries(child).map(([name, item]) => [
           name,
           visit(item)
