@@ -190,7 +190,8 @@
     "testPathIgnorePatterns": [
       "/node_modules/",
       "/.rollup.cache/",
-      "/.worktrees/"
+      "/.worktrees/",
+      "<rootDir>/tmp/"
     ],
     "modulePathIgnorePatterns": [
       "<rootDir>/.worktrees/"
