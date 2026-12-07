@@ -155,9 +155,14 @@ export class RegionWrapper extends React.Component<RegionWrapperProps> {
       return;
     }
     const wrapperResolve = this.props.wrapperResolve;
+    // The placeholder belongs to this region even when a child forwards a nested DOM ref.
     const wrapper = wrapperResolve
       ? wrapperResolve(dom, this.props as any)
-      : dom.parentElement!;
+      : this.placeholderDom?.parentElement || dom.parentElement;
+
+    if (!wrapper) {
+      return;
+    }
 
     wrapper.setAttribute('data-region', region);
     wrapper.setAttribute('data-region-host', id);
