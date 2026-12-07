@@ -632,17 +632,27 @@ export function wrapControl<
           }
 
           controlRef(control: any) {
-            const {
-              addHook,
-              removeHook,
-              formStore: form,
-              formItemRef
-            } = this.props;
+            const {addHook, removeHook, formItemRef} = this.props;
 
             // 因为 control 有可能被 n 层 hoc 包裹。
             while (control && control.getWrappedInstance) {
               control = control.getWrappedInstance();
             }
+
+            const originRef = this.control;
+            if (control === originRef) {
+              return;
+            }
+
+            if (this.hook) {
+              removeHook?.(this.hook);
+              this.hook = undefined;
+            }
+            const scoped = this.context as IScopedContext;
+            if (originRef) {
+              scoped.unRegisterComponent(originRef);
+            }
+            this.control = control;
 
             if (control && !control.props) {
               Object.defineProperty(control, 'props', {
@@ -667,22 +677,13 @@ export function wrapControl<
                 });
               };
               addHook?.(this.hook);
-            } else if (!control && this.hook) {
-              removeHook?.(this.hook);
-              this.hook = undefined;
             }
 
-            formItemRef?.(control);
             // 注册到 Scoped 上
-            const originRef = this.control;
-            this.control = control;
-            const scoped = this.context as IScopedContext;
-
             if (control) {
               scoped.registerComponent(this.control);
-            } else if (originRef) {
-              scoped.unRegisterComponent(originRef);
             }
+            formItemRef?.(control);
           }
 
           checkValidate() {
@@ -1025,6 +1026,7 @@ export function wrapControl<
               formItem: this.model,
               formMode: control.mode || formMode,
               ref: this.controlRef,
+              formItemRef: this.controlRef,
               data: data || store?.data,
               name: model?.name ?? control.name,
               value,

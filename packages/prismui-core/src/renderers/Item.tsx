@@ -2376,6 +2376,7 @@ export function asFormItem(config: Omit<FormItemConfig, 'component'>) {
 
           refFn(ref: any) {
             this.ref = ref;
+            this.props.formItemRef?.(ref);
           }
 
           getData() {
