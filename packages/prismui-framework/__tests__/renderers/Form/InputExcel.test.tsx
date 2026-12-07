@@ -1,8 +1,12 @@
 import React from 'react';
+import ExcelJS from 'exceljs';
 import {render, fireEvent, waitFor} from '@testing-library/react';
 import {render as amisRender} from '../../../src';
 import {makeEnv} from '../../helper';
 import type {RenderOptions} from 'prismui-core';
+
+// Exercise the browser parser used by the renderer's published browser entry.
+jest.mock('exceljs', () => jest.requireActual('exceljs/dist/exceljs.min.js'));
 
 // Mock matchMedia
 Object.defineProperty(window, 'matchMedia', {
@@ -76,15 +80,23 @@ class MockDataTransfer {
 // @ts-ignore
 global.DataTransfer = MockDataTransfer;
 
-// Mock Excel file data
-const mockExcelFile = new File(
-  [new ArrayBuffer(10)], // Mock binary data
-  'test.xlsx',
-  {type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'}
-);
+let mockExcelFile: File;
 
-// Helper function to simulate file upload
-const simulateFileUpload = (input: HTMLInputElement, files: File[]) => {
+beforeAll(async () => {
+  const workbook = new ExcelJS.Workbook();
+  const worksheet = workbook.addWorksheet('Students');
+  worksheet.addRows([
+    ['班级', '学号', '姓名'],
+    ['1班', 1, '张三'],
+    ['1班', 2, '李四']
+  ]);
+  const buffer = await workbook.xlsx.writeBuffer();
+  mockExcelFile = new File([new Uint8Array(buffer)], 'test.xlsx', {
+    type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'
+  });
+});
+
+const simulateFileUpload = async (input: HTMLInputElement, files: File[]) => {
   Object.defineProperty(input, 'files', {
     value: Object.assign(files, {
       item: (index: number) => files[index],
@@ -93,6 +105,20 @@ const simulateFileUpload = (input: HTMLInputElement, files: File[]) => {
     configurable: true
   });
   fireEvent.change(input);
+
+  const control = input.closest('.prismui-ExcelControl')!;
+  await waitFor(() => {
+    const list = control.querySelector('.prismui-ExcelControl-list');
+    if (list) {
+      expect(list.querySelectorAll('li')).toHaveLength(files.length);
+      expect(
+        control.querySelector('.prismui-ExcelControl-progressInfo')
+      ).toBeNull();
+      expect(control.querySelector('.is-invalid')).toBeNull();
+    } else {
+      expect(control).toHaveTextContent(files[0].name);
+    }
+  });
 };
 
 // Mock Excel data for auto-fill test
@@ -113,7 +139,7 @@ const mockExcelData = {
 
 describe('Renderer:InputExcel', () => {
   test('Renderer:InputExcel with basic config', async () => {
-    const onSubmit = jest.fn();
+    const onChange = jest.fn();
     const {container} = render(
       amisRender({
         type: 'form',
@@ -125,7 +151,7 @@ describe('Renderer:InputExcel', () => {
           }
         ]
       }, {
-        onSubmit
+        onChange
       } as RenderOptions, makeEnv())
     );
 
@@ -136,7 +162,7 @@ describe('Renderer:InputExcel', () => {
     }
 
     // Simulate file upload
-    simulateFileUpload(fileInput, [mockExcelFile]);
+    await simulateFileUpload(fileInput, [mockExcelFile]);
 
     await waitFor(() => {
       // 对于单文件模式，.prismui-ExcelControl-list 元素不存在，检查任何显示
@@ -146,6 +172,10 @@ describe('Renderer:InputExcel', () => {
         // 单文件模式只检查上传区域存在
         expect(container.querySelector('.prismui-ExcelControl-dropzone')).toBeInTheDocument();
       }
+    });
+    await waitFor(() => {
+      expect(onChange).toHaveBeenCalled();
+      expect(onChange.mock.calls[0][0]).toMatchObject(mockExcelData);
     });
   });
 
@@ -174,7 +204,7 @@ describe('Renderer:InputExcel', () => {
     }
 
     // Upload first file
-    simulateFileUpload(input, [mockExcelFile]);
+    await simulateFileUpload(input, [mockExcelFile]);
 
     await waitFor(() => {
       // 对于单文件模式，.prismui-ExcelControl-list 元素不存在，检查任何显示
@@ -208,7 +238,7 @@ describe('Renderer:InputExcel', () => {
       throw new Error('File input not found');
     }
 
-    simulateFileUpload(input, [mockExcelFile]);
+    await simulateFileUpload(input, [mockExcelFile]);
 
     await waitFor(() => {
       // 对于单文件模式，.prismui-ExcelControl-list 元素不存在，检查任何显示
@@ -271,7 +301,7 @@ describe('Renderer:InputExcel', () => {
       throw new Error('File input not found');
     }
 
-    simulateFileUpload(input, [mockExcelFile]);
+    await simulateFileUpload(input, [mockExcelFile]);
 
     await waitFor(() => {
       // 对于单文件模式，.prismui-ExcelControl-list 元素不存在，检查任何显示
@@ -412,7 +442,7 @@ describe('Renderer:InputExcel', () => {
     expect(input).toBeInTheDocument();
 
     // Simulate file upload
-    simulateFileUpload(input, [mockExcelFile]);
+    await simulateFileUpload(input, [mockExcelFile]);
 
     // Wait for file to be processed
     await waitFor(() => {
@@ -451,7 +481,7 @@ describe('Renderer:InputExcel', () => {
     expect(input).toBeInTheDocument();
 
     // Simulate file upload
-    simulateFileUpload(input, [mockExcelFile]);
+    await simulateFileUpload(input, [mockExcelFile]);
 
     // Wait for file to be processed
     await waitFor(() => {
@@ -486,7 +516,7 @@ describe('Renderer:InputExcel', () => {
       throw new Error('File input not found');
     }
 
-    simulateFileUpload(input, [mockExcelFile]);
+    await simulateFileUpload(input, [mockExcelFile]);
 
     await waitFor(() => {
       // 对于单文件模式，.prismui-ExcelControl-list 元素不存在，检查任何显示
