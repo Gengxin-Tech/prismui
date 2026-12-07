@@ -1,14 +1,17 @@
 import {act, fireEvent, render, screen, waitFor} from '@testing-library/react';
 import {clearStoresCache, render as renderSchema} from '../../../src';
+import type {IScopedContext} from 'prismui-core';
 import {makeEnv} from '../../helper';
 
 it('preserves menu template descendants while hover and focus update selection state', async () => {
   const env = makeEnv({session: 'select-menu-dom'});
   const submitted = jest.fn();
+  let scope!: IScopedContext;
   const view = render(
     renderSchema(
       {
         type: 'form',
+        name: 'menuDomForm',
         data: {
           models: [
             {title: 'Employee', fullName: 'example.Employee'},
@@ -28,7 +31,10 @@ it('preserves menu template descendants while hover and focus update selection s
         ],
         actions: [{type: 'submit', label: 'Submit'}]
       },
-      {onSubmit: submitted},
+      {
+        onSubmit: submitted,
+        scopeRef: (value: IScopedContext) => (scope = value)
+      },
       env
     )
   );
@@ -46,9 +52,14 @@ it('preserves menu template descendants while hover and focus update selection s
     fireEvent.mouseMove(option);
     await waitFor(() => expect(option).toHaveClass('is-highlight'));
     await act(async () => {});
-    expect(option.querySelector('.text-muted')).toBe(template);
+    expect(option.querySelector('.text-muted') === template).toBe(true);
     expect(template.isConnected).toBe(true);
     fireEvent.mouseUp(template);
+    await act(async () => {
+      scope.getComponentByName('menuDomForm').receive!({unrelated: 'updated'});
+    });
+    expect(option.querySelector('.text-muted') === template).toBe(true);
+    expect(template.isConnected).toBe(true);
     fireEvent.click(template);
     await waitFor(() =>
       expect(document.querySelector('.prismui-Select-menu')).toBeNull()
