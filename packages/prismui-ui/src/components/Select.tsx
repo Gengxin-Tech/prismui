@@ -9,6 +9,7 @@ import {
   getOptionValue,
   getOptionValueBindField,
   labelToString,
+  setReactRef,
   uncontrollable
 } from 'prismui-core';
 import React from 'react';
@@ -716,6 +717,10 @@ export class Select extends React.Component<SelectProps, SelectState> {
     let update: any = {};
 
     switch (changes.type) {
+      case DownshiftChangeTypes.keyDownEscape:
+        update.isOpen = false;
+        update.highlightedIndex = -1;
+        break;
       case DownshiftChangeTypes.keyDownEnter:
       case DownshiftChangeTypes.clickItem:
         update = {
@@ -1343,7 +1348,7 @@ export class Select extends React.Component<SelectProps, SelectState> {
             const downshiftRef = rootProps.ref;
             this.mergedRootRef = (node: any) => {
               this.targetRef(node);
-              downshiftRef(node);
+              setReactRef(downshiftRef, node);
             };
           }
           return (
