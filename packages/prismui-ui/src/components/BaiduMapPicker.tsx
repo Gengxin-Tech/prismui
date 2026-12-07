@@ -348,7 +348,7 @@ export class BaiduMapPicker extends React.Component<
         if (res.status === 0 && res.points.length) {
           resolve(new BMap.Point(res.points[0].lng, res.points[0].lat));
         } else {
-          reject();
+          reject(new Error('Failed to convert coordinates'));
         }
       });
     });

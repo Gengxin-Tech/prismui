@@ -80,7 +80,7 @@ export async function xml2json(xml: string): Promise<XMLNode> {
 
     parser.on('end', function () {
       if (stack.length !== 1) {
-        reject('xml2json error');
+        reject(new Error('xml2json error'));
       }
       resolve(stack[0]);
     });

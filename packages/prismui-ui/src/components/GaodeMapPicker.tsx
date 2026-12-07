@@ -166,7 +166,7 @@ export class BaiduMapPicker extends React.Component<
     address?: string;
     city?: string;
   }) {
-    new Promise((resolve, reject) => {
+    await new Promise<void>((resolve, reject) => {
       if (lnglat.address && lnglat.city) {
         let data = {
           lng: lnglat.lng,
@@ -179,7 +179,7 @@ export class BaiduMapPicker extends React.Component<
       }
       this.geocoder.getAddress(lnglat, (status: any, result: any) => {
         if (status === 'complete' && result.info === 'OK') {
-          resolve({status, result});
+          resolve();
           let data = {
             lng: lnglat.lng,
             lat: lnglat.lat,
@@ -192,7 +192,12 @@ export class BaiduMapPicker extends React.Component<
           };
           if (this.props?.onChange) this.props?.onChange(data);
         } else {
-          reject({status, result});
+          reject(
+            Object.assign(new Error('Failed to resolve address'), {
+              status,
+              result
+            })
+          );
         }
       });
     });

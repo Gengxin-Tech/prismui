@@ -75,8 +75,8 @@ it.each(['synchronous', 'asynchronous'])(
   }
 );
 
-it.each(['throws', 'rejects', 'returns'])(
-  'completes submission and validation when a field validator %s an error',
+it.each(['throws', 'rejects', 'returns', 'rejects a legacy string'])(
+  'completes submission and validation when a field validator %s',
   async mode => {
     const ref = React.createRef<FormHandle>();
     const submitted = jest.fn();
@@ -95,7 +95,12 @@ it.each(['throws', 'rejects', 'returns'])(
           form.register('name', {
             validate: () => {
               if (mode === 'returns') return 'Invalid field';
-              if (mode === 'rejects') return Promise.reject('Invalid field');
+              if (mode === 'rejects')
+                return Promise.reject(new Error('Invalid field'));
+              if (mode === 'rejects a legacy string') {
+                // eslint-disable-next-line prefer-promise-reject-errors -- External validators may reject with a legacy message.
+                return Promise.reject('Invalid field');
+              }
               throw new Error('Invalid field');
             }
           });

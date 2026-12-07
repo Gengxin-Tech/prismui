@@ -19,7 +19,7 @@ export default function ButtonExamples() {
 
   async function handleValidate() {
     return new Promise<void>((resolve, reject) => {
-      // setTimeout(() => reject('error message'), 200);
+      // setTimeout(() => reject(new Error('error message')), 200);
       setTimeout(() => resolve(), 200);
     });
   }

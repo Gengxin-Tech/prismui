@@ -24,7 +24,7 @@ export function visitIntersection(
 
   const ranges = refs.map(ref => {
     if ('name' in ref) {
-      throw 'only range ref is supported in intersection';
+      throw new Error('only range ref is supported in intersection');
     }
     return ref.range;
   });
