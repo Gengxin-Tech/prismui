@@ -35,6 +35,8 @@ npm i --legacy-peer-deps
 npm start
 ```
 
+根项目的 `postinstall` 会执行 MST 9.0.4 声明补丁。使用 `--ignore-scripts` 安装时，在检查和构建前运行 `npm run postinstall`。命令验证精确版本和文件 SHA，仅修正类型声明，支持重复执行。补丁和命令随 `prismui-core` 发布，消费者安装配置见迁移指南。
+
 常用入口：
 
 ```text

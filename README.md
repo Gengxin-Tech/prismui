@@ -28,10 +28,10 @@ PrismUI 不是 baidu/amis 的官方发布渠道。原项目版权和许可声明
 安装 PrismUI 包：
 
 ```bash
-npm install prismui-framework@beta prismui-ui@beta
+npm install prismui-framework prismui-ui prismui-core
 ```
 
-当前 PrismUI 7 使用 `beta` dist-tag 发布；正式版发布后可省略 `@beta`。
+PrismUI 7.2 使用 MobX 7 / MST 9。MST 9.0.4 的严格类型检查需要临时声明补丁，npm 项目可在根 `postinstall` 中配置 `prismui-patch-mst`。pnpm 可使用原生 `patchedDependencies`，完整配置见[迁移指南](./docs/zh-CN/start/migration-from-amis.md#prismui-72-的状态库依赖)。
 
 React 工程中使用新的 PrismUI 入口：
 

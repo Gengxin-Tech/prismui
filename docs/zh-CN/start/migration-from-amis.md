@@ -68,6 +68,41 @@ npm install -D vite-plugin-prismui
 
 如果某个旧包只是其他依赖的传递依赖，不要通过强制删除处理；用 `npm ls` 或包管理器的依赖树确认真正的直接依赖，并确保应用运行时只初始化一套 PrismUI runtime。
 
+### PrismUI 7.2 的状态库依赖
+
+PrismUI 7.2 使用 MobX 7、MST 9 和 Downshift 9。宿主直接使用这些依赖时，需要同步升级 MobX 的 React bindings，并检查构建 alias，保证 store、React bindings 和宿主使用同一个 MobX/MST 实例。已验证的组合如下。
+
+| 依赖 | 版本 |
+| --- | --- |
+| `mobx` | `7.1.8` |
+| `mobx-state-tree` | `9.0.4` |
+| `mobx-react` | `10.0.4` |
+| `mobx-react-lite` | `5.1.4` |
+| `downshift` | `9.5.0` |
+
+MST 9.0.4 的发布声明包含两个已被移除的内部类型引用。在 `skipLibCheck: false` 下会报 `ObjectNode`、`AnyNode` 的 TS2305。PrismUI 提供一个仅修正 `dist/core/type/type.d.ts` 的临时补丁，保留全部运行代码和业务类型检查。上游修复见 [MST PR #2327](https://github.com/mobxjs/mobx-state-tree/pull/2327)。
+
+使用 npm 时，直接安装同版本的 `prismui-core`，将其命令加入项目的安装脚本。已有 `postinstall` 时按执行顺序合并。
+
+```json
+{
+  "scripts": {
+    "postinstall": "prismui-patch-mst"
+  }
+}
+```
+
+首次加入后运行 `npm run postinstall`。`npm install` 和 `npm ci` 会执行该脚本。若安装时使用 `--ignore-scripts`，需要在类型检查前显式运行 `npm run postinstall`。命令会查找宿主及 PrismUI 包实际解析到的 MST，预检版本和文件 SHA 后再应用，支持重复执行。版本或文件内容不符时安装会失败，需要核查依赖树和已有补丁。
+
+使用 pnpm 时，可以将包内的 `prismui-core/patches/mobx-state-tree.patch` 复制到项目中并提交，通过原生补丁配置管理。例如 pnpm 11 的 `pnpm-workspace.yaml`。
+
+```yaml
+patchedDependencies:
+  mobx-state-tree@9.0.4: patches/mobx-state-tree.patch
+```
+
+更新并提交锁文件后，用 `pnpm install --frozen-lockfile` 验证。npm 和 pnpm 的这两种方式选择符合项目安装流程的一种即可。补丁精确针对 MST 9.0.4，后续升级到声明已修复的官方版本时，需要同时移除对应命令或补丁配置。
+
 ## React 引入方式
 
 将主入口、主题 CSS、辅助类 CSS 和图标 CSS 一起切换：

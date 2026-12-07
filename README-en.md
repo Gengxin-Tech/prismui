@@ -30,10 +30,10 @@ The Chinese README is the primary project document. This English version is kept
 Install the PrismUI packages:
 
 ```bash
-npm install prismui-framework@beta prismui-ui@beta
+npm install prismui-framework prismui-ui prismui-core
 ```
 
-PrismUI 7 currently publishes under the `beta` dist-tag; after the stable release, the `@beta` suffix can be omitted.
+PrismUI 7.2 uses MobX 7 and MST 9. MST 9.0.4 needs a temporary declaration patch for strict TypeScript checks. npm projects can configure `prismui-patch-mst` in their root `postinstall` script. pnpm projects can use `patchedDependencies`. See the [migration guide](./docs/zh-CN/start/migration-from-amis.md#prismui-72-的状态库依赖) for configuration.
 
 React applications should use the PrismUI entry points:
 

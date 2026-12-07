@@ -15,7 +15,7 @@ SDK 版本适合对前端或 React 不了解的开发者，它不依赖 npm 及 
 下载方式：
 
 1. github 的 [releases](https://github.com/Gengxin-Tech/prismui/releases)，文件是 sdk.tar.gz。
-1. 使用 `npm i prismui-framework@beta` 来下载，在 `node_modules\prismui-framework\sdk` 目录里就能找到。
+1. 使用 `npm i prismui-framework` 来下载，在 `node_modules\prismui-framework\sdk` 目录里就能找到。
 
 新建一个 hello.html 文件，内容如下：
 
@@ -357,8 +357,10 @@ React 初始项目可以按本文示例自行搭建；历史上游 starter 仍�
 ### 安装
 
 ```
-npm i prismui-framework@beta prismui-ui@beta
+npm i prismui-framework prismui-ui prismui-core
 ```
+
+PrismUI 7.2 使用 MobX 7 / MST 9。MST 9.0.4 的严格类型检查需要应用临时声明补丁。npm 项目在根 `postinstall` 中配置 `prismui-patch-mst`，pnpm 可使用原生 `patchedDependencies`。配置和已有安装脚本的合并方式见[迁移指南](./migration-from-amis#prismui-72-的状态库依赖)。
 
 ### webpack 配置参考
 
