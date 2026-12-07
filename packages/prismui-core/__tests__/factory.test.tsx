@@ -2,12 +2,22 @@ import {
   clearStoresCache,
   registerRenderer,
   unRegisterRenderer,
-  RendererProps
+  RendererProps,
+  defaultOptions
 } from '../src/factory';
-import {render as amisRender, hasAsyncRenderers as exportedHasAsyncRenderers} from '../src';
+import {
+  render as amisRender,
+  hasAsyncRenderers as exportedHasAsyncRenderers
+} from '../src';
 import React from 'react';
 import {render, fireEvent, waitFor} from '@testing-library/react';
 import {makeEnv} from './helper';
+
+test('default fetcher rejects with an Error when no implementation is configured', async () => {
+  await expect(defaultOptions.fetcher!({url: '/api/data'})).rejects.toThrow(
+    new Error('fetcher is required')
+  );
+});
 
 test('factory unregistered Renderer', async () => {
   const {container, getByText} = render(

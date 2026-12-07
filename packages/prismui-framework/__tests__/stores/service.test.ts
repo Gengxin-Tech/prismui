@@ -59,14 +59,18 @@ test('store:ServiceStore fetchInitData success', async () => {
 test('store:ServiceStore fetchInitData failed', async () => {
   const fetcher = jest
     .fn()
-    .mockImplementationOnce(() => Promise.reject('Network Error'));
+    .mockImplementationOnce(() => Promise.reject(new Error('Network Error')));
   const notify = jest.fn();
+  const translate = jest.fn((key: string) =>
+    key === 'networkError' ? 'Network Error' : key
+  );
   const isCancel = jest.fn(() => false);
   const mainStore = RendererStore.create(
     {},
     {
       fetcher,
       notify,
+      translate,
       isCancel
     }
   );
@@ -80,6 +84,7 @@ test('store:ServiceStore fetchInitData failed', async () => {
     {
       fetcher,
       notify,
+      translate,
       isCancel
     }
   );
@@ -91,5 +96,6 @@ test('store:ServiceStore fetchInitData failed', async () => {
   expect(states).toMatchSnapshot();
   expect(notify).toHaveBeenCalled();
   expect(notify).toHaveBeenLastCalledWith('error', 'Network Error');
+  expect(translate).toHaveBeenCalledWith('networkError');
   expect(isCancel).toHaveBeenCalled();
 });

@@ -1,6 +1,39 @@
 import {act, cleanup, render, waitFor} from '@testing-library/react';
 import {clearStoresCache, render as renderSchema} from '../../../src';
 import {makeEnv} from '../../helper';
+import {IScopedContext, ValidateError} from 'prismui-core';
+
+it('rejects an action with a ValidateError when its required fields are empty', async () => {
+  let scope!: IScopedContext;
+  const notify = jest.fn();
+  const onSubmit = jest.fn();
+  const view = render(
+    renderSchema(
+      {
+        type: 'form',
+        name: 'required-action',
+        body: [{type: 'input-text', name: 'name'}]
+      },
+      {scopeRef: (ref: IScopedContext) => (scope = ref), onSubmit},
+      makeEnv({notify})
+    )
+  );
+  const form = scope.getComponentByName('required-action');
+  await waitFor(() =>
+    expect(view.container.querySelector('[name="name"]')).toBeInTheDocument()
+  );
+
+  await act(async () => {
+    await expect(
+      form.doAction!(
+        {type: 'button', actionType: 'confirm', required: ['name']},
+        form.props.data
+      )
+    ).rejects.toBeInstanceOf(ValidateError);
+  });
+  expect(notify).toHaveBeenCalledWith('error', expect.any(String));
+  expect(onSubmit).not.toHaveBeenCalled();
+});
 
 it.each([false, true])(
   'manages nested external error sources independently, multiple=%s',

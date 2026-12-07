@@ -142,7 +142,9 @@ it.each([FormStore, CRUDStore])(
 it('clears loading on cancellation and permits a retry', async () => {
   const {store, requests} = setup();
   const first = store.fetchData('/request', {});
-  requests[0].reject({canceled: true});
+  requests[0].reject(
+    Object.assign(new Error('Request canceled'), {canceled: true})
+  );
   await first;
   expect(store.fetching).toBe(false);
   const second = store.fetchData('/request', {});

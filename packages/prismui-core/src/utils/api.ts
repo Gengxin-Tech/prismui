@@ -775,30 +775,27 @@ export async function wrapAdaptor(
  * @param api
  * @returns
  */
-export function jsFetcher(
-  fetcher: (config: FetcherConfig) => Promise<fetcherResult>,
+export async function jsFetcher(
+  fetcher: (config: FetcherConfig) => Promise<{data?: unknown}>,
   api: ApiObject
 ): Promise<fetcherResult> {
-  return new Promise((resolve, reject) => {
-    // 大概也不会有人用 post
-    api.method = 'get';
-    fetcher(api).then((response: fetcherResult) => {
-      if (typeof response.data === 'string') {
-        const result = new Function('api', response.data)(api);
-        resolve({
-          status: 200,
-          headers: {},
-          data: {
-            status: 0,
-            msg: '',
-            data: result
-          }
-        });
-      } else {
-        reject('must return string: ' + response.data);
-      }
-    });
-  });
+  // 大概也不会有人用 post
+  api.method = 'get';
+  const response = await fetcher(api);
+  if (typeof response.data !== 'string') {
+    throw new Error('must return string: ' + response.data);
+  }
+
+  const result = new Function('api', response.data)(api);
+  return {
+    status: 200,
+    headers: {},
+    data: {
+      status: 0,
+      msg: '',
+      data: result
+    }
+  };
 }
 
 export function jsonpFetcher(api: ApiObject): Promise<fetcherResult> {
@@ -853,12 +850,12 @@ export function jsonpFetcher(api: ApiObject): Promise<fetcherResult> {
 
     script.onerror = function () {
       remove();
-      const errResponse = {
+      const error = Object.assign(new Error('JSONP request failed'), {
         status: 0,
         headers: {}
-      };
+      });
 
-      reject(errResponse);
+      reject(error);
     };
 
     script.src = src;

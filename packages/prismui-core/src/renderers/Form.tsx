@@ -26,6 +26,7 @@ import {
   isVisible,
   cloneObject,
   SkipOperation,
+  ValidateError,
   isEmpty,
   getVariable,
   isObjectShallowModified,
@@ -1448,7 +1449,7 @@ export default class Form extends React.Component<FormProps, object> {
         }
 
         /** 抛异常是为了在dialog中catch这个错误，避免弹窗直接关闭 */
-        return Promise.reject(__('Form.validateFailed'));
+        throw new ValidateError(__('Form.validateFailed'), store.errors);
       } else {
         /** 重置validated状态，保证submit时触发表单中的校验项 */
         store.clearErrors();

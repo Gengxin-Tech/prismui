@@ -415,7 +415,7 @@ export const defaultOptions: RenderOptions = {
     false,
   loadRenderer: loadRendererError,
   fetcher() {
-    return Promise.reject('fetcher is required');
+    return Promise.reject(new Error('fetcher is required'));
   },
   // 使用 WebSocket 来实时获取数据
   wsFetcher(
