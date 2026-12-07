@@ -348,9 +348,47 @@ async function verify() {
     NativeParent.prototype
   );
   React.act(() => nativeRoot.unmount());
+
+  const templateHost = document.body.appendChild(document.createElement('div'));
+  const templateRoot = createRoot(templateHost);
+  const templateTree = (revision, label = 'Department') =>
+    renderSchema(
+      {
+        type: 'tpl',
+        tpl: '<span data-click-target>${label}</span>',
+        className: `revision-${revision}`
+      },
+      {data: {revision, label}},
+      {session: 'template-dom-consumer'}
+    );
+  await React.act(async () => templateRoot.render(templateTree(0)));
+  const clickTarget = templateHost.querySelector('[data-click-target]');
+  assert.ok(clickTarget);
+  let clicks = 0;
+  clickTarget.addEventListener('click', () => clicks++);
+  clickTarget.dispatchEvent(
+    new window.MouseEvent('mousedown', {bubbles: true})
+  );
+  clickTarget.dispatchEvent(new window.MouseEvent('mouseup', {bubbles: true}));
+  await React.act(async () => templateRoot.render(templateTree(1)));
+  assert.ok(templateHost.querySelector('.revision-1'));
+  assert.strictEqual(
+    templateHost.querySelector('[data-click-target]'),
+    clickTarget
+  );
+  assert.equal(clickTarget.isConnected, true);
+  clickTarget.dispatchEvent(new window.MouseEvent('click', {bubbles: true}));
+  assert.equal(clicks, 1);
+  await React.act(async () => templateRoot.render(templateTree(2, 'Employee')));
+  assert.equal(
+    templateHost.querySelector('[data-click-target]').textContent,
+    'Employee'
+  );
+  React.act(() => templateRoot.unmount());
+  core.clearStoresCache('template-dom-consumer');
   dom.window.close();
   console.log(
-    'Installed tarballs: parser, i18n, child and unique disposal, manager cleanup, editor aliases, renderer exports, super.render and observable updates passed.'
+    'Installed tarballs: parser, i18n, child and unique disposal, manager cleanup, editor aliases, renderer exports, super.render, observable updates and template DOM identity passed.'
   );
 }
 verify().catch(error => {

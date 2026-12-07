@@ -117,6 +117,8 @@ if (process.env.PRISMUI_VERIFY_REACT === '18') {
     '@types/react': '18.3.31',
     '@types/react-dom': '18.3.7'
   });
+} else if (process.env.PRISMUI_VERIFY_REACT === '19.2.8') {
+  Object.assign(dependencies, {'react': '19.2.8', 'react-dom': '19.2.8'});
 }
 writeFileSync(
   path.join(consumer, 'package.json'),

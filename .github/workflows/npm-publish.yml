@@ -111,6 +111,7 @@ jobs:
         run: |
           node scripts/verify-migration-packages.mjs
           PRISMUI_VERIFY_REACT=18 node scripts/verify-migration-packages.mjs output/migration-packages-react18
+          PRISMUI_VERIFY_REACT=19.2.8 node scripts/verify-migration-packages.mjs output/migration-packages-react192
           npm run check-sdk-contract
           npm run check-sdk-rollup-entry
           npm run check-sdk-theme-css

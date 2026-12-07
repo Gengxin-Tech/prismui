@@ -76,6 +76,7 @@ export class Tpl extends React.Component<TplProps, TplState> {
   dom: any;
   mounted: boolean;
   sn: number = 0;
+  private renderedHtml?: {__html: string};
 
   constructor(props: TplProps) {
     super(props);
@@ -216,6 +217,11 @@ export class Tpl extends React.Component<TplProps, TplState> {
     } = this.props;
     const Component = wrapperComponent || (inline ? 'span' : 'div');
     const {content} = this.state;
+    const html = env.filterHtml(content);
+    // Older ReactDOM builds replace HTML descendants when only this object's identity changes.
+    if (!this.renderedHtml || this.renderedHtml.__html !== html) {
+      this.renderedHtml = {__html: html};
+    }
 
     // 显示行数处理
     let styles: React.CSSProperties = {};
@@ -253,7 +259,7 @@ export class Tpl extends React.Component<TplProps, TplState> {
         <span
           className={cln ? cx(cln) : undefined}
           style={!isEmpty(styles) ? styles : undefined}
-          dangerouslySetInnerHTML={{__html: env.filterHtml(content)}}
+          dangerouslySetInnerHTML={this.renderedHtml}
         ></span>
         <CustomStyle
           {...this.props}
