@@ -189,11 +189,13 @@ export const AutoFoldedList: React.FC<AutoFoldedListProps> = props => {
       return;
     }
 
-    moreRef.current!.parentElement?.classList.add(cx('AutoFoldedList'));
+    const container = moreRef.current!.parentElement;
+    const classes = cx('AutoFoldedList').split(/\s+/).filter(Boolean);
+    container?.classList.add(...classes);
     return () => {
-      moreRef.current!.parentElement?.classList.remove(cx('AutoFoldedList'));
+      container?.classList.remove(...classes);
     };
-  }, [enabled]);
+  }, [enabled, cx]);
 
   return (
     <>

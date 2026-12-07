@@ -1258,18 +1258,18 @@ export class Table extends React.PureComponent<TableProps, TableState> {
     const {scrollLeft, scrollWidth, offsetWidth} = dom;
     const table = this.tableDom.current;
 
-    const leftCalss = cx('Table-ping-left');
+    const leftClasses = cx('Table-ping-left').split(/\s+/).filter(Boolean);
     if (scrollLeft > 0) {
-      table?.classList.add(leftCalss);
+      table?.classList.add(...leftClasses);
     } else {
-      table?.classList.remove(leftCalss);
+      table?.classList.remove(...leftClasses);
     }
 
-    const rightClass = cx('Table-ping-right');
+    const rightClasses = cx('Table-ping-right').split(/\s+/).filter(Boolean);
     if (scrollLeft + offsetWidth < scrollWidth) {
-      table?.classList.add(rightClass);
+      table?.classList.add(...rightClasses);
     } else {
-      table?.classList.remove(rightClass);
+      table?.classList.remove(...rightClasses);
     }
 
     if (this.contentDom.current && table) {

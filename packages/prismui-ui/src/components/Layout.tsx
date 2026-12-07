@@ -71,10 +71,11 @@ export function Layout({
   }
 
   React.useEffect(() => {
-    bodyClassName && document.body.classList.add(bodyClassName);
+    const classes = bodyClassName?.split(/\s+/).filter(Boolean) || [];
+    document.body.classList.add(...classes);
 
     return () => {
-      bodyClassName && document.body.classList.remove(bodyClassName);
+      document.body.classList.remove(...classes);
     };
   }, [bodyClassName]);
 
