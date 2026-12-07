@@ -5,6 +5,7 @@
  */
 import React from 'react';
 import {wrapControl} from '../../src/renderers/wrapControl';
+import type {ControlProps} from '../../src/renderers/wrapControl';
 import {render, screen} from '@testing-library/react';
 import {RootStoreContext} from '../../src/WithRootStore';
 import {RendererStore} from '../../src/store/index';
@@ -20,6 +21,24 @@ const renderComponent = (WrappedComponent: any, props: any) => {
 };
 
 describe('constructor', () => {
+  it('preserves imperative refs for controls used without a FormItem wrapper', () => {
+    class DirectControl extends React.Component<FormItemProps & ControlProps> {
+      render() {
+        return <input readOnly />;
+      }
+    }
+    const onRef = jest.fn();
+    const Wrapped = wrapControl({}, DirectControl);
+    const view = renderComponent(Wrapped, {
+      $schema: {name: 'direct-control'},
+      formItemRef: onRef
+    });
+
+    expect(onRef).toHaveBeenLastCalledWith(expect.any(DirectControl));
+    view.unmount();
+    expect(onRef).toHaveBeenLastCalledWith(null);
+  });
+
   it('如果传入有defaultProps包含name属性，则创建FormItemStore', () => {
     const OriginComponent = (props: FormItemProps) => {
       // 用于断言formItem已被注册
