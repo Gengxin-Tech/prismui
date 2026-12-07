@@ -1,4 +1,5 @@
 import React from 'react';
+import {types, Instance, getSnapshot, applySnapshot} from 'mobx-state-tree';
 import {parse} from 'prismui-postcss';
 import {currentLocale, translate} from 'prismui-i18n-runtime';
 import type {
@@ -43,6 +44,19 @@ import type * as ShortLocale from 'prismui-editor-core/locale';
 import type * as LongLocale from 'prismui-editor-core/lib/locale';
 import type * as ShortIcons from 'prismui-editor-core/icons';
 import type * as LongIcons from 'prismui-editor-core/lib/icons';
+
+const StrictModel = types.model({value: types.string});
+const strictInstance: Instance<typeof StrictModel> = StrictModel.create({
+  value: 'ok'
+});
+applySnapshot(strictInstance, {value: 'updated'});
+const strictSnapshot: string = getSnapshot(strictInstance).value;
+// @ts-expect-error Model creation must retain property type checking.
+StrictModel.create({value: 123});
+// @ts-expect-error Model instances must retain inferred property types.
+const invalidStrictValue: number = strictInstance.value;
+// @ts-expect-error Model instances must reject unknown properties.
+strictInstance.missingProperty;
 
 export type EditorAliases = [
   typeof ShortDnd,

@@ -2,6 +2,14 @@ import assert from 'node:assert/strict';
 import {test} from 'node:test';
 import {assertPackageEntries, getPackedPackage} from '../package-entries.mjs';
 
+test('requires every public command in the published tarball', () => {
+  for (const bin of ['scripts/patch.mjs', {patch: 'scripts/patch.mjs'}]) {
+    const manifest = {name: 'fixture', bin};
+    assert.throws(() => assertPackageEntries(manifest, []), /bin.*missing/);
+    assertPackageEntries(manifest, [{path: 'scripts/patch.mjs'}]);
+  }
+});
+
 test('requires the license text declared by a published package', () => {
   assert.throws(
     () => assertPackageEntries({name: 'fixture', license: 'MIT'}, []),

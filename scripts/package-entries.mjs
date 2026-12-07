@@ -32,6 +32,18 @@ export function assertPackageEntries(manifest, files) {
     }
   }
 
+  const binaries =
+    typeof manifest.bin === 'string'
+      ? {[manifest.name]: manifest.bin}
+      : manifest.bin || {};
+  for (const [name, target] of Object.entries(binaries)) {
+    if (!packedPaths.has(target.replace(/^\.\//, ''))) {
+      throw new Error(
+        `${manifest.name}: bin "${name}" entry "${target}" is missing from npm pack`
+      );
+    }
+  }
+
   function checkExports(value, field = 'exports') {
     if (typeof value === 'string') {
       const target = value.replace(/^\.\//, '');

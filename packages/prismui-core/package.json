@@ -1,13 +1,17 @@
 {
   "name": "prismui-core",
-  "version": "7.1.1",
+  "version": "7.2.0",
   "description": "PrismUI core runtime",
   "main": "lib/index.js",
   "module": "esm/index.js",
   "types": "lib/index.d.ts",
+  "bin": {
+    "prismui-patch-mst": "scripts/patch-mst.mjs"
+  },
   "author": "fex",
   "license": "Apache-2.0",
   "exports": {
+    "./patches/mobx-state-tree.patch": "./patches/mobx-state-tree.patch",
     ".": {
       "types": "./lib/index.d.ts",
       "require": "./lib/index.js",
@@ -76,7 +80,9 @@
   },
   "files": [
     "lib",
-    "esm"
+    "esm",
+    "scripts/patch-mst.mjs",
+    "patches/mobx-state-tree.patch"
   ],
   "dependencies": {
     "@babel/runtime": "^7.22.6",
@@ -100,7 +106,7 @@
     "tslib": "^2.3.1",
     "uncontrollable": "7.2.1",
     "react-is": ">=16.8.6",
-    "prismui-formula": "7.1.1",
+    "prismui-formula": "7.2.0",
     "@types/hoist-non-react-statics": "^3.3.7",
     "@types/lodash": "^4.17.28",
     "@types/qs": "^6.15.1",
@@ -109,7 +115,7 @@
   "peerDependencies": {
     "react": ">=18.0.0",
     "react-dom": ">=18.0.0",
-    "prismui-formula": "7.1.1"
+    "prismui-formula": "7.2.0"
   },
   "jest": {
     "testEnvironment": "jsdom",

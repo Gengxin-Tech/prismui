@@ -1,0 +1,17 @@
+--- a/dist/core/type/type.d.ts
++++ b/dist/core/type/type.d.ts
+@@ -1,4 +1,4 @@
+-import { IValidationContext, IValidationResult, IStateTreeNode, ObjectNode, ModelPrimitive, AnyNode } from "../../internal";
++import { IValidationContext, IValidationResult, IStateTreeNode, ModelPrimitive } from "../../internal";
+ /**
+  * A state tree node value.
+  * @hidden
+@@ -152,8 +152,6 @@
+  * ```
+  */
+ export type SnapshotOrInstance<T> = SnapshotIn<T> | Instance<T>;
+-export declare function canApplyDirectSnapshot(childType: IAnyType, childNode: AnyNode, newValue: any): childNode is ObjectNode<any, any, any>;
+-export declare function resolveDirectApplyType(type: IAnyType): IAnyType;
+ /**
+  * Returns if a given value represents a type.
+  *

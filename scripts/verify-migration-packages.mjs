@@ -123,7 +123,12 @@ if (process.env.PRISMUI_VERIFY_REACT === '18') {
 writeFileSync(
   path.join(consumer, 'package.json'),
   JSON.stringify(
-    {name: 'prismui-package-consumer', private: true, dependencies},
+    {
+      name: 'prismui-package-consumer',
+      private: true,
+      dependencies,
+      scripts: {postinstall: 'prismui-patch-mst'}
+    },
     null,
     2
   )
@@ -160,6 +165,9 @@ run(
   ],
   consumer
 );
+run('npm', ['run', 'postinstall'], consumer);
+// Check idempotency through the same explicit consumer installation contract.
+run('npm', ['run', 'postinstall'], consumer);
 for (const artifact of artifacts) {
   assert.ok(
     existsSync(

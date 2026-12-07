@@ -104,7 +104,7 @@ jobs:
           npm run typecheck
           npm run check:errors
           node node_modules/jest/bin/jest.js --ci --maxWorkers=2
-          node --test scripts/__tests__/package-entries.test.mjs
+          node --test scripts/__tests__/*.test.mjs
           npm test --workspace prismui-postcss
 
       - name: Verify installed release packages and SDK
