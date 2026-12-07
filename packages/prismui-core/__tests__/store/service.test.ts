@@ -1,5 +1,7 @@
 import {destroy, getEnv, isAlive} from 'mobx-state-tree';
+import type {IAnyModelType} from 'mobx-state-tree';
 import {ServiceStore} from '../../src/store/service';
+import type {IServiceStore} from '../../src/store/service';
 import {FormStore, IFormStore} from '../../src/store/form';
 import {CRUDStore} from '../../src/store/crud';
 import {AppStore} from '../../src/store/app';
@@ -25,7 +27,8 @@ function setup(
   const canceled = jest.fn();
   const notify = jest.fn();
   let supportsCancel = false;
-  const store = model.create(
+  const factory: IAnyModelType = model;
+  const store: IServiceStore = factory.create(
     {id: 'service-test', storeType: model.name},
     {
       translate: (key: string) => key,

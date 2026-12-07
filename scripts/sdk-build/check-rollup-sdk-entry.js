@@ -148,6 +148,20 @@ async function main() {
   );
   assertNoDanglingFisAsyncCommonjsRequire(output);
   assertRuntimeImportShape(output);
+  const mobxRuntimeModules = new Set(
+    output
+      .filter(item => item.type === 'chunk')
+      .flatMap(chunk => Object.keys(chunk.modules || {}))
+      .filter(
+        id =>
+          !id.startsWith('\0') &&
+          /[/\\]mobx[/\\]dist[/\\]mobx\.(?:mjs|[^/\\]+\.js)$/.test(id)
+      )
+  );
+  assert(
+    mobxRuntimeModules.size === 1,
+    `SDK should contain one MobX runtime: ${[...mobxRuntimeModules].join(', ')}`
+  );
   await assertRuntimeEntry(embeddedSdkJs, output);
 
   console.log(

@@ -9,6 +9,7 @@ import {
   destroy,
   Instance
 } from 'mobx-state-tree';
+import type {IAnyModelType} from 'mobx-state-tree';
 import {iRendererStore, SIRendererStore} from './iRenderer';
 import type {IIRendererStore} from './iRenderer';
 import {ServiceStore} from './service';
@@ -109,7 +110,7 @@ export const RendererStore = types
         }
         const env = getStoreEnv(self);
 
-        const factory =
+        const factory: IAnyModelType =
           store.storeType === RootStore.name
             ? RootStore
             : find(allowedStoreList, item => item.name === store.storeType)!;

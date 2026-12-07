@@ -441,7 +441,14 @@ function resolveSdkRuntimeImports() {
 }
 
 function resolveSdkOptimizedImports() {
+  const mobxManifest = require.resolve('mobx/package.json');
+  const mobxModule = path.resolve(
+    path.dirname(mobxManifest),
+    require(mobxManifest).module
+  );
   const optimizedImports = new Map([
+    // Observables and reactions must use the same MobX build.
+    ['mobx', mobxModule],
     ['echarts', path.join(repoRoot, 'node_modules/echarts/index.js')],
     [
       'echarts/lib/echarts',

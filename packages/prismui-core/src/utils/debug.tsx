@@ -6,7 +6,7 @@ import React, {Component, useEffect, useRef, useState} from 'react';
 import cx from 'classnames';
 import {renderReactNode, unmountReactNode} from './reactRoot';
 import {getReactElementRef, mergeRefs} from './reactRef';
-import {autorun, observable, action, makeObservable} from 'mobx';
+import {autorun, observable, actionBound, makeObservable} from 'mobx';
 import {observer} from 'mobx-react';
 import {uuidv4} from './helper';
 import JsonView from '../components/JsonView';
@@ -73,9 +73,9 @@ class AMISDebugStore {
       hoverId: observable,
       activeId: observable,
       ellipsisThreshold: observable,
-      open: action.bound,
-      close: action.bound,
-      toggleInspectMode: action.bound
+      open: actionBound,
+      close: actionBound,
+      toggleInspectMode: actionBound
     });
   }
 

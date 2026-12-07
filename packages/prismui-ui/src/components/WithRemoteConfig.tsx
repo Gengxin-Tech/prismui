@@ -17,7 +17,7 @@ import {
 } from 'prismui-core';
 import type {RendererEnv} from 'prismui-core';
 import {isPureVariable, resolveVariableAndFilter, tokenize} from 'prismui-core';
-import {reaction, comparer} from 'mobx';
+import {reaction, compareStructural} from 'mobx';
 import {createObject, findTreeIndex, isObject} from 'prismui-core';
 import {Api, ApiObject, Payload} from 'prismui-core';
 
@@ -329,7 +329,7 @@ export function withRemoteConfig<P = any>(
                   // 当nav配置source: "${amisStore.app.portalNavs}"时，切换页面就会触发source更新
                   // 因此这里增加这个配置 数据源完全不相等情况下再执行loadConfig
                   // 否则数据源重置 保存不了展开状态 就会始终是手风琴模式了
-                  {equals: comparer.structural}
+                  {equals: compareStructural}
                 )
               );
             } else if (env && isEffectiveApi(source, data)) {
