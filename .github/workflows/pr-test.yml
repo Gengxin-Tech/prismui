@@ -29,6 +29,8 @@ jobs:
           npm i --legacy-peer-deps
       - name: Build release packages
         run: npm run release:prismui:build
+      - name: Check error contracts
+        run: npm run check:errors
       - name: Check package contents and declarations
         run: npm run release:prismui:pack -- --skip-registry
       - name: typescript check

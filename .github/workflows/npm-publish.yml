@@ -102,6 +102,7 @@ jobs:
         run: |
           npm run release:prismui:pack -- --skip-registry
           npm run typecheck
+          npm run check:errors
           node node_modules/jest/bin/jest.js --ci --maxWorkers=2
           node --test scripts/__tests__/package-entries.test.mjs
           npm test --workspace prismui-postcss

@@ -49,6 +49,7 @@
     "getChangeLog": "ts-node ./scripts/getChangeLog",
     "stylelint": "npx stylelint 'packages/**/*.scss'",
     "typecheck": "tsc --noEmit --project tsconfig.typecheck.json",
+    "check:errors": "node scripts/check-error-contracts.mjs",
     "publish": "npx publish"
   },
   "husky": {
