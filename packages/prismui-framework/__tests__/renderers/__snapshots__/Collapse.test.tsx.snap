@@ -92,6 +92,7 @@ exports[`1. Renderer:Collapse 1`] = `
     </div>
     <div
       class="__PRISMUI_COMPONENT_CLASS_PREFIX__Collapse is-active"
+      data-prismui-theme="cxd"
     >
       <div
         class="__PRISMUI_COMPONENT_CLASS_PREFIX__Collapse-header"
@@ -219,6 +220,7 @@ exports[`3. Renderer:Collapse with expandIcon & expandIconPosition & showArrow 1
     </div>
     <div
       class="__PRISMUI_COMPONENT_CLASS_PREFIX__Collapse"
+      data-prismui-theme="cxd"
     >
       <div
         class="__PRISMUI_COMPONENT_CLASS_PREFIX__Collapse-header"
@@ -345,6 +347,7 @@ exports[`4. Renderer:Collapse with disabled & panel nesting 1`] = `
     </div>
     <div
       class="__PRISMUI_COMPONENT_CLASS_PREFIX__Collapse __PRISMUI_COMPONENT_CLASS_PREFIX__Collapse--disabled lastOne"
+      data-prismui-theme="cxd"
     >
       <div
         class="__PRISMUI_COMPONENT_CLASS_PREFIX__Collapse-header"

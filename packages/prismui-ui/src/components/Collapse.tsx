@@ -25,6 +25,7 @@ const collapseStyles: {
 };
 
 export interface CollapseProps extends ThemeProps {
+  forwardedRef?: React.Ref<HTMLElement>;
   id?: string;
   key?: string;
   collapseId?: string;
@@ -298,6 +299,7 @@ export class Collapse extends React.Component<CollapseProps, CollapseState> {
 
     return (
       <WrapperComponent
+        ref={this.props.forwardedRef}
         className={cx(
           `Collapse`,
           {

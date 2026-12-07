@@ -228,6 +228,7 @@ export default class Collapse extends React.Component<CollapseProps, {}> {
         <BasicCollapse
           id={id}
           ref={this.basicCollapse}
+          forwardedRef={this.props.forwardedRef}
           classnames={cx}
           classPrefix={ns}
           mountOnEnter={mountOnEnter}
