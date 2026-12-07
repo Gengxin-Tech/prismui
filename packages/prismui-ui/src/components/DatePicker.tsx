@@ -504,11 +504,17 @@ export class DatePicker extends React.Component<DateProps, DatePickerState> {
   }
 
   isConfirmMode() {
-    const {closeOnSelect, embed, mobileUI} = this.props;
+    const {closeOnSelect, embed, mobileUI, viewMode} = this.props;
     const {curTimeFormat} = this.state;
 
-    /** 日期时间选择器才支持confirm */
-    return closeOnSelect === false && !!curTimeFormat && !embed && !mobileUI;
+    // TimeView provides its own confirmation before closing the picker.
+    return (
+      closeOnSelect === false &&
+      !!curTimeFormat &&
+      viewMode !== 'time' &&
+      !embed &&
+      !mobileUI
+    );
   }
 
   focus() {
