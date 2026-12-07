@@ -1,6 +1,6 @@
 {
   "name": "prismui-editor-core",
-  "version": "7.1.0",
+  "version": "7.1.1",
   "description": "PrismUI visual editor core",
   "main": "lib/index.js",
   "module": "esm/index.js",
@@ -126,8 +126,8 @@
     "mobx-state-tree": "7.0.2",
     "react-frame-component": "^5.2.6",
     "sortablejs": "^1.14.0",
-    "prismui-i18n-runtime": "7.1.0",
-    "prismui-theme-editor-helper": "7.1.0",
+    "prismui-i18n-runtime": "7.1.1",
+    "prismui-theme-editor-helper": "7.1.1",
     "@types/lodash": "^4.17.28",
     "@types/deep-diff": "^1.0.5"
   },
@@ -182,14 +182,14 @@
     "typescript": "^5.8.3"
   },
   "peerDependencies": {
-    "prismui-i18n-runtime": "7.1.0",
+    "prismui-i18n-runtime": "7.1.1",
     "react": ">=18.0.0",
     "react-dom": ">=18.0.0",
-    "prismui-framework": "7.1.0",
-    "prismui-core": "7.1.0",
-    "prismui-ui": "7.1.0",
-    "prismui-formula": "7.1.0",
-    "prismui-theme-editor-helper": "7.1.0"
+    "prismui-framework": "7.1.1",
+    "prismui-core": "7.1.1",
+    "prismui-ui": "7.1.1",
+    "prismui-formula": "7.1.1",
+    "prismui-theme-editor-helper": "7.1.1"
   },
   "repository": {
     "type": "git",
