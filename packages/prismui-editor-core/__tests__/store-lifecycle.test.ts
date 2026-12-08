@@ -2,6 +2,9 @@ import {destroy, getSnapshot} from 'mobx-state-tree';
 import {EditorManager} from '../src/manager';
 import {MainStore} from '../src/store/editor';
 import {reaction} from 'mobx';
+import {BasePlugin} from '../src/plugin';
+import type {PluginInterface} from '../src/plugin';
+import {jest as timerJest} from '@jest/globals';
 
 class ResizeObserverMock {
   observe() {}
@@ -102,4 +105,171 @@ test('node popover editing retains its active node without freezing it', () => {
     manager.dispose();
     destroy(store);
   }
+});
+
+describe('deferred editor initialization', () => {
+  beforeEach(() => jest.useFakeTimers());
+  afterEach(() => {
+    jest.clearAllTimers();
+    jest.useRealTimers();
+  });
+
+  test('disposing an editor cancels its pending panel initialization', async () => {
+    const store = MainStore.create({theme: 'cxd'}, {});
+    store.setSchema({type: 'page', body: []});
+    const manager = new EditorManager({theme: 'cxd'}, store);
+    manager.buildRenderersAndPanels();
+
+    manager.dispose();
+    destroy(store);
+
+    expect(jest.getTimerCount()).toBe(0);
+    await timerJest.runOnlyPendingTimersAsync();
+    manager.buildRenderersAndPanels();
+    expect(jest.getTimerCount()).toBe(0);
+  });
+
+  test('a live editor still initializes its renderers after the delay', async () => {
+    const store = MainStore.create({theme: 'cxd'}, {});
+    store.setSchema({type: 'page', body: []});
+    store.root.addChild({
+      id: store.schema.$$id,
+      type: 'page',
+      label: 'Page',
+      path: 'page'
+    });
+    const buildSubRenderers = jest.fn().mockResolvedValue([{name: 'child'}]);
+    class LifecyclePlugin extends BasePlugin {
+      buildSubRenderers = buildSubRenderers;
+    }
+    const manager = new EditorManager(
+      {theme: 'cxd', disableBultinPlugin: true, plugins: [LifecyclePlugin]},
+      store
+    );
+    try {
+      manager.buildRenderersAndPanels();
+      await timerJest.advanceTimersByTimeAsync(200);
+
+      expect(store.subRenderers).toEqual([
+        expect.objectContaining({name: 'child'})
+      ]);
+    } finally {
+      manager.dispose();
+      destroy(store);
+    }
+  });
+
+  test('renderer collection that finishes after disposal cannot write to the destroyed store', async () => {
+    const store = MainStore.create({theme: 'cxd'}, {});
+    store.setSchema({type: 'page', body: []});
+    store.root.addChild({
+      id: store.schema.$$id,
+      type: 'page',
+      label: 'Page',
+      path: 'page'
+    });
+    let finishCollection!: () => void;
+    const collected = new Promise<void>(resolve => {
+      finishCollection = resolve;
+    });
+    class LifecyclePlugin implements PluginInterface {
+      constructor(readonly manager: EditorManager) {}
+
+      async buildSubRenderers() {
+        await collected;
+        return [];
+      }
+    }
+    const manager = new EditorManager(
+      {theme: 'cxd', disableBultinPlugin: true, plugins: [LifecyclePlugin]},
+      store
+    );
+    const pending = manager.buildRenderers();
+
+    manager.dispose();
+    destroy(store);
+    finishCollection();
+
+    await expect(pending).resolves.toBeUndefined();
+  });
+
+  test('panel initialization already awaiting a plugin stops when the editor is disposed', async () => {
+    const store = MainStore.create({theme: 'cxd'}, {});
+    store.setSchema({type: 'page', body: []});
+    store.root.addChild({
+      id: store.schema.$$id,
+      type: 'page',
+      label: 'Page',
+      path: 'page'
+    });
+    let finishCollection!: () => void;
+    const collected = new Promise<void>(resolve => {
+      finishCollection = resolve;
+    });
+    const buildPanels = jest.fn();
+    class LifecyclePlugin implements PluginInterface {
+      constructor(readonly manager: EditorManager) {}
+
+      async buildSubRenderers() {
+        await collected;
+        return [];
+      }
+      buildEditorPanel = buildPanels;
+    }
+    const manager = new EditorManager(
+      {theme: 'cxd', disableBultinPlugin: true, plugins: [LifecyclePlugin]},
+      store
+    );
+    manager.buildRenderersAndPanels();
+    jest.advanceTimersByTime(200);
+
+    manager.dispose();
+    destroy(store);
+    finishCollection();
+    await timerJest.advanceTimersByTimeAsync(0);
+
+    expect(buildPanels).not.toHaveBeenCalled();
+  });
+
+  test('disposing during renderer collection stops the remaining plugins', async () => {
+    const store = MainStore.create({theme: 'cxd'}, {});
+    store.setSchema({type: 'page', body: []});
+    store.root.addChild({
+      id: store.schema.$$id,
+      type: 'page',
+      label: 'Page',
+      path: 'page'
+    });
+    let finishCollection!: () => void;
+    const collected = new Promise<void>(resolve => {
+      finishCollection = resolve;
+    });
+    class PendingPlugin implements PluginInterface {
+      constructor(readonly manager: EditorManager) {}
+
+      async buildSubRenderers() {
+        await collected;
+        return [];
+      }
+    }
+    const buildNext = jest.fn().mockResolvedValue([]);
+    class NextPlugin extends BasePlugin {
+      buildSubRenderers = buildNext;
+    }
+    const manager = new EditorManager(
+      {
+        theme: 'cxd',
+        disableBultinPlugin: true,
+        plugins: [PendingPlugin, NextPlugin]
+      },
+      store
+    );
+    const pending = manager.buildRenderers();
+    manager.dispose();
+    destroy(store);
+    finishCollection();
+
+    await expect(pending).resolves.toBeUndefined();
+    expect(buildNext).not.toHaveBeenCalled();
+  });
 });

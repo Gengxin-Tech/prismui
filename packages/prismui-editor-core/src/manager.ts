@@ -223,6 +223,7 @@ export class EditorManager {
   readonly id = guid();
   disableHover = false;
   disposed = false;
+  private renderersAndPanelsTimer?: ReturnType<typeof setTimeout>;
 
   // Chrome 要求必须 https 才能支持读剪贴板，所以基于内存实现
   private clipboardData: string;
@@ -404,6 +405,9 @@ export class EditorManager {
           this.buildJSONSchemaUri();
           this.buildToolbars();
           await this.buildRenderers();
+          if (this.disposed || !isAlive(store)) {
+            return;
+          }
           this.buildPanels();
           scrollToActive(`[data-node-id="${id}"]`);
 
@@ -529,11 +533,22 @@ export class EditorManager {
 
   // 首次初始化时，增加组件物料和面板加载逻辑，避免 autoFocus 为 false 时，左右面板为空
   buildRenderersAndPanels() {
-    setTimeout(async () => {
+    if (this.disposed || !isAlive(this.store)) {
+      return;
+    }
+    clearTimeout(this.renderersAndPanelsTimer);
+    this.renderersAndPanelsTimer = setTimeout(async () => {
+      this.renderersAndPanelsTimer = undefined;
       const {store} = this;
+      if (this.disposed || !isAlive(store)) {
+        return;
+      }
       if (!store.activeId && store?.schema?.$$id) {
         // 默认使用根节点id
         await this.buildRenderers();
+        if (this.disposed || !isAlive(store)) {
+          return;
+        }
         this.buildPanels(store.schema.$$id);
       }
     }, 200);
@@ -716,6 +731,9 @@ export class EditorManager {
         subRenderers,
         getRenderers()
       );
+      if (this.disposed || !isAlive(this.store)) {
+        return [];
+      }
       if (subRenderer) {
         (Array.isArray(subRenderer) ? subRenderer : [subRenderer]).forEach(
           item =>
@@ -743,6 +761,9 @@ export class EditorManager {
           subRenderers,
           getRenderers()
         );
+        if (this.disposed || !isAlive(this.store)) {
+          return [];
+        }
       }
     }
 
@@ -751,13 +772,22 @@ export class EditorManager {
   }
 
   async buildRenderers(region?: string) {
+    if (this.disposed || !isAlive(this.store)) {
+      return;
+    }
     const curRenderers = await this.collectRenderers(region);
+    if (this.disposed || !isAlive(this.store)) {
+      return;
+    }
     this.store.setSubRenderers(curRenderers);
     this.store.changeSubRendererRegion(region || '');
   }
 
   async rebuild() {
     await this.buildRenderers();
+    if (this.disposed || !isAlive(this.store)) {
+      return;
+    }
     this.buildToolbars();
     this.buildPanels();
   }
@@ -2529,6 +2559,8 @@ export class EditorManager {
     }
 
     this.disposed = true;
+    clearTimeout(this.renderersAndPanelsTimer);
+    this.renderersAndPanelsTimer = undefined;
 
     // 有些插件需要销毁，靠这个事件
     this.trigger('dispose', {
