@@ -44,6 +44,12 @@ import type * as ShortLocale from 'prismui-editor-core/locale';
 import type * as LongLocale from 'prismui-editor-core/lib/locale';
 import type * as ShortIcons from 'prismui-editor-core/icons';
 import type * as LongIcons from 'prismui-editor-core/lib/icons';
+import {tipedLabel} from 'prismui-editor-core/lib/tpl';
+
+const tooltipLabel = tipedLabel('Label', 'Help', {color: 'red'});
+const tooltipStyle: React.CSSProperties = tooltipLabel.tooltipStyle;
+// @ts-expect-error Label styles retain the public React CSS property contract.
+tipedLabel('Label', 'Help', {fontSize: {invalid: true}});
 
 const StrictModel = types.model({value: types.string});
 const strictInstance: Instance<typeof StrictModel> = StrictModel.create({

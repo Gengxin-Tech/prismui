@@ -76,15 +76,16 @@ export function tipedLabel(
   tip: string,
   style?: React.CSSProperties
 ) {
+  const tooltipStyle: React.CSSProperties = {
+    fontSize: '12px',
+    ...(style || {})
+  };
   return {
     type: 'tooltip-wrapper',
     tooltip: tip,
     tooltipTheme: 'dark',
     placement: 'top',
-    tooltipStyle: {
-      fontSize: '12px',
-      ...(style || {})
-    },
+    tooltipStyle,
     className: 'ae-formItemControl-label-tip',
     body
   };

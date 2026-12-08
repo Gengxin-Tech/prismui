@@ -110,6 +110,8 @@ for (const name of [
 }
 // Vite 4's FSWatcher declaration is incompatible with current Node types.
 dependencies.vite = '6.4.6';
+// Keep public declarations consumable with the accepted host CSS type baseline.
+dependencies.csstype = '3.2.3';
 if (process.env.PRISMUI_VERIFY_REACT === '18') {
   Object.assign(dependencies, {
     'react': '18.3.1',
