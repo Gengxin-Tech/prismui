@@ -212,15 +212,24 @@ export class Editor extends React.Component<EditorProps, EditorState> {
   }
 
   componentWillUnmount() {
-    if (this.editor) {
-      const context = this.props.context || window;
-      const monaco = context.monaco || (window as any).monaco;
-      const editorWillUnmount = this.props.editorWillUnmount;
-      editorWillUnmount && editorWillUnmount(this.editor, monaco);
-    }
-    this.disposes.forEach(dispose => dispose());
+    this.disposeEditor();
+  }
+
+  private disposeEditor() {
+    const editor = this.editor;
+    const disposes = this.disposes;
+    this.editor = null;
     this.disposes = [];
-    this.editor?.dispose();
+    try {
+      if (editor) {
+        const context = this.props.context || window;
+        const monaco = context.monaco || (window as any).monaco;
+        this.props.editorWillUnmount?.(editor, monaco);
+      }
+    } finally {
+      disposes.forEach(dispose => dispose());
+      editor?.dispose();
+    }
   }
 
   wrapperRef(ref: any) {
@@ -228,17 +237,7 @@ export class Editor extends React.Component<EditorProps, EditorState> {
     if (ref) {
       this.loadMonaco();
     } else {
-      try {
-        this.disposes.forEach(dispose => dispose());
-        this.disposes = [];
-        if (this.editor) {
-          this.editor.getModel().dispose();
-          this.editor.dispose();
-        }
-        this.editor = null;
-      } catch (e) {
-        // ignore
-      }
+      this.disposeEditor();
     }
   }
 
@@ -258,7 +257,7 @@ export class Editor extends React.Component<EditorProps, EditorState> {
       this.props.value !== null ? this.props.value : this.props.defaultValue;
     const {language, editorTheme, options, editorFactory, theme} = this.props;
     const containerElement = this.container;
-    if (!containerElement) {
+    if (!containerElement || this.editor) {
       return;
     }
     const resolvedEditorTheme = resolveMonacoTheme(

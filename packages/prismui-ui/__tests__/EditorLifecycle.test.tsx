@@ -1,0 +1,97 @@
+import React from 'react';
+import {act, render} from '@testing-library/react';
+import Editor, {Editor as EditorComponent} from '../src/components/Editor';
+import * as monaco from 'monaco-editor';
+
+jest.mock(
+  'monaco-editor',
+  () => ({
+    editor: {
+      create: jest.fn(() => {
+        let disposed = false;
+        const model = {dispose: jest.fn()};
+        return {
+          getModel: () => (disposed ? null : model),
+          dispose: jest.fn(() => {
+            disposed = true;
+            model.dispose();
+          }),
+          onDidChangeModelContent: () => ({dispose: jest.fn()})
+        };
+      })
+    },
+    languages: {json: {jsonDefaults: {setDiagnosticsOptions: jest.fn()}}}
+  }),
+  {virtual: true}
+);
+
+test.each([false, true])(
+  'one Monaco editor is owned per container (StrictMode %s)',
+  async strictMode => {
+    const create = jest.mocked(monaco.editor.create);
+    create.mockClear();
+    const editor = <Editor value="a {}" language="css" options={{}} />;
+    const view = render(
+      strictMode ? <React.StrictMode>{editor}</React.StrictMode> : editor
+    );
+    await act(async () => {});
+    view.unmount();
+
+    expect(create).toHaveBeenCalledTimes(1);
+    create.mock.results.forEach(result =>
+      expect(result.value.dispose).toHaveBeenCalledTimes(1)
+    );
+  }
+);
+
+test('an import that finishes after unmount cannot create a Monaco editor', async () => {
+  const create = jest.mocked(monaco.editor.create);
+  create.mockClear();
+  const view = render(<Editor value="a {}" language="css" options={{}} />);
+  view.unmount();
+
+  await act(async () => {});
+
+  expect(create).not.toHaveBeenCalled();
+});
+
+test('a loaded editor can detach and reattach its container', async () => {
+  const create = jest.mocked(monaco.editor.create);
+  create.mockClear();
+  let component!: EditorComponent;
+  const loadMonaco = EditorComponent.prototype.loadMonaco;
+  const load = jest
+    .spyOn(EditorComponent.prototype, 'loadMonaco')
+    .mockImplementation(function (this: EditorComponent) {
+      component = this;
+      loadMonaco.call(this);
+    });
+  const willUnmount = jest.fn();
+  const view = render(
+    <Editor
+      value="a {}"
+      language="css"
+      options={{}}
+      editorWillUnmount={willUnmount}
+    />
+  );
+  try {
+    await act(async () => {});
+    const container = component.getDom();
+    act(() => {
+      component.wrapperRef(null);
+      component.wrapperRef(container);
+    });
+    await act(async () => {});
+    view.unmount();
+
+    expect(create).toHaveBeenCalledTimes(2);
+    expect(willUnmount).toHaveBeenCalledTimes(2);
+    create.mock.results.forEach(result =>
+      expect(result.value.dispose).toHaveBeenCalledTimes(1)
+    );
+  } finally {
+    view.unmount();
+    load.mockRestore();
+  }
+});
