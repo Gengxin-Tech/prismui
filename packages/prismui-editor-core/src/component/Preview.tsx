@@ -63,6 +63,7 @@ export default class Preview extends Component<PreviewProps> {
   dialogReaction: any;
   env: RenderOptions;
   unReaction?: () => void;
+  private previewViewChangeFrame?: number;
 
   constructor(props: PreviewProps) {
     super(props);
@@ -122,6 +123,7 @@ export default class Preview extends Component<PreviewProps> {
   componentWillUnmount() {
     this.unReaction?.();
     this.unReaction = undefined;
+    this.cancelPreviewViewChange();
 
     if (this.currentDom.current) {
       const currentDom = this.currentDom.current!;
@@ -201,20 +203,31 @@ export default class Preview extends Component<PreviewProps> {
 
   @autobind
   handlePreviewViewChange() {
-    if (this.layer && this.scrollLayer) {
-      requestAnimationFrame(() => {
-        if (!this.layer) {
-          return;
-        }
-        this.layer!.style.cssText += `transform: translate(0, -${
-          this.scrollLayer!.scrollTop
-        }px);`;
-      });
+    if (!this.currentDom.current) {
+      return;
     }
 
-    requestAnimationFrame(() =>
-      this.calculateHighlightBox(this.getHighlightNodes())
-    );
+    this.cancelPreviewViewChange();
+    this.previewViewChangeFrame = requestAnimationFrame(() => {
+      this.previewViewChangeFrame = undefined;
+
+      if (!this.currentDom.current || !isAlive(this.props.store)) {
+        return;
+      }
+
+      if (this.layer && this.scrollLayer) {
+        this.layer.style.cssText += `transform: translate(0, -${this.scrollLayer.scrollTop}px);`;
+      }
+
+      this.calculateHighlightBox(this.getHighlightNodes());
+    });
+  }
+
+  private cancelPreviewViewChange() {
+    if (this.previewViewChangeFrame !== undefined) {
+      cancelAnimationFrame(this.previewViewChangeFrame);
+      this.previewViewChangeFrame = undefined;
+    }
   }
 
   getHighlightNodes(store = this.props.store) {
