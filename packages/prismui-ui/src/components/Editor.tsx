@@ -217,6 +217,7 @@ export class Editor extends React.Component<EditorProps, EditorState> {
 
   private disposeEditor() {
     const editor = this.editor;
+    const model = editor?.getModel();
     const disposes = this.disposes;
     this.editor = null;
     this.disposes = [];
@@ -229,6 +230,9 @@ export class Editor extends React.Component<EditorProps, EditorState> {
     } finally {
       disposes.forEach(dispose => dispose());
       editor?.dispose();
+      if (model?.dispose && !model.isDisposed()) {
+        model.dispose();
+      }
     }
   }
 

@@ -9,7 +9,7 @@ jest.mock(
     editor: {
       create: jest.fn(() => {
         let disposed = false;
-        const model = {dispose: jest.fn()};
+        const model = {dispose: jest.fn(), isDisposed: () => disposed};
         return {
           getModel: () => (disposed ? null : model),
           dispose: jest.fn(() => {
@@ -53,6 +53,32 @@ test('an import that finishes after unmount cannot create a Monaco editor', asyn
   await act(async () => {});
 
   expect(create).not.toHaveBeenCalled();
+});
+
+test('a model supplied by the editor factory is released after the editor', async () => {
+  const model = {dispose: jest.fn(), isDisposed: () => false};
+  const disposeEditor = jest.fn();
+  const editorFactory = () => ({
+    getModel: () => model,
+    dispose: disposeEditor,
+    onDidChangeModelContent: () => ({dispose: jest.fn()})
+  });
+  const view = render(
+    <Editor
+      value="a {}"
+      language="css"
+      options={{}}
+      editorFactory={editorFactory}
+    />
+  );
+  await act(async () => {});
+  view.unmount();
+
+  expect(disposeEditor).toHaveBeenCalledTimes(1);
+  expect(model.dispose).toHaveBeenCalledTimes(1);
+  expect(disposeEditor.mock.invocationCallOrder[0]).toBeLessThan(
+    model.dispose.mock.invocationCallOrder[0]
+  );
 });
 
 test('a loaded editor can detach and reattach its container', async () => {
