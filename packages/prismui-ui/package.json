@@ -3,7 +3,7 @@
   "main": "lib/index.js",
   "module": "esm/index.js",
   "types": "lib/index.d.ts",
-  "version": "7.2.2",
+  "version": "7.2.3",
   "description": "PrismUI component library",
   "scripts": {
     "build": "npm run clean-dist && cross-env NODE_ENV=production rollup -c ",
@@ -130,8 +130,8 @@
     "tinymce": "7.9.3",
     "tslib": "^2.3.1",
     "uncontrollable": "7.2.1",
-    "prismui-core": "7.2.2",
-    "prismui-formula": "7.2.2",
+    "prismui-core": "7.2.3",
+    "prismui-formula": "7.2.3",
     "@types/hoist-non-react-statics": "^3.3.7",
     "@types/lodash": "^4.17.28",
     "@types/sortablejs": "^1.15.9",
@@ -174,8 +174,8 @@
   "peerDependencies": {
     "react": ">=18.0.0",
     "react-dom": ">=18.0.0",
-    "prismui-core": "7.2.2",
-    "prismui-formula": "7.2.2"
+    "prismui-core": "7.2.3",
+    "prismui-formula": "7.2.3"
   },
   "jest": {
     "testEnvironment": "jsdom",
