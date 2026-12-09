@@ -3,6 +3,7 @@ import {act, fireEvent, render, screen, waitFor} from '@testing-library/react';
 import {clearStoresCache, render as renderSchema} from '../../src';
 import {makeEnv} from '../helper';
 import {IScopedContext} from 'prismui-core';
+import type {FormRendererBase} from 'prismui-core/lib/renderers/Form';
 
 afterEach(() => clearStoresCache());
 
@@ -99,11 +100,12 @@ it.each([true, false])(
         makeEnv({isMobile: () => true})
       )
     );
-    await waitFor(() =>
-      expect(
-        scope.getComponentByName('projection-switch-form').props.store.inited
-      ).toBe(true)
-    );
+    await waitFor(() => {
+      const form = scope.getComponentByName(
+        'projection-switch-form'
+      ) as FormRendererBase;
+      expect(form.props.store.inited).toBe(true);
+    });
     expect(screen.getByText('Phone content')).toBeTruthy();
 
     view.rerender(
