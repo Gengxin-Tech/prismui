@@ -33,47 +33,35 @@ export const filterDate = (
     value = value.trim();
   }
 
-  // todo
-  const date = new Date();
+  const now = mm();
   value =
     typeof value === 'string'
       ? resolveVariableAndFilter(
           value,
           createObject(data, {
-            now: mm().toDate(),
-            today: mm([date.getFullYear(), date.getMonth(), date.getDate()])
+            now: now.toDate(),
+            today: now.clone().startOf('day')
           }),
           '| raw'
         )
       : value;
 
   if (value && typeof value === 'string' && (m = relativeValueRe.exec(value))) {
-    const date = new Date();
     const step = parseInt(m[3], 10);
     const from = m[1]
       ? filterDate(m[1], data, format, utc)
-      : mm(
-          /(minute|min|hour|second)s?/.test(m[4])
-            ? [
-                date.getFullYear(),
-                date.getMonth(),
-                date.getDate(),
-                date.getHours(),
-                date.getMinutes(),
-                date.getSeconds()
-              ]
-            : [date.getFullYear(), date.getMonth(), date.getDate()]
-        );
+      : now
+          .clone()
+          .startOf(/(minute|min|hour|second)s?/.test(m[4]) ? 'second' : 'day');
 
     return m[2] === '-'
       ? from.subtract(step, timeUnitMap[m[4]] as moment.DurationInputArg2)
       : from.add(step, timeUnitMap[m[4]] as moment.DurationInputArg2);
     //   return from[m[2] === '-' ? 'subtract' : 'add'](step, mapping[m[4]] || m[4]);
   } else if (value === 'now') {
-    return mm();
+    return now;
   } else if (value === 'today') {
-    const date = new Date();
-    return mm([date.getFullYear(), date.getMonth(), date.getDate()]);
+    return now.startOf('day');
   } else {
     // 优先通过指定格式解析，如果失败，则通过默认格式解析
     const date =
