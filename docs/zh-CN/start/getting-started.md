@@ -364,7 +364,11 @@ PrismUI 7.2 使用 MobX 7 / MST 9。MST 9.0.4 的严格类型检查需要应用�
 
 ### webpack 配置参考
 
-如果要使用代码编辑器，需要 `monaco-editor-webpack-plugin` 插件
+如果要使用代码编辑器，需要 `monaco-editor-webpack-plugin` 插件。PrismUI 7.2.3 使用 `monaco-editor@0.33.0`，Webpack 项目请使用 7.x 插件，例如 `monaco-editor-webpack-plugin@7.1.1`。项目直接安装 Monaco 或为它配置解析别名时，也应统一到 `0.33.0`。
+
+```bash
+npm i -D monaco-editor-webpack-plugin@7.1.1
+```
 
 ```javascript
 const path = require('path');
