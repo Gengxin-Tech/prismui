@@ -77,7 +77,7 @@ async function main() {
     'embedded sdk.js should rewrite pdf worker __uri() to the SDK thirds path'
   );
   assert(
-    /amis\[["']sdk@[^"']+BasePath["']\]\+\w+\.substring\(1\)/.test(
+    /amis\[["']sdk@[^"']+BasePath["']\]\+\w+[;}]/.test(
       embeddedSdkJs
     ),
     'embedded sdk.js should rewrite SDK worker filterUrl() to use base path relative URLs'

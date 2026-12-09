@@ -39,7 +39,7 @@ function rewriteSdkUriDirectives(code) {
 function rewriteSdkFilterUrl(code, basePathExpression) {
   return code.replace(
     /function\s+filterUrl\s*\(\s*url(?:\s*:\s*string)?\s*\)\s*\{\s*return\s+url\s*;\s*\}/g,
-    `function filterUrl(url) {\n  return ${basePathExpression} + url.substring(1);\n}`
+    `function filterUrl(url) {\n  return ${basePathExpression} + url;\n}`
   );
 }
 

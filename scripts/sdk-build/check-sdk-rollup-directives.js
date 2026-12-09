@@ -64,12 +64,12 @@ assertContains(
 );
 assertContains(
   transformed,
-  "return amis['sdk@6.13.0BasePath'] + url.substring(1);",
+  "return amis['sdk@6.13.0BasePath'] + url;",
   'filterUrl should prefix SDK-relative URLs with the SDK base path'
 );
 assertContains(
   transformedJsFilterUrl,
-  "return amis['sdk@6.13.0BasePath'] + url.substring(1);",
+  "return amis['sdk@6.13.0BasePath'] + url;",
   'compiled JS filterUrl should also be rewritten'
 );
 assertNotContains(transformed, '__uri(', '__uri calls should be eliminated');
