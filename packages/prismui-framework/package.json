@@ -1,6 +1,6 @@
 {
   "name": "prismui-framework",
-  "version": "7.2.1",
+  "version": "7.2.2",
   "description": "PrismUI UI Schema rendering framework",
   "main": "lib/index.js",
   "module": "esm/index.js",
@@ -73,9 +73,9 @@
     "tslib": "^2.3.1",
     "xlsx": "^0.18.5",
     "mobx-react-lite": "^5.1.4",
-    "prismui-core": "7.2.1",
-    "prismui-ui": "7.2.1",
-    "prismui-office-viewer": "7.2.1",
+    "prismui-core": "7.2.2",
+    "prismui-ui": "7.2.2",
+    "prismui-office-viewer": "7.2.2",
     "@types/hoist-non-react-statics": "^3.3.7",
     "@types/lodash": "^4.17.28",
     "@types/sortablejs": "^1.15.9",
@@ -272,9 +272,9 @@
   "peerDependencies": {
     "react": ">=18.0.0",
     "react-dom": ">=18.0.0",
-    "prismui-core": "7.2.1",
-    "prismui-ui": "7.2.1",
-    "prismui-office-viewer": "7.2.1"
+    "prismui-core": "7.2.2",
+    "prismui-ui": "7.2.2",
+    "prismui-office-viewer": "7.2.2"
   },
   "bugs": {
     "url": "https://github.com/Gengxin-Tech/prismui/issues"
