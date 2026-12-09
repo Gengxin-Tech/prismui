@@ -61,3 +61,24 @@ test('AMD exports and relative dependencies retain their ordinary contract', con
 
   assert.equal(window.prismuiRequire('fixture/control').value, 42);
 });
+
+test('consumers queued before an AMD deferred module is defined wait for its API', context => {
+  const window = createRuntime(context);
+  let complete;
+  let loads = 0;
+  const received = [];
+  window.prismuiRequire.async('deferred-editor', api => received.push(api));
+  window.prismuiRequire.async('deferred-editor', api => received.push(api));
+  window.amis.define('deferred-editor', ['exports'], exports => {
+    exports.__mod__async__load = callback => {
+      loads++;
+      complete = callback;
+    };
+  });
+
+  assert.equal(loads, 1);
+  assert.deepEqual(received, []);
+  const api = {editor: {create() {}}};
+  complete(api);
+  assert.deepEqual(received, [api, api]);
+});
