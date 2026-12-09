@@ -145,6 +145,7 @@ export class Editor extends React.Component<EditorProps, EditorState> {
   currentValue: any;
   preventTriggerChangeEvent: boolean;
   disposes: Array<() => void> = [];
+  private monaco?: typeof import('monaco-editor');
   constructor(props: EditorProps) {
     super(props);
 
@@ -199,9 +200,7 @@ export class Editor extends React.Component<EditorProps, EditorState> {
         this.props.theme !== prevProps.theme) &&
       this.editor
     ) {
-      const context = this.props.context || window;
-      const monaco = context.monaco || (window as any).monaco;
-      monaco?.editor?.setTheme(
+      this.monaco?.editor.setTheme(
         resolveMonacoTheme(
           this.props.editorTheme,
           this.props.theme,
@@ -218,13 +217,13 @@ export class Editor extends React.Component<EditorProps, EditorState> {
   private disposeEditor() {
     const editor = this.editor;
     const model = editor?.getModel();
+    const monaco = this.monaco;
     const disposes = this.disposes;
     this.editor = null;
+    this.monaco = undefined;
     this.disposes = [];
     try {
       if (editor) {
-        const context = this.props.context || window;
-        const monaco = context.monaco || (window as any).monaco;
         this.props.editorWillUnmount?.(editor, monaco);
       }
     } finally {
@@ -264,6 +263,7 @@ export class Editor extends React.Component<EditorProps, EditorState> {
     if (!containerElement || this.editor) {
       return;
     }
+    this.monaco = monaco;
     const resolvedEditorTheme = resolveMonacoTheme(
       editorTheme,
       theme,

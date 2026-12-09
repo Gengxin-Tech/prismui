@@ -7,6 +7,7 @@ jest.mock(
   'monaco-editor',
   () => ({
     editor: {
+      setTheme: jest.fn(),
       create: jest.fn(() => {
         let disposed = false;
         const model = {dispose: jest.fn(), isDisposed: () => disposed};
@@ -79,6 +80,38 @@ test('a model supplied by the editor factory is released after the editor', asyn
   expect(disposeEditor.mock.invocationCallOrder[0]).toBeLessThan(
     model.dispose.mock.invocationCallOrder[0]
   );
+});
+
+test('theme changes use the imported Monaco API without a window global', async () => {
+  const setTheme = jest.mocked(monaco.editor.setTheme);
+  setTheme.mockClear();
+  const props = {value: 'a {}', language: 'css', options: {}};
+  const view = render(<Editor {...props} editorTheme="vs" />);
+  try {
+    await act(async () => {});
+    view.rerender(<Editor {...props} editorTheme="vs-dark" />);
+
+    expect(setTheme).toHaveBeenCalledWith('vs-dark');
+  } finally {
+    view.unmount();
+  }
+});
+
+test('the unmount callback receives the imported Monaco API', async () => {
+  const willUnmount = jest.fn();
+  const view = render(
+    <Editor
+      value="a {}"
+      language="css"
+      options={{}}
+      editorWillUnmount={willUnmount}
+    />
+  );
+  await act(async () => {});
+  view.unmount();
+
+  expect(willUnmount).toHaveBeenCalledTimes(1);
+  expect(willUnmount.mock.calls[0][1]?.editor).toBe(monaco.editor);
 });
 
 test('a loaded editor can detach and reattach its container', async () => {
