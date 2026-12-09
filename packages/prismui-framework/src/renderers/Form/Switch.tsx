@@ -201,6 +201,7 @@ export default class SwitchControl extends React.Component<SwitchProps, any> {
 
 @FormItem({
   type: 'switch',
+  detectProps: ['onText', 'offText'],
   sizeMutable: false,
   thin: true
 })

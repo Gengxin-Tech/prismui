@@ -2,6 +2,7 @@ import React from 'react';
 import {act, fireEvent, render, screen, waitFor} from '@testing-library/react';
 import {clearStoresCache, render as renderSchema} from '../../src';
 import {makeEnv} from '../helper';
+import {IScopedContext} from 'prismui-core';
 
 afterEach(() => clearStoresCache());
 
@@ -73,6 +74,50 @@ it.each([
   expect(await screen.findByText('Chinese content')).toBeTruthy();
   expect(screen.queryByText('Phone content')).toBeNull();
 });
+
+it.each([true, false])(
+  'updates switch text after the form has initialized (enabled %s)',
+  async enabled => {
+    let scope!: IScopedContext;
+    const schema = {
+      type: 'form',
+      name: 'projection-switch-form',
+      body: [
+        {
+          type: 'switch',
+          name: 'enabled',
+          value: enabled,
+          [enabled ? 'onText' : 'offText']: environmentTemplate
+        }
+      ]
+    };
+    const props = {scopeRef: (value: IScopedContext) => (scope = value)};
+    const view = render(
+      renderSchema(
+        schema,
+        {...props, locale: 'en-US'},
+        makeEnv({isMobile: () => true})
+      )
+    );
+    await waitFor(() =>
+      expect(
+        scope.getComponentByName('projection-switch-form').props.store.inited
+      ).toBe(true)
+    );
+    expect(screen.getByText('Phone content')).toBeTruthy();
+
+    view.rerender(
+      renderSchema(
+        schema,
+        {...props, locale: 'zh-CN'},
+        makeEnv({isMobile: () => false})
+      )
+    );
+
+    expect(await screen.findByText('Chinese content')).toBeTruthy();
+    expect(screen.queryByText('Phone content')).toBeNull();
+  }
+);
 
 it('updates root projection for a changed device result and replaced or removed text options', async () => {
   let mobile = false;
