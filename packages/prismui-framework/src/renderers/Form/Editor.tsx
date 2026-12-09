@@ -408,6 +408,7 @@ export const EditorControls: Array<typeof EditorControl> =
   availableLanguages.map((lang: string) => {
     @FormItem({
       type: `${lang}-editor`,
+      detectProps: ['editorTheme'],
       sizeMutable: false
     })
     class EditorControlRenderer extends EditorControl {
@@ -426,6 +427,7 @@ export const EditorControls: Array<typeof EditorControl> =
 
 @FormItem({
   type: 'js-editor',
+  detectProps: ['editorTheme'],
   sizeMutable: false
 })
 class JavascriptEditorControlRenderer extends EditorControl {
@@ -437,6 +439,7 @@ class JavascriptEditorControlRenderer extends EditorControl {
 
 @FormItem({
   type: 'ts-editor',
+  detectProps: ['editorTheme'],
   sizeMutable: false
 })
 class TypescriptEditorControlRenderer extends EditorControl {
@@ -448,6 +451,7 @@ class TypescriptEditorControlRenderer extends EditorControl {
 
 @FormItem({
   type: `editor`,
+  detectProps: ['editorTheme'],
   sizeMutable: false
 })
 export class EditorControlRenderer extends EditorControl {
