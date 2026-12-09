@@ -1,4 +1,5 @@
 import React from 'react';
+import {isAlive} from 'mobx-state-tree';
 import {act, render, waitFor} from '@testing-library/react';
 import {
   clearStoresCache,
@@ -153,5 +154,119 @@ it('keeps scope, public refs and validation on the live control after layout cha
     expect(formScope?.getComponentByName('expression')).toBeUndefined();
     clearStoresCache(env.session);
     unRegisterRenderer(renderer);
+  }
+});
+
+it.each([false, true])(
+  'a pending field flush respects unmount and session cleanup (StrictMode %s)',
+  async strictMode => {
+    type PendingControlProps = FormControlProps & {
+      onFlushChange: () => void;
+    };
+    let control!: React.Component<PendingControlProps>;
+    class PendingControl extends React.Component<PendingControlProps> {
+      constructor(props: PendingControlProps) {
+        super(props);
+        control = this;
+      }
+
+      render() {
+        return <input readOnly value={this.props.value ?? ''} />;
+      }
+    }
+    const emitted = jest.fn();
+    const renderer = registerFormItem({
+      type: 'pending-control-lifecycle',
+      name: 'PendingControlLifecycle',
+      component: PendingControl,
+      autoVar: true,
+      strictMode: false
+    });
+    const env = makeEnv({session: 'pending-control-lifecycle'});
+    const form = renderSchema(
+      {
+        type: 'form',
+        body: [
+          {
+            type: 'pending-control-lifecycle',
+            name: 'value',
+            onChange: emitted
+          }
+        ],
+        actions: []
+      },
+      {},
+      env
+    );
+    const view = render(
+      strictMode ? <React.StrictMode>{form}</React.StrictMode> : form
+    );
+    try {
+      await waitFor(() => expect(control.props.formInited).toBe(true));
+      emitted.mockClear();
+      act(() => control.props.onChange('committed'));
+      expect(emitted).not.toHaveBeenCalled();
+      act(() => control.props.onFlushChange());
+      expect(emitted.mock.calls[0][0]).toBe('committed');
+
+      act(() => control.props.onChange('discarded'));
+      const model = control.props.formItem!;
+      const flush = control.props.onFlushChange;
+      view.unmount();
+      clearStoresCache(env.session);
+      emitted.mockClear();
+
+      expect(isAlive(model)).toBe(false);
+      expect(() => flush()).not.toThrow();
+      expect(emitted).not.toHaveBeenCalled();
+    } finally {
+      view.unmount();
+      clearStoresCache(env.session);
+      unRegisterRenderer(renderer);
+    }
+  }
+);
+
+it('a field change callback can unmount and clear its session during a flush', async () => {
+  let control!: React.Component<FormControlProps>;
+  let view!: ReturnType<typeof render>;
+  const env = makeEnv({session: 'unmount-during-field-flush'});
+  view = render(
+    renderSchema(
+      {
+        type: 'form',
+        actions: [],
+        body: [
+          {
+            type: 'input-text',
+            name: 'value',
+            formItemRef: (
+              current: React.Component<FormControlProps> | null
+            ) => {
+              if (current) control = current;
+            },
+            onChange: (value: unknown) => {
+              if (value === 'close') {
+                view.unmount();
+                clearStoresCache(env.session);
+              }
+            }
+          }
+        ]
+      },
+      {},
+      env
+    )
+  );
+  try {
+    await waitFor(() => expect(control.props.formInited).toBe(true));
+    act(() => control.props.onChange('close'));
+
+    act(() => expect(() => control.props.onFlushChange()).not.toThrow());
+
+    expect(view.container).toBeEmptyDOMElement();
+  } finally {
+    view.unmount();
+    clearStoresCache(env.session);
   }
 });

@@ -810,12 +810,17 @@ export function wrapControl<
               formSubmited
             } = this.props;
 
-            if (!this.model) {
+            const model = this.model;
+            // A queued flush can run before deferred unmount cleanup.
+            if (
+              this.modelDisposeTimer !== undefined ||
+              !model ||
+              !isAlive(model)
+            ) {
               return;
             }
 
-            const model = this.model;
-            const value = this.model.tmpValue;
+            const value = model.tmpValue;
             let oldValue: any = undefined;
             // 受控的因为没有记录上一次 props 下发的 value，所以不做比较
             if (!model.isControlled) {
@@ -849,15 +854,17 @@ export function wrapControl<
               );
             }
 
-            this.model.changeEmitedValue(value);
-            if (
-              onFormItemChange?.(value, oldValue, this.model, form) === false
-            ) {
+            model.changeEmitedValue(value);
+            if (onFormItemChange?.(value, oldValue, model, form) === false) {
               return;
             }
 
-            // onFormItemChange 可能会触发组件销毁，再次读取 this.model 为 undefined
-            if (!this.model) {
+            // onFormItemChange 可能卸载控件或销毁所属会话。
+            if (
+              this.modelDisposeTimer !== undefined ||
+              !this.model ||
+              !isAlive(model)
+            ) {
               return;
             }
 
