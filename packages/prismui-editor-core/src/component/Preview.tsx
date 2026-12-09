@@ -9,7 +9,7 @@ import {
 } from 'prismui-framework';
 import React, {Component} from 'react';
 import cx from 'classnames';
-import {autobind, guid, noop, reactionWithOldValue} from '../util';
+import {autobind, guid, noop} from '../util';
 import {clearStoresCache, RenderOptions} from 'prismui-core';
 import type {Schema} from 'prismui-framework';
 import {EditorStoreType} from '../store/editor';
@@ -21,7 +21,7 @@ import {ErrorRenderer} from './base/ErrorRenderer';
 import {isAlive} from 'mobx-state-tree';
 import {findTree} from 'prismui-core';
 import BackTop from './base/BackTop';
-import {reaction} from 'mobx';
+import {compareStructural, reaction} from 'mobx';
 import type {RendererConfig} from 'prismui-core';
 import IFramePreview from './IFramePreview';
 import {SchemaRenderer} from './SchemaRenderer';
@@ -62,12 +62,12 @@ export default class Preview extends Component<PreviewProps> {
   currentDom = React.createRef<HTMLDivElement>();
   dialogReaction: any;
   env: RenderOptions;
-  readonly unReaction: () => void;
+  unReaction?: () => void;
 
   constructor(props: PreviewProps) {
     super(props);
 
-    const {editable, manager, store, theme} = props;
+    const {editable, manager, theme} = props;
 
     this.env = {
       ...manager.env,
@@ -88,14 +88,15 @@ export default class Preview extends Component<PreviewProps> {
       session: `preview-${manager.id}`,
       rendererResolver: this.rendererResolver.bind(this)
     };
+  }
 
-    // 优化这块
-    this.unReaction = reactionWithOldValue(
+  doingSelection = false;
+
+  componentDidMount() {
+    const {store} = this.props;
+    this.unReaction = reaction<[Array<string>, string], true>(
       () => [this.getHighlightNodes(store), store.activeId],
-      ([ids]: [Array<string>], oldValue: [Array<string>]) => {
-        // requestAnimationFrame(() => {
-        //   this.calculateHighlightBox(ids);
-        // });
+      ([ids], oldValue) => {
         store.activeHighlightNodes(ids);
         let oldIds = oldValue?.[0];
 
@@ -104,13 +105,9 @@ export default class Preview extends Component<PreviewProps> {
           store.deActiveHighlightNodes(oldIds);
           // store.resetHighlightBox(oldIds);
         }
-      }
+      },
+      {fireImmediately: true, equals: compareStructural}
     );
-  }
-
-  doingSelection = false;
-
-  componentDidMount() {
     const currentDom = this.currentDom.current!;
     currentDom.addEventListener('mouseleave', this.handleMouseLeave);
     currentDom.addEventListener('mousemove', this.handleMouseMove);
@@ -123,6 +120,9 @@ export default class Preview extends Component<PreviewProps> {
   }
 
   componentWillUnmount() {
+    this.unReaction?.();
+    this.unReaction = undefined;
+
     if (this.currentDom.current) {
       const currentDom = this.currentDom.current!;
       currentDom.removeEventListener('mouseleave', this.handleMouseLeave);
