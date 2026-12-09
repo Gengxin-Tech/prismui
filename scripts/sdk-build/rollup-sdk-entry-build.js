@@ -213,7 +213,7 @@ function createRollupAmdBridgeSource() {
       return originalDefine.apply(this, arguments);
     }
 
-    return originalDefine(id, function (require, exports, module) {
+    var wrappedFactory = function (require, exports, module) {
       var scopedRequire = createScopedRequire(id, require);
       var args = deps.map(function (dep) {
         if (dep === 'exports') {
@@ -239,7 +239,20 @@ function createRollupAmdBridgeSource() {
       }
 
       return module.exports;
-    });
+    };
+
+    // mod.js discovers deferred exports from the registered factory body.
+    if (
+      typeof factory === 'function' &&
+      factory.toString().indexOf('__mod__async__load') !== -1
+    ) {
+      return originalDefine(id, function (require, exports, module) {
+        var deferredExports = wrappedFactory(require, exports, module);
+        exports.__mod__async__load = deferredExports.__mod__async__load;
+      });
+    }
+
+    return originalDefine(id, wrappedFactory);
   };
 
   function createScopedRequire(moduleId, require) {
