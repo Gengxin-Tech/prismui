@@ -30,7 +30,9 @@ import {
   uniqueArray,
   ReferenceType,
   TypeReferenceNodeParser,
-  IndexedAccessTypeNodeParser,
+  InterfaceAndClassNodeParser,
+  CircularReferenceNodeParser,
+  ObjectProperty,
   ChainNodeParser,
   ExpressionWithTypeArgumentsNodeParser,
   IntersectionNodeParser,
@@ -39,7 +41,7 @@ import {
   DefinitionType,
   AnyType
 } from 'ts-json-schema-generator';
-import ts, {TypeOperatorNode, TypeReferenceNode} from 'typescript';
+import ts from 'typescript';
 import mkdirp from 'mkdirp';
 import isPlainObject from 'lodash/isPlainObject';
 
@@ -114,9 +116,12 @@ async function main() {
         )
       );
       prs.addNodeParser(
-        new MyIndexedAccessTypeNodeParser(
-          program.getTypeChecker(),
-          prs as ChainNodeParser
+        new CircularReferenceNodeParser(
+          new RegistryNodeParser(
+            program.getTypeChecker(),
+            prs as ChainNodeParser,
+            false
+          )
         )
       );
     });
@@ -164,38 +169,63 @@ function isSchemaIrrelevantReactType(node: ts.TypeReferenceNode) {
   return name === 'JSX.Element' || name.startsWith('React.');
 }
 
-export class MyIndexedAccessTypeNodeParser extends IndexedAccessTypeNodeParser {
-  public createType(node: ts.IndexedAccessTypeNode, context: Context) {
-    // 支持 Module Augmentation 用法
-    if (
-      node.indexType.kind === ts.SyntaxKind.TypeOperator &&
-      (node.indexType as TypeOperatorNode).operator ===
-        ts.SyntaxKind.KeyOfKeyword &&
-      (node.indexType as TypeOperatorNode).type.kind ===
-        ts.SyntaxKind.TypeReference &&
-      node.objectType.kind === (node.indexType as TypeOperatorNode).type.kind &&
-      (node.objectType as any).typeName.escapedText ===
-        (node.indexType as any).type.typeName.escapedText
-    ) {
-      // 检测到 xxxxx[keyof xxxxx]
-      // 需要查找 xxxxx 的类型定义，并返回一个联合类型
-      const target = node.objectType as TypeReferenceNode;
-      const symbol = this.typeChecker.getSymbolAtLocation(target.typeName);
-      if (symbol) {
-        return new UnionType(
-          this.typeChecker
-            .getPropertiesOfType(this.typeChecker.getTypeAtLocation(target))
-            .map(member =>
-              this.childNodeParser.createType(
-                (member.valueDeclaration as any).type,
-                context
-              )
-            )
-        );
+export class RegistryNodeParser extends InterfaceAndClassNodeParser {
+  public supportsNode(node: ts.InterfaceDeclaration | ts.ClassDeclaration) {
+    return (
+      ts.isInterfaceDeclaration(node) && node.name.text.endsWith('Registry')
+    );
+  }
+
+  protected getProperties(
+    node: ts.InterfaceDeclaration | ts.ClassDeclaration,
+    context: Context
+  ): ObjectProperty[] | undefined {
+    const properties = new Map<string, ObjectProperty>();
+    for (const declaration of this.getDeclarations(node)) {
+      const declared = super.getProperties(declaration, context);
+      if (!declared) {
+        return undefined;
+      }
+      for (const property of declared) {
+        properties.set(property.getName(), property);
       }
     }
+    return Array.from(properties.values());
+  }
 
-    return super.createType(node, context);
+  protected getBaseTypes(
+    node: ts.InterfaceDeclaration | ts.ClassDeclaration,
+    context: Context
+  ): BaseType[] {
+    return this.getDeclarations(node)
+      .flatMap(declaration => super.getBaseTypes(declaration, context))
+      .map(type => this.closeRegistryBase(type));
+  }
+
+  private getDeclarations(node: ts.InterfaceDeclaration | ts.ClassDeclaration) {
+    const symbol = node.name && this.typeChecker.getSymbolAtLocation(node.name);
+    return symbol?.declarations?.filter(ts.isInterfaceDeclaration) || [node];
+  }
+
+  private closeRegistryBase(type: BaseType): BaseType {
+    const base = derefType(type);
+    // Registry keys are finite even when component schemas allow extra props.
+    // Closing dictionary bases prevents native indexing from returning AnyType
+    // before reaching an inherited key. Component value types stay intact.
+    if (base instanceof ObjectType) {
+      return new ObjectType(
+        base.getId(),
+        base.getBaseTypes().map(type => this.closeRegistryBase(type)),
+        base.getProperties(),
+        false
+      );
+    }
+    if (base instanceof IntersectionType) {
+      return new IntersectionType(
+        base.getTypes().map(type => this.closeRegistryBase(type))
+      );
+    }
+    return type;
   }
 }
 

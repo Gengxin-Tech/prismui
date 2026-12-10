@@ -5,19 +5,22 @@ import {fileURLToPath} from 'node:url';
 import {spawnSync} from 'node:child_process';
 
 const repo = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
-const fixtures = ['legacy', 'modern', 'mixed', 'minimal', 'conflict'];
+const fixtures = [
+  'legacy.ts',
+  'modern.ts',
+  'mixed.ts',
+  'minimal.ts',
+  'conflict.ts',
+  'esm.mts'
+];
 
 export function verifyRegistryDeclarations(consumer) {
   const directory = path.join(consumer, 'registry-declarations');
   mkdirSync(directory, {recursive: true});
   for (const fixture of fixtures) {
     copyFileSync(
-      path.join(
-        repo,
-        'scripts/fixtures/registry-declarations',
-        fixture + '.ts'
-      ),
-      path.join(directory, fixture + '.ts')
+      path.join(repo, 'scripts/fixtures/registry-declarations', fixture),
+      path.join(directory, fixture)
     );
   }
 
@@ -26,6 +29,9 @@ export function verifyRegistryDeclarations(consumer) {
     ['Node16', 'Node16']
   ]) {
     for (const fixture of fixtures) {
+      if (module === 'commonjs' && fixture.endsWith('.mts')) {
+        continue;
+      }
       // Separate programs keep old-only and new-only augmentation independent.
       const result = spawnSync(
         process.execPath,
@@ -50,14 +56,14 @@ export function verifyRegistryDeclarations(consumer) {
           module,
           '--moduleResolution',
           resolution,
-          path.join(directory, fixture + '.ts')
+          path.join(directory, fixture)
         ],
         {cwd: consumer, encoding: 'utf8'}
       );
       const output = result.stdout + result.stderr;
       process.stdout.write(output);
       const label = `${module} registry declarations: ${fixture}`;
-      if (fixture === 'conflict') {
+      if (fixture === 'conflict.ts') {
         assert.equal(result.status, 2, label);
         assert.deepEqual(
           output.match(/error TS\d+:/g),
