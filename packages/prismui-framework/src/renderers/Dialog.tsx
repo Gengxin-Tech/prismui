@@ -840,6 +840,7 @@ export default class Dialog extends React.Component<DialogProps> {
 export class DialogRendererBase extends Dialog {
   static contextType = ScopedContext;
   clearErrorTimer: ReturnType<typeof setTimeout>;
+  private pendingAction?: object;
 
   constructor(props: DialogProps, context: IScopedContext) {
     super(props);
@@ -848,7 +849,16 @@ export class DialogRendererBase extends Dialog {
     scoped.registerComponent(this);
   }
 
+  componentDidUpdate(prevProps: DialogProps) {
+    super.componentDidUpdate(prevProps);
+    if (prevProps.show && !this.props.show) {
+      this.pendingAction = undefined;
+      clearTimeout(this.clearErrorTimer);
+    }
+  }
+
   componentWillUnmount() {
+    this.pendingAction = undefined;
     const scoped = this.context as IScopedContext;
     scoped.unRegisterComponent(this);
     super.componentWillUnmount();
@@ -896,23 +906,43 @@ export class DialogRendererBase extends Dialog {
     }
 
     if (targets.length) {
-      store.markBusying(true);
+      if (this.pendingAction) {
+        return true;
+      }
+      const pendingAction = {};
+      this.pendingAction = pendingAction;
+      const isCurrentAction = () =>
+        this.pendingAction === pendingAction && !this.isDead && isAlive(store);
       store.updateMessage();
 
+      // Flush pending child input before the busy state disables nested controls.
       Promise.all(
-        targets.map(target =>
-          target.doAction(
-            {
-              ...action,
-              from: this.$$id
-            },
-            ctx,
-            true
-          )
-        )
+        targets.map(async target => {
+          if (!action.skipFormFlush) {
+            await target.flush?.();
+          }
+        })
       )
+        .then(() => {
+          if (!isCurrentAction()) return;
+          store.markBusying(true);
+          return Promise.all(
+            targets.map(target =>
+              target.doAction(
+                {
+                  ...action,
+                  from: this.$$id,
+                  skipFormFlush:
+                    typeof target.flush === 'function' || action.skipFormFlush
+                },
+                ctx,
+                true
+              )
+            )
+          );
+        })
         .then(values => {
-          if (this.isDead || !isAlive(store)) return;
+          if (!values || !isCurrentAction()) return;
           if (
             (action.type === 'submit' ||
               action.actionType === 'submit' ||
@@ -926,25 +956,31 @@ export class DialogRendererBase extends Dialog {
               ? this.handleSelfClose()
               : this.closeTarget(action.close);
           }
-          store.markBusying(false);
         })
         .catch(reason => {
-          if (this.isDead) {
+          if (!isCurrentAction()) {
             return;
           }
           store.updateMessage(reason.message, true);
-          store.markBusying(false);
 
           // 通常都是数据错误，过 3 秒自动清理错误信息
           // if (reason.constructor?.name === ValidateError.name) {
           clearTimeout(this.clearErrorTimer);
           this.clearErrorTimer = setTimeout(() => {
-            if (this.isDead) {
+            if (this.isDead || !isAlive(store)) {
               return;
             }
             store.updateMessage('');
           }, 3000);
           // }
+        })
+        .finally(() => {
+          if (this.pendingAction === pendingAction) {
+            this.pendingAction = undefined;
+            if (!this.isDead && isAlive(store)) {
+              store.markBusying(false);
+            }
+          }
         });
 
       return true;

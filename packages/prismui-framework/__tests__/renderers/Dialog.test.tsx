@@ -1,6 +1,7 @@
 import React from 'react';
 import ReactDOM from 'react-dom';
 import {
+  act,
   cleanup,
   fireEvent,
   render,
@@ -8,7 +9,13 @@ import {
   screen
 } from '@testing-library/react';
 import '../../src';
-import {clearStoresCache, render as amisRender} from '../../src';
+import {
+  clearStoresCache,
+  registerFormItem,
+  unRegisterRenderer,
+  render as amisRender
+} from '../../src';
+import type {FormControlProps} from 'prismui-core';
 import {makeEnv as makeEnvRaw, replaceReactAriaIds, wait} from '../helper';
 import {Drawer, Modal} from 'prismui-ui';
 import rows from '../mockData/rows';
@@ -403,4 +410,404 @@ test('Components:Drawer closes from stable overlay class on outside click', () =
   fireEvent.mouseUp(overlay, {button: 0});
 
   expect(onHide).toHaveBeenCalledTimes(1);
+});
+
+function credentialDialogSchema(comboProps: Record<string, unknown> = {}) {
+  return {
+    type: 'dialog',
+    title: 'Credentials',
+    body: {
+      type: 'form',
+      api: 'post:/credentials',
+      data: {
+        bindings: [{username: 'initial-user', password: 'initial-pass'}]
+      },
+      body: [
+        {
+          type: 'combo',
+          name: 'bindings',
+          multiple: true,
+          items: [
+            {
+              type: 'input-text',
+              name: 'username',
+              placeholder: 'Account',
+              required: true
+            },
+            {type: 'input-password', name: 'password', placeholder: 'Secret'}
+          ],
+          ...comboProps
+        }
+      ]
+    },
+    actions: [
+      {type: 'button', label: 'Cancel credentials', actionType: 'cancel'},
+      {
+        type: 'button',
+        label: 'Save credentials',
+        actionType: 'submit',
+        close: false
+      }
+    ]
+  };
+}
+
+async function setupPendingComboDialog(
+  fetcher: RenderOptions['fetcher'],
+  comboProps: Record<string, unknown> = {}
+) {
+  const view = render(
+    amisRender(
+      {
+        type: 'page',
+        body: {
+          type: 'button',
+          label: 'Edit credentials',
+          actionType: 'dialog',
+          dialog: credentialDialogSchema(comboProps)
+        }
+      },
+      {},
+      makeEnv({fetcher})
+    )
+  );
+  fireEvent.click(view.getByText('Edit credentials'));
+  const username = await view.findByPlaceholderText('Account');
+  const password = view.getByPlaceholderText('Secret');
+  const save = view.getByText('Save credentials');
+  return {...view, username, password, save};
+}
+
+function registerPendingCredentialControl(beforeFlush: () => Promise<void>) {
+  class PendingFlushControl extends React.Component<FormControlProps> {
+    pendingValue = this.props.value;
+    dirty = false;
+    mounted = false;
+    removeHook?: () => void;
+
+    componentDidMount() {
+      this.mounted = true;
+      this.removeHook = this.props.addHook!(async () => {
+        if (!this.dirty) return;
+        await beforeFlush();
+        if (this.mounted) {
+          this.dirty = false;
+          this.props.onChange(this.pendingValue, false, true);
+        }
+      }, 'flush');
+    }
+
+    componentWillUnmount() {
+      this.mounted = false;
+      this.removeHook?.();
+    }
+
+    render() {
+      return (
+        <input
+          placeholder="Account"
+          defaultValue={this.props.value}
+          disabled={this.props.disabled}
+          onChange={event => {
+            this.pendingValue = event.target.value;
+            this.dirty = true;
+          }}
+        />
+      );
+    }
+  }
+  return registerFormItem({
+    type: 'pending-submit-flush',
+    component: PendingFlushControl
+  });
+}
+
+test('Renderer:dialog flushes pending combo edits before disabling submission', async () => {
+  const fetcher = jest.fn().mockResolvedValue({data: {status: 0, data: {}}});
+  const {username, password, save} = await setupPendingComboDialog(fetcher);
+
+  fireEvent.change(username, {target: {value: 'edited-user'}});
+  fireEvent.change(password, {target: {value: 'edited-pass'}});
+  fireEvent.click(save);
+
+  await waitFor(() => expect(fetcher).toHaveBeenCalledTimes(1));
+  expect(fetcher.mock.calls[0][0].data.bindings).toEqual([
+    {username: 'edited-user', password: 'edited-pass'}
+  ]);
+});
+
+test('Renderer:dialog preserves pending combo values across an asynchronous flush', async () => {
+  let releaseFlush!: () => void;
+  const pendingFlush = new Promise<void>(resolve => (releaseFlush = resolve));
+  const flushStarted = jest.fn().mockReturnValue(pendingFlush);
+  const renderer = registerPendingCredentialControl(flushStarted);
+  const fetcher = jest.fn().mockResolvedValue({data: {status: 0, data: {}}});
+  try {
+    const {username, password, save} = await setupPendingComboDialog(fetcher, {
+      items: [
+        {type: 'pending-submit-flush', name: 'username'},
+        {type: 'input-password', name: 'password', placeholder: 'Secret'}
+      ]
+    });
+    fireEvent.change(username, {target: {value: 'edited-user'}});
+    fireEvent.change(password, {target: {value: 'edited-pass'}});
+    fireEvent.click(save);
+    fireEvent.click(save);
+    await waitFor(() => expect(flushStarted).toHaveBeenCalledTimes(1));
+    await act(async () => releaseFlush());
+    await waitFor(() => expect(fetcher).toHaveBeenCalledTimes(1));
+    expect(flushStarted).toHaveBeenCalledTimes(1);
+    expect(fetcher.mock.calls[0][0].data.bindings).toEqual([
+      {username: 'edited-user', password: 'edited-pass'}
+    ]);
+  } finally {
+    releaseFlush();
+    cleanup();
+    unRegisterRenderer(renderer);
+  }
+});
+
+test.each(['resolve', 'reject'])(
+  'Renderer:dialog ignores a cancelled flush that later %ss after reopening',
+  async settlement => {
+    let resolveFlush!: () => void;
+    let rejectFlush!: (reason: Error) => void;
+    const pendingFlush = new Promise<void>((resolve, reject) => {
+      resolveFlush = resolve;
+      rejectFlush = reject;
+    });
+    const flushStarted = jest
+      .fn()
+      .mockReturnValueOnce(pendingFlush)
+      .mockResolvedValue(undefined);
+    const renderer = registerPendingCredentialControl(flushStarted);
+    const fetcher = jest.fn().mockResolvedValue({data: {status: 0, data: {}}});
+    const schema = credentialDialogSchema({
+      items: [
+        {type: 'pending-submit-flush', name: 'username'},
+        {type: 'input-password', name: 'password', placeholder: 'Secret'}
+      ]
+    });
+    const env = makeEnv({fetcher});
+    const dialog = (show: boolean) =>
+      amisRender({...schema, show}, {onClose: jest.fn()}, env);
+    const view = render(dialog(true));
+    try {
+      const username = await view.findByPlaceholderText('Account');
+      fireEvent.change(username, {target: {value: 'cancelled-user'}});
+      fireEvent.click(view.getByText('Save credentials'));
+      await waitFor(() => expect(flushStarted).toHaveBeenCalledTimes(1));
+      view.rerender(dialog(false));
+      view.rerender(dialog(true));
+      await act(async () => {
+        if (settlement === 'resolve') resolveFlush();
+        else rejectFlush(new Error('cancelled input refresh'));
+      });
+      expect(fetcher).not.toHaveBeenCalled();
+      expect(
+        view.queryByText('cancelled input refresh')
+      ).not.toBeInTheDocument();
+      const currentUsername = view.getByPlaceholderText('Account');
+      expect(currentUsername).not.toBeDisabled();
+      fireEvent.change(currentUsername, {target: {value: 'current-user'}});
+      fireEvent.click(view.getByText('Save credentials'));
+      await waitFor(() => expect(fetcher).toHaveBeenCalledTimes(1));
+      expect(fetcher.mock.calls[0][0].data.bindings[0].username).toBe(
+        'current-user'
+      );
+    } finally {
+      resolveFlush();
+      cleanup();
+      unRegisterRenderer(renderer);
+    }
+  }
+);
+
+test('Renderer:dialog cancels a pending child flush from the footer', async () => {
+  let releaseFlush!: () => void;
+  const pendingFlush = new Promise<void>(resolve => (releaseFlush = resolve));
+  const flushStarted = jest.fn().mockReturnValue(pendingFlush);
+  const renderer = registerPendingCredentialControl(flushStarted);
+  const fetcher = jest.fn().mockResolvedValue({data: {status: 0, data: {}}});
+  try {
+    const view = await setupPendingComboDialog(fetcher, {
+      items: [
+        {type: 'pending-submit-flush', name: 'username'},
+        {type: 'input-password', name: 'password', placeholder: 'Secret'}
+      ]
+    });
+    fireEvent.change(view.username, {target: {value: 'cancelled-user'}});
+    fireEvent.click(view.save);
+    await waitFor(() => expect(flushStarted).toHaveBeenCalledTimes(1));
+    fireEvent.click(view.getByText('Cancel credentials'));
+    await waitFor(() =>
+      expect(view.queryByPlaceholderText('Account')).not.toBeInTheDocument()
+    );
+    await act(async () => releaseFlush());
+    expect(fetcher).not.toHaveBeenCalled();
+  } finally {
+    releaseFlush();
+    cleanup();
+    unRegisterRenderer(renderer);
+  }
+});
+
+test('Renderer:dialog stops a pending flush after unmounting', async () => {
+  let releaseFlush!: () => void;
+  const pendingFlush = new Promise<void>(resolve => (releaseFlush = resolve));
+  const flushStarted = jest.fn().mockReturnValue(pendingFlush);
+  const renderer = registerPendingCredentialControl(flushStarted);
+  const fetcher = jest.fn().mockResolvedValue({data: {status: 0, data: {}}});
+  try {
+    const view = await setupPendingComboDialog(fetcher, {
+      items: [
+        {type: 'pending-submit-flush', name: 'username'},
+        {type: 'input-password', name: 'password', placeholder: 'Secret'}
+      ]
+    });
+    fireEvent.change(view.username, {target: {value: 'unmounted-user'}});
+    fireEvent.click(view.save);
+    await waitFor(() => expect(flushStarted).toHaveBeenCalledTimes(1));
+    view.unmount();
+    await act(async () => releaseFlush());
+    expect(fetcher).not.toHaveBeenCalled();
+  } finally {
+    releaseFlush();
+    cleanup();
+    unRegisterRenderer(renderer);
+  }
+});
+
+test('Renderer:dialog allows retry after an input flush rejects', async () => {
+  const flush = jest
+    .fn()
+    .mockRejectedValueOnce(new Error('input refresh failed'))
+    .mockResolvedValue(undefined);
+  const renderer = registerPendingCredentialControl(flush);
+  const fetcher = jest.fn().mockResolvedValue({data: {status: 0, data: {}}});
+  try {
+    const view = await setupPendingComboDialog(fetcher, {
+      items: [
+        {type: 'pending-submit-flush', name: 'username'},
+        {type: 'input-password', name: 'password', placeholder: 'Secret'}
+      ]
+    });
+    fireEvent.change(view.username, {target: {value: 'retry-after-flush'}});
+    await act(async () => fireEvent.click(view.save));
+    await view.findByText('input refresh failed');
+    expect(fetcher).not.toHaveBeenCalled();
+    await waitFor(() => expect(view.save.closest('button')).not.toBeDisabled());
+    fireEvent.click(view.save);
+    await waitFor(() => expect(fetcher).toHaveBeenCalledTimes(1));
+    expect(fetcher.mock.calls[0][0].data.bindings[0].username).toBe(
+      'retry-after-flush'
+    );
+  } finally {
+    cleanup();
+    unRegisterRenderer(renderer);
+  }
+});
+
+test.each(['disabled', 'readOnly'])(
+  'Renderer:dialog retains explicit combo %s values on submission',
+  async restriction => {
+    const fetcher = jest.fn().mockResolvedValue({data: {status: 0, data: {}}});
+    const {username, save} = await setupPendingComboDialog(
+      fetcher,
+      restriction === 'disabled'
+        ? {disabled: true}
+        : {
+            items: [
+              {
+                type: 'input-text',
+                name: 'username',
+                placeholder: 'Account',
+                readOnly: true
+              },
+              {
+                type: 'input-password',
+                name: 'password',
+                placeholder: 'Secret',
+                readOnly: true
+              }
+            ]
+          }
+    );
+    if (restriction === 'disabled') {
+      expect(username).toBeDisabled();
+    } else {
+      expect(username).toHaveAttribute('readonly');
+    }
+    fireEvent.click(save);
+    await waitFor(() => expect(fetcher).toHaveBeenCalledTimes(1));
+    expect(fetcher.mock.calls[0][0].data.bindings).toEqual([
+      {username: 'initial-user', password: 'initial-pass'}
+    ]);
+  }
+);
+
+test('Renderer:dialog allows corrected combo input after validation fails', async () => {
+  const fetcher = jest.fn().mockResolvedValue({data: {status: 0, data: {}}});
+  const {username, save} = await setupPendingComboDialog(fetcher);
+  fireEvent.change(username, {target: {value: ''}});
+  fireEvent.click(save);
+  await waitFor(() =>
+    expect(document.querySelector('.is-error')).toBeInTheDocument()
+  );
+  expect(fetcher).not.toHaveBeenCalled();
+  await waitFor(() =>
+    expect(document.querySelector('.prismui-Dialog-error')).toBeInTheDocument()
+  );
+  await waitFor(() => expect(save.closest('button')).not.toBeDisabled());
+  const correctedInput = screen.getByPlaceholderText('Account');
+  expect(correctedInput).not.toBeDisabled();
+  fireEvent.change(correctedInput, {target: {value: 'corrected-user'}});
+  fireEvent.click(screen.getByText('Save credentials'));
+  await waitFor(() => expect(fetcher).toHaveBeenCalledTimes(1));
+  expect(fetcher.mock.calls[0][0].data.bindings[0].username).toBe(
+    'corrected-user'
+  );
+});
+
+test('Renderer:dialog releases submission after a rejected request for retry', async () => {
+  const fetcher = jest
+    .fn()
+    .mockRejectedValueOnce(new Error('credentials rejected'))
+    .mockResolvedValue({data: {status: 0, data: {}}});
+  const {username, save, findAllByText} = await setupPendingComboDialog(
+    fetcher
+  );
+  fireEvent.change(username, {target: {value: 'first-user'}});
+  fireEvent.click(save);
+  await findAllByText('credentials rejected');
+  await waitFor(() => expect(username).not.toBeDisabled());
+  fireEvent.change(username, {target: {value: 'retry-user'}});
+  fireEvent.click(save);
+  await waitFor(() => expect(fetcher).toHaveBeenCalledTimes(2));
+  expect(fetcher.mock.calls[1][0].data.bindings[0].username).toBe('retry-user');
+});
+
+test('Renderer:dialog submits only once while an asynchronous request is pending', async () => {
+  let finishRequest!: (response: object) => void;
+  const pendingRequest = new Promise<object>(
+    resolve => (finishRequest = resolve)
+  );
+  const fetcher = jest.fn().mockReturnValue(pendingRequest);
+  const {username, save} = await setupPendingComboDialog(fetcher);
+  try {
+    fireEvent.change(username, {target: {value: 'single-user'}});
+    fireEvent.click(save);
+    fireEvent.click(save);
+    await waitFor(() => expect(fetcher).toHaveBeenCalledTimes(1));
+    expect(username).toBeDisabled();
+    fireEvent.click(save);
+    expect(fetcher).toHaveBeenCalledTimes(1);
+    await act(async () => finishRequest({data: {status: 0, data: {}}}));
+    await waitFor(() => expect(username).not.toBeDisabled());
+    expect(fetcher.mock.calls[0][0].data.bindings[0].username).toBe(
+      'single-user'
+    );
+  } finally {
+    finishRequest({data: {status: 0, data: {}}});
+  }
 });
