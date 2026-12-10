@@ -20,16 +20,24 @@ jobs:
       - uses: actions/checkout@master
         with:
           persist-credentials: false
+      - name: Check out homepage sources
+        uses: actions/checkout@v4
+        with:
+          ref: gh-pages
+          path: gh-pages
+          persist-credentials: false
       - name: Use Node.js ${{ matrix.node-version }}
         uses: actions/setup-node@v4
         with:
           node-version: ${{ matrix.node-version }}
           repo-token: ${{ secrets.GITHUB_TOKEN }}
       - name: build gh-pages
+        env:
+          GH_PAGES_DIR: gh-pages
         run: |
           npm i --legacy-peer-deps
-          npm run build --workspaces
-          sh deploy-gh-pages.sh
+          node --test scripts/__tests__/fis-json-view.test.mjs
+          bash deploy-gh-pages.sh
       - name: Deploy 🚀
         uses: JamesIves/github-pages-deploy-action@3.7.1
         with:
