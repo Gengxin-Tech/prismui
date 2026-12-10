@@ -169,11 +169,17 @@ function isSchemaIrrelevantReactType(node: ts.TypeReferenceNode) {
   return name === 'JSX.Element' || name.startsWith('React.');
 }
 
+const registryNames = new Set([
+  'SchemaRegistry',
+  'ActionRegistry',
+  'AMISSchemaRegistry',
+  'AMISActionRegistry',
+  'AMISLegacyActionSchemaRegistry'
+]);
+
 export class RegistryNodeParser extends InterfaceAndClassNodeParser {
   public supportsNode(node: ts.InterfaceDeclaration | ts.ClassDeclaration) {
-    return (
-      ts.isInterfaceDeclaration(node) && node.name.text.endsWith('Registry')
-    );
+    return ts.isInterfaceDeclaration(node) && registryNames.has(node.name.text);
   }
 
   protected getProperties(
