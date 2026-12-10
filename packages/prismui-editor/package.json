@@ -1,6 +1,6 @@
 {
   "name": "prismui-editor",
-  "version": "7.2.4",
+  "version": "7.3.0",
   "description": "PrismUI visual editor",
   "main": "lib/index.js",
   "module": "esm/index.js",
@@ -42,14 +42,14 @@
   ],
   "dependencies": {
     "@webcomponents/webcomponentsjs": "^2.6.0",
-    "prismui-postcss": "7.2.4",
-    "prismui-i18n-runtime": "7.2.4",
+    "prismui-postcss": "7.3.0",
+    "prismui-i18n-runtime": "7.3.0",
     "lodash": "^4.17.15",
     "mobx": "^7.1.8",
     "mobx-react": "^10.0.4",
     "mobx-state-tree": "9.0.4",
-    "prismui-editor-core": "7.2.4",
-    "prismui-theme-editor-helper": "7.2.4",
+    "prismui-editor-core": "7.3.0",
+    "prismui-theme-editor-helper": "7.3.0",
     "@types/hoist-non-react-statics": "^3.3.7",
     "@types/lodash": "^4.17.28",
     "@types/sortablejs": "^1.15.9",
@@ -101,14 +101,14 @@
     "typescript": "^5.8.3"
   },
   "peerDependencies": {
-    "prismui-i18n-runtime": "7.2.4",
+    "prismui-i18n-runtime": "7.3.0",
     "react": ">=18.0.0",
     "react-dom": ">=18.0.0",
-    "prismui-framework": "7.2.4",
-    "prismui-core": "7.2.4",
-    "prismui-ui": "7.2.4",
-    "prismui-formula": "7.2.4",
-    "prismui-theme-editor-helper": "7.2.4"
+    "prismui-framework": "7.3.0",
+    "prismui-core": "7.3.0",
+    "prismui-ui": "7.3.0",
+    "prismui-formula": "7.3.0",
+    "prismui-theme-editor-helper": "7.3.0"
   },
   "repository": {
     "type": "git",
