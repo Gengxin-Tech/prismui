@@ -164,7 +164,7 @@ function isSchemaIrrelevantReactType(node: ts.TypeReferenceNode) {
   return name === 'JSX.Element' || name.startsWith('React.');
 }
 
-class MyIndexedAccessTypeNodeParser extends IndexedAccessTypeNodeParser {
+export class MyIndexedAccessTypeNodeParser extends IndexedAccessTypeNodeParser {
   public createType(node: ts.IndexedAccessTypeNode, context: Context) {
     // 支持 Module Augmentation 用法
     if (
@@ -183,12 +183,14 @@ class MyIndexedAccessTypeNodeParser extends IndexedAccessTypeNodeParser {
       const symbol = this.typeChecker.getSymbolAtLocation(target.typeName);
       if (symbol) {
         return new UnionType(
-          Array.from(symbol.members?.values() || []).map(member =>
-            this.childNodeParser.createType(
-              (member.valueDeclaration as any).type,
-              context
+          this.typeChecker
+            .getPropertiesOfType(this.typeChecker.getTypeAtLocation(target))
+            .map(member =>
+              this.childNodeParser.createType(
+                (member.valueDeclaration as any).type,
+                context
+              )
             )
-          )
         );
       }
     }
@@ -737,7 +739,9 @@ export function JSONValueMap(
     : json;
 }
 
-main().catch(e => {
-  console.error(e);
-  process.exitCode = 1;
-});
+if (require.main === module) {
+  main().catch(e => {
+    console.error(e);
+    process.exitCode = 1;
+  });
+}

@@ -13,6 +13,7 @@ import {tmpdir} from 'node:os';
 import {fileURLToPath} from 'node:url';
 import {spawnSync} from 'node:child_process';
 import {assertPackageEntries, getPackedPackage} from './package-entries.mjs';
+import {verifyRegistryDeclarations} from './verify-registry-declarations.mjs';
 
 const repo = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const output = path.resolve(
@@ -180,6 +181,7 @@ for (const artifact of artifacts) {
 run(process.execPath, ['runtime.cjs'], consumer);
 run(process.execPath, ['imports.mjs'], consumer);
 run(process.execPath, ['request-modules.cjs'], consumer);
+verifyRegistryDeclarations(consumer);
 for (const [module, resolution] of [
   ['commonjs', 'node'],
   ['Node16', 'Node16']

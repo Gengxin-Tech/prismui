@@ -782,10 +782,10 @@ Deprecated 属性必须在一个归一化函数中转换，并在开发模式发
 | 可观察行为     | 对应 Store 的公开 state/action                         | 从组件 ref 或 `$path` 访问私有 Store           |
 | 多组件共享配置 | core helper 或 env 命名空间                            | 每个 renderer 各自解析一份配置                 |
 | 公式/filter    | formula/filter.ts 公共注册器、formula/function.ts；依赖 core 的内置 filter 复用 core/utils/filter.ts | 在业务页面重复注册 |
-| 自定义事件动作 | registerAction 注册运行时实现，AMISActionRegistry 声明合并配置类型 | 将 onEvent.actions 放宽为任意字符串动作，丢失内置及扩展动作的参数检查 |
+| 自定义事件动作 | registerAction 注册运行时实现，ActionRegistry 声明合并配置类型 | 将 onEvent.actions 放宽为任意字符串动作，丢失内置及扩展动作的参数检查 |
 | 主题和样式     | theme/classnames 契约                                  | 复制 `cxd-*` 或覆盖内部 class 建第二条行为路径 |
 
-自定义事件动作沿用现有 AMISActionRegistry 扩展面。运行时注册和配置声明分别完成，配置数组保留具体动作类型，避免用宽泛的 ListenerAction[] 擦除 actionType 和必填参数信息。
+从 7.3.0 起，自定义事件动作可通过 ActionRegistry 声明配置类型。原有 AMISActionRegistry 继承该接口，并继续作为内置及新旧扩展的汇合点。原有声明合并保持有效。运行时注册和配置声明分别完成，配置数组保留具体动作类型，避免用宽泛的 ListenerAction[] 擦除 actionType 和必填参数信息。
 
 ```ts
 import type {AMISAction, AMISActionBase} from 'prismui-core';
@@ -796,7 +796,7 @@ interface PrintDocumentAction extends AMISActionBase {
 }
 
 declare module 'prismui-core/lib/schema' {
-  interface AMISActionRegistry {
+  interface ActionRegistry {
     printDocument: PrintDocumentAction;
   }
 }
@@ -805,6 +805,8 @@ const actions = [
   {actionType: 'printDocument', args: {templateId: 'invoice'}}
 ] satisfies AMISAction[];
 ```
+
+上例的声明需要配合原有 `registerAction('printDocument', implementation)` 注册实现。根入口 `prismui-core` 与深入口 `prismui-core/lib/schema` 共享同一定义。`keyof ActionRegistry` 仅包含声明在该接口上的扩展键，完整集合使用 `AMISActionType` 或 `keyof AMISActionRegistry`。同名键的新旧声明必须兼容，事件动作的读取类型仍为 `AMISAction`，已有 `Action` 继续表示按钮动作配置。
 
 新增配置先核对已有作用域。新增列操作集中在 columns-toggler toolbar，开关、排序和持久化键分别沿用 columnsTogglable、draggable 与 persistKey。导出复用 export-excel，取数范围用 scope。对象增改复用 OptionsControl，关联选择复用 Transfer.associated。columnSettings 对象、selectionEditor、CascadingTransfer、新 tree-transfer-picker、专用 schema cache、独立 i18n resolver 及 Table 状态对象暂不进入首版公共契约。尚未发布的提案无需创建兼容层。
 

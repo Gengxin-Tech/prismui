@@ -256,17 +256,21 @@ export interface AMISConditionValue extends AMISConditionGroupValue {}
 export type AMISButtonSchema = AMISLegacyActionSchema | AMISButton;
 
 /**
- * 可通过以下方式扩展 AMIS 渲染器组件
+ * 通过声明合并扩展渲染器配置类型。
  *
  * ```ts
  * declare module 'prismui-core' {
- *   interface AMISSchemaRegistry {
- *     'my-renderer': MyAMISSchema;
+ *   interface SchemaRegistry {
+ *     'my-renderer': MySchema;
  *   }
  * }
  * ```
+ *
+ * 完整联合继续通过 AMISSchemaRegistry 汇合新旧扩展。
  */
-export interface AMISSchemaRegistry {
+export interface SchemaRegistry {}
+
+export interface AMISSchemaRegistry extends SchemaRegistry {
   button: AMISButtonSchema;
   reset: AMISButtonSchema;
   submit: AMISButtonSchema;
@@ -1531,9 +1535,12 @@ export interface AMISActionBase {
   execOn?: string;
 }
 
-export interface AMISActionRegistry {
-  // 故意留空，通过 Module Augmentation 的方式，扩展这个接口
-}
+/**
+ * 通过声明合并扩展事件动作配置类型，与 registerAction 的运行时注册配套使用。
+ */
+export interface ActionRegistry {}
+
+export interface AMISActionRegistry extends ActionRegistry {}
 
 export type AMISAction = AMISActionRegistry[keyof AMISActionRegistry];
 export type AMISActionType = keyof AMISActionRegistry;

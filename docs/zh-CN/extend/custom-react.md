@@ -51,6 +51,38 @@ PrismUI 的配置最终会转成 React 组件来执行，所以如果只是想�
 
 ## React 注册自定义类型
 
+### TypeScript 配置类型
+
+从 7.3.0 起，可以在 `prismui-core` 的 `SchemaRegistry` 中声明自定义渲染器的配置类型。已有的 `SchemaObject`、`SchemaCollection` 和 `SchemaType` 会包含这些扩展。
+
+```ts
+import type {BaseSchema, SchemaObject} from 'prismui-framework';
+
+interface DocumentCardSchema extends BaseSchema {
+  type: 'document-card';
+  documentId: string;
+}
+
+declare module 'prismui-core' {
+  interface SchemaRegistry {
+    'document-card': DocumentCardSchema;
+  }
+}
+
+const card = {
+  type: 'document-card',
+  documentId: 'invoice'
+} satisfies SchemaObject;
+```
+
+声明文件需要被应用的 TypeScript 程序引用。声明合并提供配置检查，组件实现仍通过下文的 `Renderer({type})` 注册。自定义事件动作使用 `ActionRegistry`，见 [UI Schema 扩展规范](./ui-schema-dsl-spec#dsl-演进与扩充)。
+
+`prismui-core` 和 `prismui-core/lib/schema` 指向同一个接口定义模块，两种入口的扩展会汇合。旧的 `AMISSchemaRegistry` 和 `AMISActionRegistry` 继续接收声明合并，并分别继承 `SchemaRegistry` 和 `ActionRegistry`。旧项目与新扩展可以共存，严格联合仍通过旧接口汇合。
+
+`keyof SchemaRegistry` 仅包含声明在新接口上的扩展键。需要完整渲染器类型集合时使用 `SchemaType`，完整动作键集合使用 `AMISActionType`。直接读取旧 Registry 也包含内置及新旧扩展键。新旧接口声明同名键时，其配置类型必须兼容，冲突会产生类型错误。
+
+这些声明仅影响当前 TypeScript 程序，发布包自带的 `schema.json` 不会自动包含业务扩展。已有 `Action` 类型继续表示按钮动作配置。
+
 首先需要了解「[基本原理](internal)」，了解了基本原理后，来看个简单的例子：
 
 ```jsx

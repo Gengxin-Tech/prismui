@@ -65,6 +65,7 @@
     }
   },
   "exclude": [
+    "scripts/fixtures/registry-declarations/**/*",
     "node_modules/**/*",
     "lib/**/*",
     "dist/**/*",
