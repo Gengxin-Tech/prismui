@@ -378,10 +378,21 @@ fis.hook('node_modules', {
   shimBuffer: false
   // shutup: true
 });
+
+// FIS's npm resolver predates package exports, so resolve these public subpaths
+// with Node before passing their concrete files to the resource map.
+const jsonViewPaths = {};
+for (const entry of ['editor', 'light', 'dark', 'monokai', 'vscode']) {
+  const id = `@uiw/react-json-view/${entry}`;
+  jsonViewPaths[id] =
+    '/' + path.relative(__dirname, require.resolve(id)).split(path.sep).join('/');
+}
+
 fis.hook('commonjs', {
   sourceMap: false,
   extList: ['.js', '.jsx', '.tsx', '.ts', '.cjs', '.mjs'],
   paths: {
+    ...jsonViewPaths,
     'monaco-editor': '/examples/loadMonacoEditor'
   }
 });
