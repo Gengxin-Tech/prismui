@@ -13,6 +13,7 @@ import path from 'node:path';
 import {spawnSync} from 'node:child_process';
 import {fileURLToPath} from 'node:url';
 import {assertPackageEntries, getPackedPackage} from './package-entries.mjs';
+import {assertMasterRelease} from './check-release-source.mjs';
 
 const repoRoot = path.resolve(
   path.dirname(fileURLToPath(import.meta.url)),
@@ -121,6 +122,10 @@ function main() {
   if (options.help || command === 'help') {
     printHelp();
     return;
+  }
+
+  if (command === 'publish') {
+    assertMasterRelease();
   }
 
   const npmEnv = createNpmEnv(options.registry);

@@ -116,6 +116,12 @@ fix: keep toast className when rendering close icon
 docs: describe PrismUI package migration plan
 ```
 
+## 正式发布
+
+正式发布只能从 `master` 进行。先将已验收的变更合入并推送 `master`，再在该提交上创建新的版本标签。标签触发的 workflow 必须确认发布提交等于远程 `master` 当前提交。手动发布也必须选择 `master`。本地 `--allow-local` 不豁免分支检查。
+
+已经发布的版本和标签保持原位。合并已发布变更不会重新打标签或重新发布相同 npm 版本。候选构建和打包可以在开发分支进行，正式发布沿现有 `npm-publish.yml` 执行。
+
 ## 兼容性原则
 
 - 优先保持 UI Schema 的向后兼容。

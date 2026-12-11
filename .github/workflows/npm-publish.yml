@@ -55,6 +55,10 @@ jobs:
           registry-url: https://registry.npmjs.org
           package-manager-cache: false
 
+      - name: Verify master release source
+        if: env.PRISMUI_RELEASE_MODE == 'publish'
+        run: node scripts/check-release-source.mjs
+
       - name: Resolve release tag
         if: github.event_name == 'push'
         shell: bash
