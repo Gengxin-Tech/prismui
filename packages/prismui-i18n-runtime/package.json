@@ -1,6 +1,6 @@
 {
   "name": "prismui-i18n-runtime",
-  "version": "7.3.0",
+  "version": "7.3.1",
   "description": "PrismUI i18n runtime helpers",
   "main": "lib/index.js",
   "module": "es/index.js",
@@ -27,7 +27,7 @@
   "author": "qhy",
   "license": "ISC",
   "dependencies": {
-    "prismui-core": "7.3.0"
+    "prismui-core": "7.3.1"
   },
   "devDependencies": {
     "rollup": "2.79.1"
