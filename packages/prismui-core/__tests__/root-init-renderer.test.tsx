@@ -37,9 +37,9 @@ function setup() {
       render={(region, _, props) =>
         region === 'error' ? (
           <div role="alert">{props.body}</div>
-        ) : (
+        ) : !region ? (
           <div>initialized content</div>
-        )
+        ) : null
       }
     />
   );
