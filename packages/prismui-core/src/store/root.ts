@@ -159,16 +159,21 @@ export const RootStore = ServiceStore.named('RootStore')
     const init: (schema: any) => Promise<any> = flow(function* init(
       fn: () => Promise<any>
     ) {
+      if (!isAlive(self) || self.disposed) return;
       try {
         const ret: any = fn();
         if (ret?.then) {
           yield ret;
         }
       } catch (e) {
-        self.runtimeError = e.message;
-        self.runtimeErrorStack = e.stack;
+        if (isAlive(self) && !self.disposed) {
+          self.runtimeError = e.message;
+          self.runtimeErrorStack = e.stack;
+        }
       } finally {
-        self.ready = true;
+        if (isAlive(self) && !self.disposed) {
+          self.ready = true;
+        }
       }
     });
 
