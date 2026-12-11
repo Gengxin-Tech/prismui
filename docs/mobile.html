@@ -1,0 +1,75 @@
+<!DOCTYPE html>
+<html lang="zh">
+  <head>
+    <meta charset="UTF-8" />
+    <title>PrismUI MobileView</title>
+    <link type="image/svg+xml" rel="icon" href="/docs/static/prismui-icon_6f3fee1.svg" />
+    <meta http-equiv="Content-Type" content="text/html; charset=utf-8" />
+    <meta
+      name="viewport"
+      content="width=device-width, initial-scale=1, maximum-scale=1"
+    />
+    <meta http-equiv="X-UA-Compatible" content="IE=Edge" />          
+    <link rel="stylesheet" href="/docs/pkg/npm_f4dab6f.css" />
+    <link rel="stylesheet" href="/docs/n/prismui-framework/lib/helper_c8ec526.css" />
+    <style>
+      .app-wrapper {
+        position: relative;
+        width: 100%;
+        height: 100%;
+      }
+    </style>
+</head>
+
+  <body>
+    <div id="root" class="app-wrapper"></div>  
+<script type="text/javascript" src="/docs/pkg/app_e06573b.js"></script>
+<script type="text/javascript" src="/docs/pkg/color-picker_ed409c5.js"></script>
+<script src="/docs/pkg/npm_310407f.js"></script>
+<script type="text/javascript" src="/docs/pkg/examples/mobile.html_map_d22aeb8.js"></script>
+<script type="text/javascript">
+      const themes = [
+        {
+          label: '云舍',
+          value: 'cxd'
+        },
+        {
+          label: 'Ang',
+          value: 'ang'
+        },
+        {
+          label: 'Dark',
+          value: 'dark'
+        },
+        {
+          label: 'antd',
+          value: 'antd'
+        }
+      ];
+      // mobile 下先禁掉所有外链避免影响
+      document.querySelectorAll('link[title]').forEach(item => {
+        item.disabled = true;
+      });
+      let theme = localStorage.getItem('amis-theme') || 'cxd';
+      if (theme == 'default') {
+        theme = 'cxd';
+      }
+
+      const linkDom = document.querySelector(`link[title=${theme}]`);
+
+      if (linkDom) {
+        linkDom.disabled = false;
+      }
+
+      if (theme === 'dark') {
+        document.querySelector('body').classList.add('dark');
+      }
+
+      document.querySelector('body').setAttribute('data-prismui-theme', theme);
+
+      amis.require(['5cd8f64'], function (app) {
+        app.bootstrap(document.getElementById('root'), {});
+      });
+    </script>
+</body>
+</html>
