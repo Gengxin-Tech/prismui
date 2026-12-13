@@ -11,6 +11,8 @@ permissions:
 jobs:
   build:
     runs-on: ubuntu-latest
+    env:
+      NODE_OPTIONS: '--max-old-space-size=8192'
 
     strategy:
       matrix:
@@ -51,8 +53,6 @@ jobs:
           CLEAN: true # Automatically remove deleted files from the deploy branch
           SINGLE_COMMIT: true
       - name: Generate coverage report
-        env:
-          NODE_OPTIONS: '--max-old-space-size=8192'
         run: |
           npm run coverage
       - uses: codecov/codecov-action@v4
